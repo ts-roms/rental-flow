@@ -2,9 +2,9 @@
 
 import { Card } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
+import { AppearanceCard } from '@/components/appearance-card';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { PageHeader } from '@/components/page-header';
-import { RequirePermission } from '@/components/require-permission';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
@@ -40,18 +40,27 @@ function BusinessSettings({ canManage }: { canManage: boolean }) {
 }
 
 export function Settings() {
-  const { can } = useAuth();
+  const { can, session } = useAuth();
+  const canRead = Boolean(session?.tenant) && can('settings.read');
   const canManage = can('settings.manage');
   return (
     <>
       <PageHeader
         title="Settings"
-        description="Your business profile, regional and tax settings, opening hours, and policies."
+        description={
+          canRead
+            ? 'How RentFlow looks for you, and your business profile, regional and tax settings, opening hours, and policies.'
+            : 'How RentFlow looks for you on this device.'
+        }
       />
-      <RequirePermission permission="settings.read">
-        <BusinessSettings canManage={canManage} />
-        <HolidaysCard canManage={canManage} />
-      </RequirePermission>
+      <AppearanceCard />
+      {/* The business's own settings are for the roles that may see them. */}
+      {canRead && (
+        <>
+          <BusinessSettings canManage={canManage} />
+          <HolidaysCard canManage={canManage} />
+        </>
+      )}
     </>
   );
 }

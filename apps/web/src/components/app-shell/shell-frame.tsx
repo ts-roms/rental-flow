@@ -69,7 +69,6 @@ function NavColumn({
   onNavigate,
   actionsClassName,
   promo,
-  account,
   collapsed = false,
 }: {
   area: string;
@@ -82,8 +81,6 @@ function NavColumn({
   onNavigate?: () => void;
   actionsClassName?: string;
   promo?: ReactNode;
-  /** The signed-in person, at the foot of the column. */
-  account: ReactNode;
   /** Folded down to icons: no words, no promotion, no extra links. */
   collapsed?: boolean;
 }) {
@@ -91,7 +88,7 @@ function NavColumn({
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div
         className={cn(
-          'flex h-[4.5rem] shrink-0 items-center gap-2',
+          'flex h-18 shrink-0 items-center gap-2',
           collapsed ? 'justify-center' : 'px-5',
         )}
       >
@@ -116,8 +113,7 @@ function NavColumn({
           {actions}
         </div>
       )}
-      <div className="flex shrink-0 flex-col gap-0.5 border-t border-sidebar-border px-3 py-2.5">
-        {account}
+      <div className="shrink-0 border-t border-sidebar-border px-3 py-2.5">
         <LogoutRow collapsed={collapsed} />
       </div>
     </div>
@@ -192,15 +188,6 @@ export function ShellFrame({
   // The shell is drawn in the browser only, once the session is known, so the saved choice
   // is read on the first render and the column never opens in the wrong state.
   const collapsed = useSyncExternalStore(subscribeToSidebar, sidebarCollapsed, () => false);
-  const account = (placement: 'bar' | 'sidebar' | 'rail') => (
-    <AccountMenu
-      session={session}
-      role={role}
-      links={accountLinks}
-      switchBusiness={switchBusiness}
-      placement={placement}
-    />
-  );
 
   return (
     <div className="flex min-h-dvh">
@@ -218,7 +205,6 @@ export function ShellFrame({
           actions={actions}
           actionsClassName="xl:hidden"
           promo={promo}
-          account={account(collapsed ? 'rail' : 'sidebar')}
           collapsed={collapsed}
         />
         <button
@@ -244,7 +230,14 @@ export function ShellFrame({
           actions={actions}
           tools={tools}
           context={context}
-          account={account('bar')}
+          account={
+            <AccountMenu
+              session={session}
+              role={role}
+              links={accountLinks}
+              switchBusiness={switchBusiness}
+            />
+          }
           // The folded column has no room for the links, so the bar takes them sooner.
           actionsFrom={collapsed ? 'lg' : 'xl'}
           menuOpen={menuOpen}
@@ -266,7 +259,6 @@ export function ShellFrame({
           // The top bar has no room for the search below tablet width.
           search={search}
           promo={promo}
-          account={account('sidebar')}
           top={
             <Button
               variant="ghost"

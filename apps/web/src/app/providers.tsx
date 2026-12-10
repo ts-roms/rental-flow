@@ -3,9 +3,10 @@
 import { ApiError } from '@rentflow/sdk';
 import { ToastProvider } from '@rentflow/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AuthProvider } from '@/lib/auth';
 import { AppQueryClient } from '@/lib/query-client';
+import { followDeviceTheme } from '@/lib/theme';
 
 /** One retry for transport and server failures. A 4xx answer will not change by asking again. */
 function shouldRetry(failureCount: number, error: unknown): boolean {
@@ -23,6 +24,8 @@ export function Providers({ children }: { children: ReactNode }) {
         },
       }),
   );
+  // With no theme chosen, a change of the device's setting shows at once.
+  useEffect(followDeviceTheme, []);
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

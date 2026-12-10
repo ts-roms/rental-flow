@@ -28,18 +28,14 @@ export const HELP_HREF = '/app/help';
 const SETTINGS_HREF = '/app/settings';
 
 /** Pages about the person rather than a business, so they open even with no business selected. */
-const PERSONAL_PAGES = [PROFILE_HREF, HELP_HREF, '/app/security'];
+const PERSONAL_PAGES = [PROFILE_HREF, SETTINGS_HREF, HELP_HREF, '/app/security'];
 
-/** The account menu: the person's profile, the business settings when they may open them, and help. */
-function accountLinksOf(navItems: readonly NavItem[]): AccountLink[] {
-  return [
-    { href: PROFILE_HREF, label: 'My Profile', icon: UserRound },
-    ...(navItems.some((item) => item.href === SETTINGS_HREF)
-      ? [{ href: SETTINGS_HREF, label: 'Settings', icon: Settings }]
-      : []),
-    { href: HELP_HREF, label: 'Help Center', icon: LifeBuoy },
-  ];
-}
+/** The account menu: the person's profile, settings (their own, and the business's when they may see them), and help. */
+const ACCOUNT_LINKS: readonly AccountLink[] = [
+  { href: PROFILE_HREF, label: 'My Profile', icon: UserRound },
+  { href: SETTINGS_HREF, label: 'Settings', icon: Settings },
+  { href: HELP_HREF, label: 'Help Center', icon: LifeBuoy },
+];
 
 /** The business's navigation, with the number of customer requests still waiting for an answer. */
 function useNavItems(session: AuthContext): NavItem[] {
@@ -98,7 +94,7 @@ function BusinessApp({ session, children }: { session: AuthContext; children: Re
       tools={session.tenant && session.permissions.includes('tenant.read') && <NotificationBell />}
       context={<BusinessChip session={session} switchBusiness={hasChoice} />}
       promo={session.tenant && can('billing.manage') && <UpgradeCard />}
-      accountLinks={accountLinksOf(navItems)}
+      accountLinks={ACCOUNT_LINKS}
       switchBusiness={hasChoice}
     >
       {session.tenant || PERSONAL_PAGES.includes(pathname) ? (
