@@ -9,12 +9,12 @@ import { ThemeToggle } from '@/components/theme-toggle';
 interface TopBarProps {
   /** The search field, when the area has one. Shown from tablet width up. */
   search?: ReactNode;
-  /** What the bar ends with: the business chip, or the area's name. */
-  lead: ReactNode;
   /** Links shown before the tools. */
   actions?: ReactNode;
   /** Controls shown at every screen width, before the theme toggle. */
   tools?: ReactNode;
+  /** The account menu, at the far right. */
+  account: ReactNode;
   menuOpen: boolean;
   menuId: string;
   onOpenMenu: () => void;
@@ -22,9 +22,9 @@ interface TopBarProps {
 
 export function TopBar({
   search,
-  lead,
   actions,
   tools,
+  account,
   menuOpen,
   menuId,
   onOpenMenu,
@@ -52,8 +52,9 @@ export function TopBar({
       <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2.5">
         {actions && <div className="hidden xl:block">{actions}</div>}
         {tools}
-        {lead}
         <ThemeToggle />
+        <span aria-hidden="true" className="hidden h-7 w-px bg-border sm:block" />
+        {account}
       </div>
     </header>
   );

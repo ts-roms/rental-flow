@@ -5,9 +5,8 @@ import { Button } from '@rentflow/ui';
 import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Avatar } from '@/components/avatar';
 import { Brand } from '@/components/brand';
-import { SignOutButton } from '@/components/sign-out-button';
+import { AccountMenu, type AccountLink } from './account-menu';
 import type { NavItem } from './nav-items';
 import { SidebarNav } from './sidebar-nav';
 import { TopBar } from './top-bar';
@@ -19,43 +18,22 @@ interface ShellFrameProps {
   navItems: readonly NavItem[];
   /** The area's landing page. */
   home: string;
-  /** What the top bar ends with: the business chip, or the area's name. */
-  lead: ReactNode;
   /** The search field, when the area has one. */
   search?: ReactNode;
   /** Links for the top bar; repeated in the navigation column where the bar has no room. */
   actions?: ReactNode;
   /** Controls for the top bar that stay visible at every screen width. */
   tools?: ReactNode;
+  /** The signed-in person's own pages, listed in the account menu above "Logout". */
+  accountLinks: readonly AccountLink[];
+  /** Lists the person's businesses in the account menu to switch between them. */
+  switchBusiness?: boolean;
   children: ReactNode;
-}
-
-function Account({ session, role }: { session: AuthContext; role: string }) {
-  const name = `${session.user.firstName} ${session.user.lastName}`.trim() || session.user.email;
-  return (
-    <div className="flex flex-col gap-2 border-t border-sidebar-border p-3">
-      <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
-        <Avatar name={name} className="bg-white/10 text-sidebar-foreground" />
-        <div className="flex min-w-0 flex-col leading-tight">
-          <span className="truncate text-sm font-semibold">{name}</span>
-          <span className="truncate text-xs text-sidebar-muted" title={session.user.email}>
-            {role}
-          </span>
-        </div>
-      </div>
-      <SignOutButton
-        variant="ghost"
-        className="w-full justify-start gap-3 px-3 text-sidebar-muted hover:bg-white/5 hover:text-sidebar-foreground focus-visible:ring-sidebar-foreground/70 focus-visible:ring-offset-0"
-      />
-    </div>
-  );
 }
 
 /** The navigation column: drawn in the sidebar on wide screens and in the menu on narrow ones. */
 function NavColumn({
-  session,
   area,
-  role,
   navItems,
   home,
   actions,
@@ -65,9 +43,7 @@ function NavColumn({
   onNavigate,
   actionsClassName,
 }: {
-  session: AuthContext;
   area: string;
-  role: string;
   navItems: readonly NavItem[];
   home: string;
   actions?: ReactNode;
@@ -94,7 +70,6 @@ function NavColumn({
           {actions}
         </div>
       )}
-      <Account session={session} role={role} />
     </div>
   );
 }
@@ -143,10 +118,11 @@ export function ShellFrame({
   area,
   navItems,
   home,
-  lead,
   search,
   actions,
   tools,
+  accountLinks,
+  switchBusiness = false,
   children,
 }: ShellFrameProps) {
   const pathname = usePathname();
@@ -164,9 +140,7 @@ export function ShellFrame({
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 lg:block">
         <NavColumn
-          session={session}
           area={area}
-          role={role}
           navItems={navItems}
           home={home}
           actions={actions}
@@ -177,9 +151,16 @@ export function ShellFrame({
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar
           search={search}
-          lead={lead}
           actions={actions}
           tools={tools}
+          account={
+            <AccountMenu
+              session={session}
+              role={role}
+              links={accountLinks}
+              switchBusiness={switchBusiness}
+            />
+          }
           menuOpen={menuOpen}
           menuId={menuId}
           onOpenMenu={() => setMenuOpenOn(pathname)}
@@ -191,9 +172,7 @@ export function ShellFrame({
 
       <MenuDrawer id={menuId} open={menuOpen} onClose={() => setMenuOpenOn(null)}>
         <NavColumn
-          session={session}
           area={area}
-          role={role}
           navItems={navItems}
           home={home}
           actions={actions}

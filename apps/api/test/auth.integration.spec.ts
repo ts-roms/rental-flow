@@ -463,6 +463,43 @@ describe('authentication', () => {
     });
   });
 
+  describe('the profile', () => {
+    it('changes the name on the account and returns the updated session', async () => {
+      const browser = new Browser(t);
+      await browser.register();
+      const response = await browser.patch('/auth/me', { firstName: ' Rosa ', lastName: 'Reyes' });
+      expect(response.status).toBe(200);
+      expect(response.body.data.user).toMatchObject({ firstName: 'Rosa', lastName: 'Reyes' });
+
+      const me = await browser.me();
+      expect(me.body.data.user).toMatchObject({ firstName: 'Rosa', lastName: 'Reyes' });
+    });
+
+    it('refuses an empty name and ignores fields it does not change', async () => {
+      const browser = new Browser(t);
+      const { email } = await browser.register();
+      const empty = await browser.patch('/auth/me', { firstName: '  ', lastName: 'Reyes' });
+      expect(empty.status).toBe(422);
+
+      const sneaky = await browser.patch('/auth/me', {
+        firstName: 'Rosa',
+        lastName: 'Reyes',
+        email: uniqueEmail('other'),
+        isPlatformAdmin: true,
+      });
+      expect(sneaky.status).toBe(200);
+      expect(sneaky.body.data.user).toMatchObject({ email, isPlatformAdmin: false });
+    });
+
+    it('needs a signed-in session', async () => {
+      const response = await new Browser(t).patch('/auth/me', {
+        firstName: 'Rosa',
+        lastName: 'Reyes',
+      });
+      expect(response.status).toBe(401);
+    });
+  });
+
   describe('changing the password', () => {
     it('requires the current password', async () => {
       const browser = new Browser(t);

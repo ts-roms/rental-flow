@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Card, EmptyState } from '@rentflow/ui';
-import { ShieldAlert } from 'lucide-react';
+import { LifeBuoy, Settings, ShieldAlert, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SessionGate } from '@/components/app-shell/session-gate';
@@ -10,7 +10,14 @@ import { activeMemberships } from '@/components/app-shell/tenant-switcher';
 import { SignOutButton } from '@/components/sign-out-button';
 import { TextLink } from '@/components/text-link';
 import { ADMIN_HOME, APP_HOME } from '@/lib/navigation';
+import type { AccountLink } from '@/components/app-shell/account-menu';
 import { ADMIN_NAV_ITEMS } from './admin-nav-items';
+
+const ACCOUNT_LINKS: readonly AccountLink[] = [
+  { href: '/admin/profile', label: 'My Profile', icon: UserRound },
+  { href: '/admin/settings', label: 'Settings', icon: Settings },
+  { href: '/admin/help', label: 'Help Center', icon: LifeBuoy },
+];
 
 export function AdminShell({ children }: { children: ReactNode }) {
   return (
@@ -43,11 +50,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             area="Platform administration"
             navItems={ADMIN_NAV_ITEMS}
             home={ADMIN_HOME}
-            lead={
-              <span className="hidden h-10 items-center rounded-xl border border-border bg-card px-3 text-sm font-semibold shadow-xs sm:flex">
-                RentFlow Platform
-              </span>
-            }
+            accountLinks={ACCOUNT_LINKS}
             actions={
               activeMemberships(session).length > 0 && (
                 <TextLink href={APP_HOME} className="text-sm">

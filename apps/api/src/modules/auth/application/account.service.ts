@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { AuthErrorCodes, ErrorCodes } from '@rentflow/types';
+import { AuthErrorCodes, ErrorCodes, type AuthContext } from '@rentflow/types';
 import {
   PASSWORD_CONTAINS_EMAIL_MESSAGE,
   passwordContainsEmailName,
   type ChangePasswordInput,
   type ResetPasswordInput,
+  type UpdateProfileInput,
 } from '@rentflow/validation';
 import { AppException } from '../../../common/http/app.exception.js';
 import type { Principal } from '../../../common/http/request-context.js';
@@ -41,7 +42,7 @@ export function assertPasswordAllowedFor(email: string, password: string, path: 
   }
 }
 
-/** Email verification and password management for an existing account. */
+/** Email verification, password management, and the name on an existing account. */
 @Injectable()
 export class AccountService {
   constructor(
@@ -174,6 +175,33 @@ export class AccountService {
       metadata: { sessionsEnded: ended },
     });
     await this.notifyPasswordChanged(user.id);
+  }
+
+  /**
+   * Changes the name on the signed-in person's own account and returns their
+   * session as it now reads. The email address is not changed here: it is how
+   * the person signs in, so changing it needs its own confirmation.
+   */
+  async updateProfile(principal: Principal, input: UpdateProfileInput): Promise<AuthContext> {
+    const user = await this.identity.findUserById(principal.userId);
+    if (user) {
+      const changed = (['firstName', 'lastName'] as const).filter(
+        (field) => user[field] !== input[field],
+      );
+      if (changed.length > 0) {
+        await this.identity.setName(user.id, {
+          firstName: input.firstName,
+          lastName: input.lastName,
+        });
+        // Which fields changed, never the names themselves.
+        await this.audit.securityEvent({
+          type: 'PROFILE_UPDATED',
+          userId: user.id,
+          metadata: { changed: [...changed] },
+        });
+      }
+    }
+    return this.sessions.context(principal.sessionId);
   }
 
   private async notifyPasswordChanged(userId: string): Promise<void> {
