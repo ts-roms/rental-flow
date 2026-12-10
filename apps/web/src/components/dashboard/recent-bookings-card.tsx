@@ -3,6 +3,7 @@
 import type { BookingSummary } from '@rentflow/types';
 import {
   Button,
+  cn,
   EmptyState,
   Table,
   TableBody,
@@ -25,7 +26,7 @@ import { formatMoney } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
 import { CardLink, DashboardCard } from './dashboard-card';
 
-const SHOWN = 6;
+const SHOWN = 5;
 
 function shortDate(iso: string, timeZone: string): string {
   try {
@@ -62,11 +63,10 @@ export function RecentBookingsCard({ className }: { className?: string }) {
 
   return (
     <DashboardCard
-      className={className}
-      title="Recent bookings"
+      className={cn('@container', className)}
+      title="Recent Bookings"
       icon={<ListChecks />}
-      description="The newest first"
-      action={<CardLink href="/app/bookings">View all</CardLink>}
+      action={<CardLink href="/app/bookings">View All</CardLink>}
     >
       {bookings.isPending ? (
         <RowsSkeleton label="Loading recent bookings" rows={5} />
@@ -94,36 +94,49 @@ export function RecentBookingsCard({ className }: { className?: string }) {
           }
         />
       ) : (
-        <Table>
+        <Table className="text-[0.8125rem] [&_td]:px-2 [&_td]:py-2.5 [&_th]:px-2">
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-5">Booking</TableHead>
+              <TableHead className="pl-5!">
+                <span aria-hidden="true">#</span>
+                <span className="sr-only">Booking</span>
+              </TableHead>
               <TableHead>Customer</TableHead>
-              <TableHead>Items</TableHead>
-              <TableHead>Period</TableHead>
+              <TableHead>Item</TableHead>
+              <TableHead className="hidden @2xl:table-cell">Period</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="pr-5 text-right">Amount</TableHead>
+              <TableHead className="pr-5! text-right">Amount</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {bookings.data.items.map((booking) => (
               <TableRow key={booking.id}>
-                <TableCell className="whitespace-nowrap pl-5 font-medium">
+                <TableCell className="whitespace-nowrap pl-5! font-medium">
                   <TextLink href={`/app/bookings/${booking.id}`}>{booking.reference}</TextLink>
                 </TableCell>
                 <TableCell>
                   <span className="flex items-center gap-2.5">
-                    <Avatar name={booking.customer.displayName} size="sm" />
-                    <span className="max-w-40 truncate">{booking.customer.displayName}</span>
+                    <Avatar
+                      name={booking.customer.displayName}
+                      size="sm"
+                      className="hidden @lg:inline-flex"
+                    />
+                    <span className="max-w-28 truncate" title={booking.customer.displayName}>
+                      {booking.customer.displayName}
+                    </span>
                   </span>
                 </TableCell>
                 <TableCell>
-                  <span className="block max-w-48 truncate" title={booking.itemSummary}>
+                  <span className="block max-w-32 truncate" title={booking.itemSummary}>
                     {booking.itemSummary || '—'}
+                  </span>
+                  {/* Where the card is too narrow for a column of its own, the period sits here. */}
+                  <span className="block whitespace-nowrap text-xs text-muted-foreground @2xl:hidden">
+                    {compactPeriod(booking)}
                   </span>
                 </TableCell>
                 <TableCell
-                  className="whitespace-nowrap text-muted-foreground"
+                  className="hidden whitespace-nowrap text-muted-foreground @2xl:table-cell"
                   title={formatPeriod(booking.startsAt, booking.endsAt, booking.timezone)}
                 >
                   {compactPeriod(booking)}
@@ -131,7 +144,7 @@ export function RecentBookingsCard({ className }: { className?: string }) {
                 <TableCell>
                   <BookingStatusBadge status={booking.status} />
                 </TableCell>
-                <TableCell className="whitespace-nowrap pr-5 text-right font-medium tabular-nums">
+                <TableCell className="whitespace-nowrap pr-5! text-right font-medium tabular-nums">
                   {formatMoney(booking.totalAmount, booking.currency)}
                 </TableCell>
               </TableRow>

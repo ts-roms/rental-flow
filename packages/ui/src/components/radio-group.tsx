@@ -16,8 +16,11 @@ export interface RadioGroupProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
-  /** `segmented` lays the options out as one joined control; `stacked` lists them. */
-  layout?: 'segmented' | 'stacked';
+  /**
+   * `segmented` lays the options out as one joined control, `pills` as a row of
+   * small separate buttons; `stacked` lists them.
+   */
+  layout?: 'segmented' | 'pills' | 'stacked';
   className?: string;
 }
 
@@ -36,16 +39,19 @@ export function RadioGroup<T extends string>({
   className,
 }: RadioGroupProps<T>) {
   const name = useId();
-  const segmented = layout === 'segmented';
+  const pills = layout === 'pills';
+  const segmented = layout === 'segmented' || pills;
 
   return (
     <fieldset disabled={disabled} className={cn('min-w-0', className)}>
       <legend className={showLegend ? 'mb-2 text-sm font-medium' : 'sr-only'}>{legend}</legend>
       <div
         className={
-          segmented
-            ? 'inline-flex rounded-md border border-border bg-background p-0.5'
-            : 'flex flex-col gap-3'
+          pills
+            ? 'inline-flex gap-1.5'
+            : segmented
+              ? 'inline-flex rounded-md border border-border bg-background p-0.5'
+              : 'flex flex-col gap-3'
         }
       >
         {options.map((option) => {
@@ -57,11 +63,15 @@ export function RadioGroup<T extends string>({
                 key={option.value}
                 htmlFor={id}
                 className={cn(
-                  'cursor-pointer rounded px-3 py-1 text-sm font-medium',
+                  'cursor-pointer font-medium',
+                  pills
+                    ? 'rounded-lg border px-2.5 py-1 text-xs font-semibold shadow-xs'
+                    : 'rounded px-3 py-1 text-sm',
                   focusWithin,
                   checked
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground',
+                  pills && (checked ? 'border-primary' : 'border-border bg-card'),
                   disabled && 'cursor-not-allowed opacity-50',
                 )}
               >

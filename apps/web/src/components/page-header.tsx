@@ -22,6 +22,8 @@ interface PageHeaderProps {
   /** Shown next to the title, for example a status badge. */
   badge?: ReactNode;
   actions?: ReactNode;
+  /** `hero` draws the larger title of an area's landing page. */
+  size?: 'default' | 'hero';
 }
 
 export function PageHeader({
@@ -32,6 +34,7 @@ export function PageHeader({
   parents = [],
   badge,
   actions,
+  size = 'default',
 }: PageHeaderProps) {
   return (
     <div className="flex flex-col gap-2">
@@ -58,7 +61,13 @@ export function PageHeader({
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem] sm:leading-9">
+            <h1
+              className={
+                size === 'hero'
+                  ? 'text-3xl font-extrabold tracking-tight sm:text-[2.5rem] sm:leading-[1.1]'
+                  : 'text-2xl font-bold tracking-tight sm:text-[1.75rem] sm:leading-9'
+              }
+            >
               {title}
             </h1>
             {badge}

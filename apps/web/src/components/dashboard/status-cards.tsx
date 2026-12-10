@@ -3,7 +3,9 @@
 import type { BookingStatus } from '@rentflow/types';
 import { Skeleton } from '@rentflow/ui';
 import { ChartPie, PackageCheck } from 'lucide-react';
-import { CardLink, DashboardCard, SegmentBreakdown, type Segment } from './dashboard-card';
+import { ErrorState } from '@/components/data-state';
+import { CardLink, DashboardCard, Legend, SegmentBreakdown, type Segment } from './dashboard-card';
+import { Donut } from './donut';
 import type { Period } from './period';
 import { useDashboardSection } from './queries';
 
@@ -23,6 +25,20 @@ function LoadingRows({ label }: { label: string }) {
       {Array.from({ length: 4 }, (_, index) => (
         <Skeleton key={index} className="h-5 w-full" />
       ))}
+    </div>
+  );
+}
+
+/** Stands in for a ring and its legend while they load. */
+export function RingSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex items-center gap-5">
+      <Skeleton className="size-32 shrink-0 rounded-full" />
+      <div className="flex flex-1 flex-col gap-3">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-4 w-full" />
+        ))}
+      </div>
     </div>
   );
 }
@@ -86,41 +102,47 @@ export function BookingsByStatusCard({
   );
 }
 
-/** Serialised assets by whether they can be rented. Retired ones are left out. */
-export function AssetStatusCard({ period, className }: { period: Period; className?: string }) {
-  const counts = useDashboardSection(period, 'assets').data?.byStatus;
-  const loading = !counts;
-  const segments: Segment[] = [
-    {
-      key: 'AVAILABLE',
-      label: 'Available',
-      value: counts?.AVAILABLE ?? 0,
-      colour: 'bg-chart-good',
-    },
-    {
-      key: 'MAINTENANCE',
-      label: 'In maintenance',
-      value: counts?.MAINTENANCE ?? 0,
-      colour: 'bg-chart-warning',
-    },
-    { key: 'DAMAGED', label: 'Damaged', value: counts?.DAMAGED ?? 0, colour: 'bg-chart-critical' },
-    { key: 'LOST', label: 'Lost', value: counts?.LOST ?? 0, colour: 'bg-chart-neutral' },
-  ].map((segment) => ({ ...segment, href: `/app/assets?status=${segment.key}` }));
-  const total = segments.reduce((sum, segment) => sum + segment.value, 0);
-  const inService = total === 0 ? 0 : Math.round(((counts?.AVAILABLE ?? 0) / total) * 100);
+const ASSET_STATUSES = [
+  { key: 'AVAILABLE', label: 'Available', colour: 'var(--chart-good)' },
+  { key: 'MAINTENANCE', label: 'In maintenance', colour: 'var(--chart-warning)' },
+  { key: 'DAMAGED', label: 'Damaged', colour: 'var(--chart-critical)' },
+  { key: 'LOST', label: 'Lost', colour: 'var(--chart-neutral)' },
+] as const;
+
+/**
+ * Individually tracked units by the condition they are recorded in, right now.
+ * Retired ones are left out. Whether a unit is reserved or out on rent is a
+ * matter of bookings, not of its status, so it is not counted here.
+ */
+export function InventoryStatusCard({ period, className }: { period: Period; className?: string }) {
+  const section = useDashboardSection(period, 'assets');
+  const counts = section.data?.byStatus;
+  const rows = ASSET_STATUSES.map((status) => ({
+    ...status,
+    value: counts?.[status.key] ?? 0,
+    href: `/app/assets?status=${status.key}`,
+  }));
+  const total = rows.reduce((sum, row) => sum + row.value, 0);
+  const available = total === 0 ? 0 : Math.round(((counts?.AVAILABLE ?? 0) / total) * 100);
 
   return (
     <DashboardCard
       className={className}
-      title="Asset status"
+      title="Inventory Status"
       icon={<PackageCheck />}
-      description="Tracked units, right now"
-      busy={loading}
-      action={<CardLink href="/app/assets">View assets</CardLink>}
+      busy={section.isFetching}
+      action={<CardLink href="/app/assets">View Details</CardLink>}
     >
-      <div className="flex flex-col gap-4 px-5 pb-5">
-        {loading ? (
-          <LoadingRows label="Loading asset status" />
+      <div className="flex flex-1 flex-col gap-3 px-5 pb-5">
+        {section.isError && !counts ? (
+          <ErrorState
+            subject="the inventory status"
+            error={section.error}
+            onRetry={() => void section.refetch()}
+            retrying={section.isFetching}
+          />
+        ) : !counts ? (
+          <RingSkeleton label="Loading the inventory status" />
         ) : total === 0 ? (
           <p className="text-sm text-muted-foreground">
             No tracked units yet. Units registered one by one, such as cars or cameras, are counted
@@ -128,13 +150,19 @@ export function AssetStatusCard({ period, className }: { period: Period; classNa
           </p>
         ) : (
           <>
-            <p className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold tracking-tight">{inService}%</span>
-              <span className="text-sm text-muted-foreground">
-                of {total.toLocaleString()} {total === 1 ? 'unit' : 'units'} in service
-              </span>
+            <div className="flex flex-1 flex-wrap items-center justify-center gap-x-5 gap-y-3">
+              <Donut parts={rows} label="Tracked units by status" thickness={11} className="w-32">
+                <span className="text-2xl font-bold leading-7 tracking-tight">{available}%</span>
+                <span className="text-xs font-medium text-success">Available</span>
+              </Donut>
+              <div className="min-w-36 flex-1">
+                <Legend rows={rows} />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {total.toLocaleString()} tracked {total === 1 ? 'unit' : 'units'}, by recorded
+              condition, right now
             </p>
-            <SegmentBreakdown label="Assets by status" segments={segments} unit="units" />
           </>
         )}
       </div>

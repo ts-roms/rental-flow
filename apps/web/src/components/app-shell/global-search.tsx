@@ -231,7 +231,7 @@ export function GlobalSearch({ className }: { className?: string }) {
     <div ref={container} className={cn('relative w-full', className)}>
       <Search
         aria-hidden="true"
-        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute left-4 top-1/2 size-4.5 -translate-y-1/2 text-muted-foreground"
       />
       <input
         ref={input}
@@ -256,11 +256,11 @@ export function GlobalSearch({ className }: { className?: string }) {
         }}
         onFocus={() => setOpenOn(pathname)}
         onKeyDown={onKeyDown}
-        className="h-10 w-full rounded-xl border border-transparent bg-muted pl-9 pr-16 text-sm text-foreground transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-ring focus-visible:bg-card focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/20 [&::-webkit-search-cancel-button]:hidden"
+        className="h-11 w-full rounded-full border border-transparent bg-muted pl-11 pr-16 text-sm text-foreground transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-ring focus-visible:bg-card focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/20 [&::-webkit-search-cancel-button]:hidden"
       />
       <kbd
         aria-hidden="true"
-        className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-border bg-card px-1.5 py-0.5 font-sans text-[0.6875rem] font-medium text-muted-foreground sm:block"
+        className="pointer-events-none absolute right-3.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-border bg-card px-1.5 py-0.5 font-sans text-[0.6875rem] font-medium text-muted-foreground sm:block"
       >
         {isMac ? '⌘K' : 'Ctrl K'}
       </kbd>
