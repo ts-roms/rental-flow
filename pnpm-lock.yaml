@@ -453,6 +453,34 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  apps/demo-seed:
+    dependencies:
+      '@rentflow/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@rentflow/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@rentflow/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@rentflow/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      '@rentflow/validation':
+        specifier: workspace:*
+        version: link:../../packages/validation
+      ioredis:
+        specifier: 'catalog:'
+        version: 6.1.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
   apps/e2e:
     devDependencies:
       '@playwright/test':
