@@ -31,3 +31,6 @@ test-results/
 # Local backups
 backups/
 ui-redesign/
+
+# Demo sign-ins written by `pnpm demo:seed` (they contain a password)
+demo-logins*.txt

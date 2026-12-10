@@ -4,6 +4,11 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Demo data for local development (2026-12-11)
+
+- `pnpm demo:seed` creates one demo business, "Demo Rentals", in the running development stack by calling the API: staff across the roles, customers, a catalogue for all three inventory models, about 70 bookings over the last three months and the next one, rentals out and overdue, payments, deposits, refunds, maintenance work and a published public site. Development only: it refuses production and any API that is not on a local host. See `docs/deployment/local-development.md`.
+- `DEMO_SEED_PASSWORD` and the `DEMO_SEED_*_URL` variables in `.env.example`. The demo sign-ins are written to a git-ignored `demo-logins.txt`.
+
 ### Added — Phase 12: Audit, end-to-end tests and deployment (2026-12-10)
 
 - A security test suite, including a check that every route refuses a caller who is not signed in unless it is on an explicit public list.

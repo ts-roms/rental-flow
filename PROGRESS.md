@@ -729,6 +729,10 @@ Also: security headers on the web application, and the "1 active branches" wordi
 
 See "Open weaknesses", "Not verified" and "Before production" in the audit report. In short: no multi-factor authentication, no default rate limit, no malware scanning, no content security policy on the web application, no secret rotation; CI and a real host untried; privacy and tax compliance need outside review; no real payment gateway.
 
+## Demo data (2026-12-11)
+
+- [x] `pnpm demo:seed` (`apps/demo-seed`): one demo business created through the API, for development only. Run against the local stack on 2026-12-11: 71 bookings, 41 rentals, 61 payments, 27 refunds; trial balance balanced; dashboard and finance figures agree. Payments, refunds, deposit movements and ledger entries are dated on the day of the seed, not in the past; see `docs/deployment/local-development.md`.
+
 ## Next
 
 There is no Phase 13 in the plan. What remains is the "Before production" list in the audit report, and the deferred items in the tables above.

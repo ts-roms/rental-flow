@@ -23,7 +23,8 @@
     "db:generate": "pnpm --filter @rentflow/database db:generate",
     "db:migrate": "pnpm --filter @rentflow/database db:migrate",
     "db:deploy": "pnpm --filter @rentflow/database db:deploy",
-    "db:seed": "turbo run db:seed --filter=@rentflow/database"
+    "db:seed": "turbo run db:seed --filter=@rentflow/database",
+    "demo:seed": "turbo run build --filter=@rentflow/demo-seed && node apps/demo-seed/dist/main.js"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
