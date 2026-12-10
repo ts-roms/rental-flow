@@ -16,7 +16,16 @@ import { queryKeys } from '@/lib/query-keys';
 type Kind = 'ASSET' | 'RESOURCE';
 
 /** Takes one asset or resource of a branch out of booking for a time. */
-export function BlockForm({ branch, onDone }: { branch: BranchInfo; onDone: () => void }) {
+export function BlockForm({
+  branch,
+  start: givenStart,
+  onDone,
+}: {
+  branch: BranchInfo;
+  /** When the block starts as the form opens; the next full hour unless given. */
+  start?: Date | undefined;
+  onDone: () => void;
+}) {
   const { can } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -24,8 +33,8 @@ export function BlockForm({ branch, onDone }: { branch: BranchInfo; onDone: () =
   const [kind, setKind] = useState<Kind>('ASSET');
   const [targetId, setTargetId] = useState('');
   const [period, setPeriod] = useState(() => {
-    const start = new Date();
-    start.setHours(start.getHours() + 1, 0, 0, 0);
+    const start = givenStart ? new Date(givenStart) : new Date();
+    if (!givenStart) start.setHours(start.getHours() + 1, 0, 0, 0);
     const end = new Date(start);
     end.setDate(end.getDate() + 1);
     return { start: toLocalInputValue(start), end: toLocalInputValue(end) };
