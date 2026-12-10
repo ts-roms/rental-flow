@@ -17,7 +17,9 @@ import { AttentionCard } from '@/components/dashboard/attention-card';
 import { CalendarCard } from '@/components/dashboard/calendar-card';
 import { CollectionsCard } from '@/components/dashboard/collections-chart';
 import { KpiCards } from '@/components/dashboard/kpi-cards';
+import { BranchesCard, InventoryUseCard } from '@/components/dashboard/metrics-cards';
 import { PERIOD_LABELS, PERIODS, periodOf, type PeriodKey } from '@/components/dashboard/period';
+import { useDashboardMetrics } from '@/components/dashboard/queries';
 import { RecentBookingsCard } from '@/components/dashboard/recent-bookings-card';
 import { AssetStatusCard, BookingsByStatusCard } from '@/components/dashboard/status-cards';
 import { Detail, DetailList } from '@/components/detail-list';
@@ -141,6 +143,10 @@ export function Overview() {
   };
   const seesAnything = Object.values(sees).some(Boolean);
   const seesAttention = sees.bookings || sees.rentals || sees.finance || sees.maintenance;
+  const metrics = useDashboardMetrics();
+  // A business with one branch already sees that branch in every other card.
+  const branches =
+    metrics.data?.branches && metrics.data.branches.length > 1 ? metrics.data.branches : null;
 
   return (
     <>
@@ -186,6 +192,13 @@ export function Overview() {
           <Pair
             wide={sees.bookings && <CalendarCard />}
             narrow={sees.inventory && <AssetStatusCard period={period} />}
+          />
+          <Pair
+            wide={
+              branches &&
+              metrics.data && <BranchesCard branches={branches} currency={metrics.data.currency} />
+            }
+            narrow={sees.inventory && can('tenant.read') && <InventoryUseCard />}
           />
         </div>
       ) : (

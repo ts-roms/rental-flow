@@ -23,12 +23,13 @@ import { DocumentsModule } from './modules/documents/documents.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { AiModule } from './modules/ai/ai.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
 import { StorefrontModule } from './modules/storefront/storefront.module.js';
 import { RentalsModule } from './modules/rentals/rentals.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { OrganizationModule } from './modules/organization/organization.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
-import { ReportsModule } from './modules/reports/reports.module.js';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { ReportsModule } from './modules/reports/reports.module.js';
     NotificationsModule,
     MaintenanceModule,
     ReportsModule,
+    AiModule,
     BillingModule,
     PlatformModule,
   ],

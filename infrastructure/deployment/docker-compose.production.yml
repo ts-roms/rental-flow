@@ -1,0 +1,46 @@
+# RentFlow production. Used together with docker-compose.yml:
+#
+#   docker compose --env-file infrastructure/deployment/.env.production \
+#     -f infrastructure/deployment/docker-compose.yml \
+#     -f infrastructure/deployment/docker-compose.production.yml up -d --wait
+#
+# PostgreSQL and object storage are NOT containers here. Production points at a
+# managed PostgreSQL 18 service and a managed S3-compatible bucket through the
+# variables below, so that replication, automated backups and point-in-time
+# recovery come from the provider. This file starts no database and no object
+# store, and publishes no database port.
+#
+# Before the first deploy, on the managed database (once, as its administrator):
+# create the three roles and the database exactly as
+# infrastructure/docker/postgres/init-roles.sh does, and create the bucket with
+# a cross-origin rule allowing PUT, GET and HEAD from ${APP_URL}.
+# docs/deployment/production.md has the statements.
+name: rentflow-production
+
+services:
+  api:
+    environment:
+      # rentflow_app: row-level security applies.
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (managed PostgreSQL, role rentflow_app)}
+      # rentflow_platform: BYPASSRLS, platform administration only.
+      DATABASE_PLATFORM_URL: ${DATABASE_PLATFORM_URL:?set DATABASE_PLATFORM_URL (role rentflow_platform)}
+      S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT (managed object storage)}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+    deploy:
+      resources:
+        limits: { cpus: '2.00', memory: 1G }
+
+  worker:
+    environment:
+      DATABASE_PLATFORM_URL: ${DATABASE_PLATFORM_URL}
+
+  migrate:
+    environment:
+      # rentflow_migrator: owns the schema. Only this job ever receives it.
+      DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:?set DATABASE_MIGRATION_URL (role rentflow_migrator)}
+      DATABASE_PLATFORM_URL: ${DATABASE_PLATFORM_URL}
+
+  web:
+    deploy:
+      resources:
+        limits: { cpus: '2.00', memory: 1G }

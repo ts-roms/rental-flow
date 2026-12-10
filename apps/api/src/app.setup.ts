@@ -1,6 +1,7 @@
 import { VersioningType, type INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { json } from 'express';
 import helmet from 'helmet';
 import { ENV, type ApiEnv } from './common/config/config.module.js';
 import { requestContextMiddleware } from './common/http/request-context.middleware.js';
@@ -13,6 +14,12 @@ export const OPENAPI_PATH = 'api/docs';
 
 /** Health probes are unversioned and live outside the /api prefix. */
 const UNPREFIXED_ROUTES = ['health/live', 'health/ready'];
+
+/** The routes that accept a whole file in the request body. */
+const LARGE_BODY_ROUTES = [
+  `/${API_PREFIX}/v${API_DEFAULT_VERSION}/products/import`,
+  `/${API_PREFIX}/v${API_DEFAULT_VERSION}/assets/import`,
+];
 
 /**
  * HTTP configuration shared by the real server and by tests, so that tests
@@ -29,8 +36,11 @@ export function configureApp(app: INestApplication): void {
     'trust proxy',
     env.TRUST_PROXY,
   );
-  // Large enough for a CSV import (capped at 900,000 characters by its schema).
-  (app as NestExpressApplication).useBodyParser('json', { limit: '1mb' });
+  // Only the CSV imports (capped at 900,000 characters by their schema) may
+  // send a large body. They are parsed here, first; every other route gets the
+  // small limit below, so a large body is refused before it is read into memory.
+  app.use(LARGE_BODY_ROUTES, json({ limit: '1mb' }));
+  (app as NestExpressApplication).useBodyParser('json', { limit: '100kb' });
   app.use(requestContextMiddleware(logger));
   app.use(
     helmet({

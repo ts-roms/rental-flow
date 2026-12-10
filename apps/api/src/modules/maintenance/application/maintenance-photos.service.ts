@@ -121,13 +121,16 @@ export class MaintenancePhotosService {
           'The photograph has not arrived yet. Send it to the upload link first.',
         );
       }
-      if (stored.sizeBytes !== document.sizeBytes) {
+      if (
+        stored.sizeBytes !== document.sizeBytes ||
+        !(await this.storage.hasContentOfType(document.storageKey, document.mimeType))
+      ) {
         await this.storage.remove(document.storageKey);
         await this.tenantDb.run(async (tx, tenantId) => {
           await tx.maintenancePhoto.deleteMany({ where: { tenantId, id: photoId } });
           await tx.document.deleteMany({ where: { tenantId, id: document.id, status: 'PENDING' } });
         });
-        throw invalid('sizeBytes', 'The file that arrived is not the one that was announced');
+        throw invalid('file', 'The file that arrived is not the one that was announced');
       }
     }
     return this.tenantDb.run(async (tx, tenantId) => {

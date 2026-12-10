@@ -222,12 +222,15 @@ export class StorefrontAdminService {
           'The picture has not arrived yet. Send it to the upload link first.',
         );
       }
-      if (stored.sizeBytes !== pending.sizeBytes) {
+      if (
+        stored.sizeBytes !== pending.sizeBytes ||
+        !(await this.storage.hasContentOfType(pending.storageKey, pending.mimeType))
+      ) {
         await this.storage.remove(pending.storageKey);
         await this.tenantDb.run((tx, tenantId) =>
           tx.storeImage.deleteMany({ where: { tenantId, id, status: 'PENDING' } }),
         );
-        throw invalid('sizeBytes', 'The file that arrived is not the one that was announced');
+        throw invalid('file', 'The file that arrived is not the one that was announced');
       }
     }
     const { row, replaced, slug } = await this.tenantDb.run(async (tx, tenantId) => {

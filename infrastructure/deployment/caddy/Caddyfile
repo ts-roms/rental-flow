@@ -1,0 +1,80 @@
+# Reverse proxy for RentFlow. One site serves both applications:
+#
+#   https://{$APP_DOMAIN}/api/*      -> api:4100   (REST API, /api/v1/...)
+#   https://{$APP_DOMAIN}/health/*   -> api:4100   (liveness and readiness)
+#   https://{$APP_DOMAIN}/*          -> web:3000   (Next.js)
+#
+# The browser therefore sees one origin. Session cookies are host-only and
+# SameSite=Lax, and the API's origin check passes without any cross-site setup.
+#
+# Certificates come from Let's Encrypt automatically. Ports 80 and 443 must be
+# reachable from the internet and {$APP_DOMAIN} must resolve to this host.
+
+{
+	email {$ACME_EMAIL}
+
+	# Custom tenant domains get a certificate on their first request, but only
+	# after the API confirms the domain is verified for a business. Without this
+	# check anyone could make the server request certificates for any name.
+	on_demand_tls {
+		ask http://127.0.0.1:9123/
+	}
+
+	# No trusted_proxies: Caddy is the first hop, so a forwarded-for header sent
+	# by a client is discarded and the API sees the connecting address
+	# (TRUST_PROXY=1). Add trusted_proxies only when a load balancer or CDN sits
+	# in front, and raise TRUST_PROXY to match.
+}
+
+(rentflow) {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	@api path /api/* /health/*
+	handle @api {
+		reverse_proxy api:4100
+	}
+
+	handle {
+		# The web application needs the visitor's Host header unchanged to
+		# recognise custom domains; reverse_proxy passes it through by default.
+		reverse_proxy web:3000
+	}
+}
+
+# The application's own name. The explicit issuer matters: it gives this site a
+# certificate policy of its own, obtained at start-up. Without it the site would
+# fall under the on-demand policy below, whose check refuses the service's own
+# address, and the application would have no certificate at all.
+# TLS_ISSUER=internal makes Caddy sign with its own local authority instead of
+# Let's Encrypt, for a trial run on a machine with no public name.
+{$APP_DOMAIN} {
+	tls {
+		issuer {$TLS_ISSUER:acme}
+	}
+	import rentflow
+}
+
+# Any other host name: a tenant's own domain pointed at this server.
+https:// {
+	tls {
+		on_demand
+	}
+	import rentflow
+}
+
+# Internal only. Translates Caddy's "may I issue a certificate for this name?"
+# question into the API's domain lookup, which answers 200 for a verified
+# domain and 404 or 400 for anything else.
+http://127.0.0.1:9123 {
+	bind 127.0.0.1
+	rewrite * /api/v1/store-domains/resolve?host={query.domain}
+	reverse_proxy api:4100
+}
+
+# Extra sites for one environment (staging's object storage, for example).
+import /etc/caddy/sites/*.caddy

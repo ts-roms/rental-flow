@@ -1,0 +1,157 @@
+# RentFlow staging: everything on one host, including PostgreSQL and an
+# S3-compatible object store. Used together with docker-compose.yml:
+#
+#   docker compose --env-file infrastructure/deployment/.env.staging \
+#     -f infrastructure/deployment/docker-compose.yml \
+#     -f infrastructure/deployment/docker-compose.staging.yml up -d --wait
+#
+# Differences from production: the database and object store are containers
+# with local volumes (no replication, no point-in-time recovery), and outgoing
+# email is captured by Mailpit instead of being delivered.
+name: rentflow-staging
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+# The three connection strings. Passwords are part of a URL here, so generate
+# them from URL-safe characters (the env template says how).
+x-database-urls:
+  app: &database-url postgresql://rentflow_app:${DB_APP_PASSWORD:?set DB_APP_PASSWORD}@postgres:5432/rentflow
+  platform: &database-platform-url postgresql://rentflow_platform:${DB_PLATFORM_PASSWORD:?set DB_PLATFORM_PASSWORD}@postgres:5432/rentflow
+  migration: &database-migration-url postgresql://rentflow_migrator:${DB_MIGRATOR_PASSWORD:?set DB_MIGRATOR_PASSWORD}@postgres:5432/rentflow
+
+services:
+  caddy:
+    environment:
+      STORAGE_DOMAIN: ${STORAGE_DOMAIN:?set STORAGE_DOMAIN}
+    volumes:
+      - ./caddy/storage.staging.caddy:/etc/caddy/sites/storage.caddy:ro
+    networks:
+      frontend:
+        # The API reaches the object store at its public address too.
+        aliases: ['${APP_DOMAIN}', '${STORAGE_DOMAIN}']
+      backend:
+    depends_on:
+      storage: { condition: service_healthy }
+
+  api:
+    environment:
+      DATABASE_URL: *database-url
+      DATABASE_PLATFORM_URL: *database-platform-url
+      # Signed links are made for this address and opened by browsers, so it is
+      # the public name served by Caddy, not the container name.
+      S3_ENDPOINT: https://${STORAGE_DOMAIN}
+      S3_FORCE_PATH_STYLE: 'true'
+    depends_on:
+      storage-init: { condition: service_completed_successfully }
+
+  worker:
+    environment:
+      DATABASE_PLATFORM_URL: *database-platform-url
+    depends_on:
+      mailpit: { condition: service_started }
+
+  migrate:
+    environment:
+      DATABASE_MIGRATION_URL: *database-migration-url
+      DATABASE_PLATFORM_URL: *database-platform-url
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:18-alpine}
+    restart: unless-stopped
+    # The entrypoint changes user and file ownership, so capabilities stay at
+    # the image default; privilege escalation is still blocked.
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    shm_size: 256m
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      DB_PLATFORM_PASSWORD: ${DB_PLATFORM_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      # Creates the database and its three roles on the first start only.
+      - ../docker/postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+    # No published port. For psql or backups use `docker compose exec postgres`
+    # (infrastructure/scripts/backup.sh does this through PG_CONTAINER).
+    networks: [backend]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d rentflow']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: '2.00', memory: 2G }
+
+  # S3-compatible object storage. Reached through Caddy at https://${STORAGE_DOMAIN}.
+  storage:
+    image: ${STORAGE_IMAGE:-rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c}
+    restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY}
+    volumes:
+      - storage-data:/data
+    networks: [backend]
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9000/health']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: '1.00', memory: 1G }
+
+  # Creates the bucket and lets the web origin send and fetch files. The API
+  # does this itself only in development; elsewhere the bucket is expected to
+  # exist. Safe to repeat.
+  storage-init:
+    image: ${IMAGE_PREFIX:-rentflow}/api:${RENTFLOW_VERSION}
+    restart: 'no'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    command: ['node', '/app/storage-init.mjs']
+    environment:
+      S3_ENDPOINT: http://storage:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+    volumes:
+      - ./storage-init.mjs:/app/storage-init.mjs:ro
+    networks: [backend]
+    depends_on:
+      storage: { condition: service_healthy }
+
+  # Captures all outgoing email; nothing is delivered. The inbox is published on
+  # the host's loopback address only: reach it through an SSH tunnel.
+  mailpit:
+    image: ${MAILPIT_IMAGE:-axllent/mailpit@sha256:94f6b70c1436defae6799d9ac7ff0eeff9540465b842026d5cdb018f1c0234ea}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    tmpfs: [/tmp]
+    ports:
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
+    networks: [frontend, backend]
+    deploy:
+      resources:
+        limits: { cpus: '0.25', memory: 128M }
+
+volumes:
+  postgres-data:
+  storage-data:

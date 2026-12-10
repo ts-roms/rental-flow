@@ -25,6 +25,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Repositories still filter by `tenantId` explicitly. That is the first layer;
  * row-level security is the layer that holds when a query forgets.
  */
+/** How long a request waits for a database connection before giving up. */
+const START_WAIT_MS = 10_000;
+
 @Injectable()
 export class TenantDb {
   constructor(private readonly prisma: PrismaService) {}
@@ -62,7 +65,9 @@ export class TenantDb {
         await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
         return work(tx, tenantId);
       },
-      options.timeoutMs ? { timeout: options.timeoutMs } : undefined,
+      // Under a burst, wait for a free connection instead of failing after the
+      // default two seconds; a request that still cannot start is answered 503.
+      { maxWait: START_WAIT_MS, ...(options.timeoutMs ? { timeout: options.timeoutMs } : {}) },
     );
   }
 }

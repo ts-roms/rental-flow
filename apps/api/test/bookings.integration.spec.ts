@@ -1204,6 +1204,68 @@ describe('Customers, availability, and bookings', () => {
       expect(await t.platform.booking.count({ where: { tenantId } })).toBe(1);
     });
 
+    it('stays correct and responsive under a burst of 200 booking requests', async () => {
+      const { owner, tenantId, main, customer } = await business('Load Car Rentals');
+      const car = await product(owner, 'SERIALIZED');
+      const CARS = 5;
+      const DAYS = 10;
+      for (let index = 0; index < CARS; index += 1) await asset(owner, car.id, main.id);
+      // Four requests for every car-day there is: at most a quarter can succeed.
+      const requests = Array.from({ length: CARS * DAYS * 4 }, (_, index) => ({
+        customerId: customer.id,
+        branchId: main.id,
+        ...day(`2027-06-${String((index % DAYS) + 1).padStart(2, '0')}`),
+        items: [{ productId: car.id }],
+      }));
+      const timings: number[] = [];
+      const responses: { status: number }[] = [];
+      const WAVE = 25;
+      const started = Date.now();
+      for (let offset = 0; offset < requests.length; offset += WAVE) {
+        // One person is limited to 60 new bookings a minute; this measures the engine.
+        await t.resetRateLimits();
+        const wave = await Promise.all(
+          requests.slice(offset, offset + WAVE).map(async (body) => {
+            const begun = Date.now();
+            const response = await book(owner, body);
+            timings.push(Date.now() - begun);
+            return response;
+          }),
+        );
+        responses.push(...wave);
+      }
+      const elapsed = Date.now() - started;
+      timings.sort((x, y) => x - y);
+      const p = (q: number) =>
+        timings[Math.min(timings.length - 1, Math.floor(timings.length * q))]!;
+      process.stdout.write(
+        `[load] ${requests.length} bookings in ${elapsed} ms ` +
+          `(${Math.round((requests.length * 1000) / elapsed)}/s), ` +
+          `p50 ${p(0.5)} ms, p95 ${p(0.95)} ms, max ${timings.at(-1)} ms\n`,
+      );
+
+      // Every answer is a booking, a clean refusal, or "busy, try again" when
+      // no database connection came free in time. Never a server error.
+      const counts = new Map<number, number>();
+      for (const { status } of responses) counts.set(status, (counts.get(status) ?? 0) + 1);
+      expect([...counts.keys()].filter((status) => ![201, 409, 503].includes(status))).toEqual([]);
+      // Those told to try again do so, one at a time, as a client would.
+      for (const [index, response] of responses.entries()) {
+        if (response.status !== 503) continue;
+        const retried = await book(owner, requests[index]!);
+        expect([201, 409]).toContain(retried.status);
+      }
+      // Exactly one active allocation per car per day, and no orphan bookings.
+      const perSlot = await t.platform.bookingAllocation.groupBy({
+        by: ['assetId', 'startsAt'],
+        where: { tenantId, active: true },
+        _count: true,
+      });
+      expect(perSlot).toHaveLength(CARS * DAYS);
+      expect(perSlot.every((slot) => slot._count === 1)).toBe(true);
+      expect(await t.platform.booking.count({ where: { tenantId } })).toBe(CARS * DAYS);
+    }, 240_000);
+
     it('gives a court slot to exactly one of many simultaneous bookings', async () => {
       const { owner, tenantId, main, customer } = await business('Race Court Rentals');
       const badminton = await product(owner, 'RESOURCE', '200', '2000');

@@ -1018,6 +1018,25 @@ describe('Rentals, agreements, and documents', () => {
       });
       expect(wrongSize.status).toBe(403);
 
+      // A web page announced as a picture: the link accepts it, because the
+      // type and size match what was announced, but it is refused and removed
+      // when the upload is confirmed.
+      const page = Buffer.from('<html><script>alert(1)</script></html>');
+      const disguised = await created<UploadTicket>(owner, '/documents/uploads', {
+        ...base,
+        mimeType: 'image/png',
+        sizeBytes: page.byteLength,
+      });
+      const sent = await fetch(disguised.upload.url, {
+        method: 'PUT',
+        headers: disguised.upload.headers,
+        body: new Uint8Array(page),
+      });
+      expect(sent.status).toBe(200);
+      const refused = await owner.post(`/documents/${disguised.document.id}/complete`, {});
+      expect(refused.status).toBe(422);
+      expect(await t.platform.document.count({ where: { id: disguised.document.id } })).toBe(0);
+
       const put = await fetch(ticket.upload.url, {
         method: 'PUT',
         headers: ticket.upload.headers,

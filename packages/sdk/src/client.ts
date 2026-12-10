@@ -1,73 +1,92 @@
 import type {
-  AvailabilityInfo,
-  BlockInfo,
-  BookingDetail,
-  BookingSummary,
-  CustomerInfo,
-  DaySlots,
-  TimelineInfo,
   AddOnInfo,
-  BlackoutInfo,
-  DiscountCodeInfo,
-  EffectiveRentalRules,
-  PricingRuleInfo,
-  QuoteInfo,
-  RateInfo,
-  RentalRuleSetInfo,
+  AiChatReply,
+  AiConversationDetail,
+  AiConversationSummary,
+  AiMessageInfo,
+  AiRecommendationInfo,
+  AiStatus,
+  AnalyticsReport,
   ApiSuccess,
   AuditLogEntry,
   AuthContext,
+  AvailabilityInfo,
   BillingCycleResult,
   BillingOverview,
+  BlackoutInfo,
+  BlockInfo,
+  BookingDetail,
+  BookingSummary,
+  BookingsReport,
   BranchInfo,
   BusinessProfile,
+  CustomerInfo,
+  CustomersReport,
+  DashboardMetrics,
+  DaySlots,
+  DiscountCodeInfo,
+  EffectiveRentalRules,
+  FinancialReport,
   HolidayInfo,
+  InventoryReport,
+  InvitationInfo,
+  InvitationPreview,
   InvoiceInfo,
+  LivenessReport,
+  MaintenanceReport,
+  MemberInfo,
+  PaginationMeta,
+  PermissionInfo,
   PlanInfo,
   PlatformDashboard,
   PlatformSettings,
   PlatformTenantDetail,
   PlatformTenantSummary,
-  InvitationInfo,
-  InvitationPreview,
-  LivenessReport,
-  MemberInfo,
-  PaginationMeta,
-  PermissionInfo,
+  PricingRuleInfo,
+  QuoteInfo,
+  RateInfo,
   ReadinessReport,
+  RentalRuleSetInfo,
+  RentalsReport,
   RoleInfo,
   SessionInfo,
+  TimelineInfo,
 } from '@rentflow/types';
 import {
   apiErrorBodySchema,
   type AcceptInvitationInput,
   type AdminSubscriptionInput,
+  type AiChatInput,
+  type AiFeedbackBody,
+  type AiRecommendationResolveInput,
   type AuditQuery,
   type BranchInput,
+  type ChangePasswordInput,
   type ChangePlanInput,
   type CreateHolidayInput,
+  type CreateInvitationInput,
+  type CreateRoleInput,
+  type ForgotPasswordInput,
+  type LoginInput,
   type PlanInput,
   type PlatformAuditQuery,
   type PlatformInvoiceQuery,
   type PlatformSettingsInput,
   type PlatformTenantQuery,
   type RecordPaymentInput,
+  type RegisterInput,
+  type ReportExportQuery,
+  type ReportQuery,
+  type ResetPasswordInput,
   type SuspendTenantInput,
   type UpdateBranchStatusInput,
   type UpdateBusinessProfileInput,
   type UpdateMemberBranchesInput,
-  type VoidInvoiceInput,
-  type ChangePasswordInput,
-  type CreateInvitationInput,
-  type CreateRoleInput,
-  type ForgotPasswordInput,
-  type LoginInput,
-  type RegisterInput,
-  type ResetPasswordInput,
   type UpdateMemberRolesInput,
   type UpdateMemberStatusInput,
   type UpdateProfileInput,
   type UpdateRoleInput,
+  type VoidInvoiceInput,
 } from '@rentflow/validation';
 import type {
   AssetDetail,
@@ -883,15 +902,6 @@ export function createApiClient(options: ApiClientOptions) {
         data<TrialBalance>('GET', `${V1}/finance/trial-balance`, { ...init, query }),
     },
 
-    reports: {
-      /**
-       * Every dashboard figure in one answer. Sections the caller's roles cannot
-       * read are left out of the result.
-       */
-      dashboard: (query: DashboardStatsQueryInput, init?: Signal) =>
-        data<DashboardStats>('GET', `${V1}/reports/dashboard`, { ...init, query }),
-    },
-
     /** What a business sets up for its public site. */
     storefront: {
       settings: (init?: Signal) =>
@@ -1018,6 +1028,61 @@ export function createApiClient(options: ApiClientOptions) {
       },
     },
 
+    reports: {
+      /**
+       * Every dashboard figure in one answer. Sections the caller's roles cannot
+       * read are left out of the result.
+       */
+      dashboard: (query: DashboardStatsQueryInput, init?: Signal) =>
+        data<DashboardStats>('GET', `${V1}/reports/dashboard`, { ...init, query }),
+      /** Today at a glance. Each block is null without access to its records. */
+      metrics: (init?: Signal) =>
+        data<DashboardMetrics>('GET', `${V1}/reports/dashboard/metrics`, init),
+      bookings: (query: ReportQuery, init?: Signal) =>
+        data<BookingsReport>('GET', `${V1}/reports/bookings`, { ...init, query }),
+      rentals: (query: ReportQuery, init?: Signal) =>
+        data<RentalsReport>('GET', `${V1}/reports/rentals`, { ...init, query }),
+      inventory: (query: ReportQuery, init?: Signal) =>
+        data<InventoryReport>('GET', `${V1}/reports/inventory`, { ...init, query }),
+      maintenance: (query: ReportQuery, init?: Signal) =>
+        data<MaintenanceReport>('GET', `${V1}/reports/maintenance`, { ...init, query }),
+      customers: (query: ReportQuery, init?: Signal) =>
+        data<CustomersReport>('GET', `${V1}/reports/customers`, { ...init, query }),
+      financial: (query: ReportQuery, init?: Signal) =>
+        data<FinancialReport>('GET', `${V1}/reports/financial`, { ...init, query }),
+      /** Needs a plan with advanced reports. */
+      analytics: (query: ReportQuery, init?: Signal) =>
+        data<AnalyticsReport>('GET', `${V1}/reports/analytics`, { ...init, query }),
+      /** Where the browser downloads a report table as a CSV file. */
+      exportUrl: (query: ReportExportQuery): string => {
+        const url = new URL(`${baseUrl}${V1}/reports/export`);
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
+        }
+        return url.toString();
+      },
+    },
+    /** The assistant. Needs a plan that includes it and the `ai.use` permission. */
+    ai: {
+      status: (init?: Signal) => data<AiStatus>('GET', `${V1}/ai/status`, init),
+      chat: (body: AiChatInput) => data<AiChatReply>('POST', `${V1}/ai/chat`, { body }),
+      conversations: {
+        list: (query: { page?: number; pageSize?: number } = {}, init?: Signal) =>
+          page<AiConversationSummary>(`${V1}/ai/conversations`, { ...init, query }),
+        get: (id: string, init?: Signal) =>
+          data<AiConversationDetail>('GET', `${V1}/ai/conversations/${id}`, init),
+        remove: (id: string) => data<void>('DELETE', `${V1}/ai/conversations/${id}`),
+      },
+      feedback: (messageId: string, body: AiFeedbackBody) =>
+        data<AiMessageInfo>('POST', `${V1}/ai/messages/${messageId}/feedback`, { body }),
+      recommendations: {
+        list: (query: { status?: 'OPEN' | 'DISMISSED' | 'DONE' } = {}, init?: Signal) =>
+          data<AiRecommendationInfo[]>('GET', `${V1}/ai/recommendations`, { ...init, query }),
+        refresh: () => data<AiRecommendationInfo[]>('POST', `${V1}/ai/recommendations/refresh`),
+        resolve: (id: string, body: AiRecommendationResolveInput) =>
+          data<AiRecommendationInfo>('POST', `${V1}/ai/recommendations/${id}/resolve`, { body }),
+      },
+    },
     notifications: {
       /** The signed-in person's own in-app messages. */
       inbox: {

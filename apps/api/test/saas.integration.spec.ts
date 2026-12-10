@@ -718,6 +718,8 @@ describe('SaaS administration and subscriptions', () => {
       expect(blocked.status).toBe(402);
       expect(blocked.body.error.code).toBe('SUBSCRIPTION_INACTIVE');
       expect((await owner.put('/business', {})).status).toBe(402);
+      // Also on routes where the service, not a permission, decides who may act.
+      expect((await owner.post('/documents/uploads', {})).status).toBe(402);
       // Reading still works, so the business can see what it owes.
       await owner.get('/branches').expect(200);
       expect((await invoices(owner))[0]!.overdue).toBe(true);

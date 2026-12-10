@@ -21,6 +21,7 @@ catalog:
   prettier: ^3.10.2
   vitest: ^5.1.2
   '@types/node': ^24.19.4
+  '@playwright/test': ^1.65.2
   # Shared
   zod: ^4.6.7
   pino: ^10.4.0
@@ -46,6 +47,7 @@ catalog:
   pg: ^8.23.1
   '@types/pg': ^8.23.1
   '@types/express': ^5.0.6
+  express: ^5.3.0
   supertest: ^7.3.2
   '@aws-sdk/client-s3': ^3.1187.0
   '@aws-sdk/s3-request-presigner': ^3.1187.0

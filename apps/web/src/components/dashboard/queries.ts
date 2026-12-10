@@ -37,3 +37,13 @@ export function useDashboardSection<S extends Section>(period: Period, section: 
     placeholderData: keepPreviousData,
   });
 }
+
+/** Today's figures in one request. Each block is null when this person may not see its records. */
+export function useDashboardMetrics() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.reports.dashboard,
+    queryFn: ({ signal }) => api.reports.metrics({ signal }),
+    enabled: can('tenant.read'),
+  });
+}

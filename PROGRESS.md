@@ -16,8 +16,8 @@ Legend: `[x]` done and verified by running it · `[~]` partly done · `[ ]` not 
 - [~] **Phase 8 — Payments and finance** (built and verified against a stand-in gateway; a real gateway adapter, online payment screens, official receipts, and accrual accounting deferred — see Phase 8 detail)
 - [~] **Phase 9 — Public site and customer portal** (built and verified; instant confirmation, waitlist, a real gateway, booking emails, and sign-in on custom domains deferred — see Phase 9 detail)
 - [~] **Phase 10 — Maintenance and notifications** (built and verified; a real text-message provider, support tickets and maintenance of quantity stock deferred — see Phase 10 detail)
-- [ ] Phase 11 — Reports and AI assistant
-- [ ] Phase 12 — Audit, security, E2E, deployment
+- [~] **Phase 11 — Reports and AI assistant** (built and verified; language-model providers, a public-site assistant, scheduled reports and tax by category deferred — see Phase 11 detail)
+- [~] **Phase 12 — Audit, security, E2E, deployment** (audit done and its defects fixed, browser tests, deployment files and a verified restore are in; nothing has run in CI or on a real host, and compliance needs outside review — see Phase 12 detail)
 
 ## Phase 1 detail
 
@@ -74,17 +74,17 @@ Legend: `[x]` done and verified by running it · `[~]` partly done · `[ ]` not 
 
 ### Known gaps and deferred items
 
-| Item                                  | Detail                                                                                   | Planned                |
-| ------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------- |
-| CI has not run                        | The workflow file exists but there is no remote repository yet, so it has never executed | When a remote is added |
-| No git commit                         | The repository is initialised on `main`; nothing has been committed                      | On request             |
-| No browser E2E tests                  | Playwright is not installed; there are no user flows yet                                 | Phase 2                |
-| Web has no automated tests            | One status component, no business logic                                                  | Phase 2                |
-| API image is 768 MB                   | Production bundle carries more of the Prisma toolchain than it needs                     | Phase 12               |
-| Unpinned images                       | `rustfs/rustfs:latest` and `axllent/mailpit:latest` in the compose file                  | Before staging         |
-| Storage and mail are not used by code | The containers and variables exist; no module reads them yet                             | Phases 7 and 10        |
-| Dev runner restarts once at start     | `pnpm dev` restarts api and worker one extra time after the first compile                | Cosmetic               |
-| Required docs tree is partial         | 3 of 27 documents written; `docs/README.md` maps each remaining one to its phase         | Per phase              |
+| Item                                  | Detail                                                                                   | Planned                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------- |
+| CI has not run                        | The workflow file exists but there is no remote repository yet, so it has never executed | When a remote is added    |
+| No git commit                         | The repository is initialised on `main`; nothing has been committed                      | On request                |
+| No browser E2E tests                  | Playwright is not installed; there are no user flows yet                                 | Phase 2                   |
+| Web has no automated tests            | One status component, no business logic                                                  | Phase 2                   |
+| API image is 768 MB                   | Production bundle carries more of the Prisma toolchain than it needs                     | Done in Phase 12 (444 MB) |
+| Unpinned images                       | `rustfs/rustfs:latest` and `axllent/mailpit:latest` in the compose file                  | Before staging            |
+| Storage and mail are not used by code | The containers and variables exist; no module reads them yet                             | Phases 7 and 10           |
+| Dev runner restarts once at start     | `pnpm dev` restarts api and worker one extra time after the first compile                | Cosmetic                  |
+| Required docs tree is partial         | 3 of 27 documents written; `docs/README.md` maps each remaining one to its phase         | Per phase                 |
 
 ### Deviations from the specification, with reasons
 
@@ -135,16 +135,16 @@ These are covered by API integration tests, but the screens themselves were not 
 
 ### Deferred from Phase 2
 
-| Item                                                            | Detail                                                                                                                        | Planned                         |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Optional MFA (TOTP)                                             | Not started                                                                                                                   | Still deferred (see Phase 3)    |
-| Branch-level role restriction                                   | Needs branches, which do not exist yet                                                                                        | Done in Phase 3                 |
-| Tenant approval                                                 | New businesses are created `ACTIVE`; approval and suspension screens belong to platform administration                        | Done in Phase 3                 |
-| Playwright E2E                                                  | Not set up; flows were checked by hand in the browser pane                                                                    | Phase 12, or earlier on request |
-| Separate test database                                          | Integration tests run against the development database and leave test tenants behind (audit rows cannot be deleted by design) | Before CI is relied on          |
-| Session/permission caching                                      | Each authenticated request does three small queries; no Redis cache yet                                                       | When measured as a problem      |
-| `rentflow_app` can read `users` names and emails across tenants | Column grant (id, email, names, status) without RLS, needed to show member names; password hashes and flags are not readable  | Review in Phase 12              |
-| Platform administrator UI                                       | `is_platform_admin` exists; there is no way to set it except in the database, and no screens                                  | Done in Phase 3                 |
+| Item                                                            | Detail                                                                                                                        | Planned                                           |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Optional MFA (TOTP)                                             | Not started                                                                                                                   | Still deferred (see Phase 3)                      |
+| Branch-level role restriction                                   | Needs branches, which do not exist yet                                                                                        | Done in Phase 3                                   |
+| Tenant approval                                                 | New businesses are created `ACTIVE`; approval and suspension screens belong to platform administration                        | Done in Phase 3                                   |
+| Playwright E2E                                                  | Not set up; flows were checked by hand in the browser pane                                                                    | Done in Phase 12                                  |
+| Separate test database                                          | Integration tests run against the development database and leave test tenants behind (audit rows cannot be deleted by design) | Before CI is relied on                            |
+| Session/permission caching                                      | Each authenticated request does three small queries; no Redis cache yet                                                       | When measured as a problem                        |
+| `rentflow_app` can read `users` names and emails across tenants | Column grant (id, email, names, status) without RLS, needed to show member names; password hashes and flags are not readable  | Fixed in Phase 12 (row-level security on `users`) |
+| Platform administrator UI                                       | `is_platform_admin` exists; there is no way to set it except in the database, and no screens                                  | Done in Phase 3                                   |
 
 ## Phase 3 detail
 
@@ -178,20 +178,20 @@ Covered by API tests but not clicked: changing plan, cancel/resume, invoice deta
 
 ### Deferred from Phase 3
 
-| Item                                      | Detail                                                                     | Planned                         |
-| ----------------------------------------- | -------------------------------------------------------------------------- | ------------------------------- |
-| Online payment of subscription invoices   | Payments are recorded by an administrator                                  | Phase 8                         |
-| Paid add-ons                              | Extra users/branches/storage can be granted but are not priced or invoiced | Phase 8                         |
-| Storage and booking limits                | Stored and displayed; nothing consumes them yet                            | Phases 4, 6                     |
-| Branch restriction beyond the branch list | Applied to bookings, inventory, payments when those exist                  | Phases 4–8                      |
-| Optional MFA (TOTP)                       | Not started (moved from Phase 2 again)                                     | Phase 12, or earlier on request |
-| Support tickets                           | Not started                                                                | Unscheduled                     |
-| Custom domains, logo and branding upload  | Need storage and public routing                                            | Phase 9                         |
-| Notification preferences                  | Not started                                                                | Phase 10                        |
-| BIR-compliant invoices                    | Current invoices are internal billing records                              | Needs compliance input          |
-| Credit carried forward                    | A proration credit larger than the new invoice is lost above zero          | Phase 8                         |
-| Platform administrator management screen  | Created by CLI only                                                        | On request                      |
-| Playwright, separate test database        | Unchanged from Phase 2; tests still leave tenants in the dev database      | Phase 12                        |
+| Item                                      | Detail                                                                     | Planned                                                       |
+| ----------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Online payment of subscription invoices   | Payments are recorded by an administrator                                  | Phase 8                                                       |
+| Paid add-ons                              | Extra users/branches/storage can be granted but are not priced or invoiced | Phase 8                                                       |
+| Storage and booking limits                | Stored and displayed; nothing consumes them yet                            | Phases 4, 6                                                   |
+| Branch restriction beyond the branch list | Applied to bookings, inventory, payments when those exist                  | Phases 4–8                                                    |
+| Optional MFA (TOTP)                       | Not started (moved from Phase 2 again)                                     | Phase 12, or earlier on request                               |
+| Support tickets                           | Not started                                                                | Unscheduled                                                   |
+| Custom domains, logo and branding upload  | Need storage and public routing                                            | Phase 9                                                       |
+| Notification preferences                  | Not started                                                                | Phase 10                                                      |
+| BIR-compliant invoices                    | Current invoices are internal billing records                              | Needs compliance input                                        |
+| Credit carried forward                    | A proration credit larger than the new invoice is lost above zero          | Phase 8                                                       |
+| Platform administrator management screen  | Created by CLI only                                                        | On request                                                    |
+| Playwright, separate test database        | Unchanged from Phase 2; tests still leave tenants in the dev database      | Playwright done in Phase 12; tests still use the dev database |
 
 ## Phase 4 detail
 
@@ -233,19 +233,19 @@ Covered by API tests but not clicked: category edit form and subcategories, attr
 
 ### Deferred from Phase 4
 
-| Item                                      | Detail                                                                  | Planned                  |
-| ----------------------------------------- | ----------------------------------------------------------------------- | ------------------------ |
-| Product images                            | Needs file storage with signed URLs                                     | Phase 7                  |
-| Booking-aware stock rules                 | Removing or holding back booked units, deleting a booked resource       | Phase 6                  |
-| Resource blocks                           | Share the exclusion constraint with bookings                            | Phase 6                  |
-| Booking-scope attributes                  | Definitions are stored; nothing asks for them yet                       | Phase 6                  |
-| Barcode scanner mode, bulk label printing | Barcodes are stored and searchable; one QR label per asset              | On request               |
-| In-transit transfers                      | Transfers are immediate                                                 | On request               |
-| Import that updates existing records      | Import only creates                                                     | On request               |
-| Search indexes (trigram)                  | Lists use `ILIKE`                                                       | When volumes call for it |
-| Product pickers beyond 100 products       | Selects load the first 100 of an inventory model                        | Before large catalogues  |
-| Request size limit                        | Raised to 1 MB for every JSON route so imports fit; should be per-route | Phase 12                 |
-| Maintenance schedules and work orders     |                                                                         | Phase 10                 |
+| Item                                      | Detail                                                                  | Planned                                      |
+| ----------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------- |
+| Product images                            | Needs file storage with signed URLs                                     | Phase 7                                      |
+| Booking-aware stock rules                 | Removing or holding back booked units, deleting a booked resource       | Phase 6                                      |
+| Resource blocks                           | Share the exclusion constraint with bookings                            | Phase 6                                      |
+| Booking-scope attributes                  | Definitions are stored; nothing asks for them yet                       | Phase 6                                      |
+| Barcode scanner mode, bulk label printing | Barcodes are stored and searchable; one QR label per asset              | On request                                   |
+| In-transit transfers                      | Transfers are immediate                                                 | On request                                   |
+| Import that updates existing records      | Import only creates                                                     | On request                                   |
+| Search indexes (trigram)                  | Lists use `ILIKE`                                                       | When volumes call for it                     |
+| Product pickers beyond 100 products       | Selects load the first 100 of an inventory model                        | Before large catalogues                      |
+| Request size limit                        | Raised to 1 MB for every JSON route so imports fit; should be per-route | Fixed in Phase 12 (100 kB; 1 MB for imports) |
+| Maintenance schedules and work orders     |                                                                         | Phase 10                                     |
 
 ## Phase 5 detail
 
@@ -350,19 +350,19 @@ Not checked in the browser (covered by integration tests only, or not at all):
 
 ### Deferred from Phase 6
 
-| Item                                           | Detail                                                            | Planned    |
-| ---------------------------------------------- | ----------------------------------------------------------------- | ---------- |
-| Waitlist                                       | Not started                                                       | Phase 9    |
-| Booking attachments                            | Needs file storage                                                | Phase 7    |
-| Extending a checked-out rental                 | Rescheduling covers pending and confirmed bookings only           | Phase 7    |
-| Online and API bookings                        | Channels exist in the schema; only staff and walk-in are accepted | Phase 9    |
-| Cancellation refund applied to money           | The calculator exists; no payments yet                            | Phase 8    |
-| Customer addresses, documents, verification    | One `customers` table only                                        | Phase 7, 9 |
-| Booking-level category attributes              | Not collected on bookings                                         | Phase 7    |
-| Marking an asset "in maintenance" while booked | Allowed; the booking keeps its allocation                         | Phase 10   |
-| Slots view marking holidays and blackout dates | The booking itself refuses them                                   | Phase 9    |
-| Database-level append-only guard on history    | Application only appends                                          | Phase 12   |
-| Automated browser tests                        | None yet                                                          | Phase 12   |
+| Item                                           | Detail                                                            | Planned          |
+| ---------------------------------------------- | ----------------------------------------------------------------- | ---------------- |
+| Waitlist                                       | Not started                                                       | Phase 9          |
+| Booking attachments                            | Needs file storage                                                | Phase 7          |
+| Extending a checked-out rental                 | Rescheduling covers pending and confirmed bookings only           | Phase 7          |
+| Online and API bookings                        | Channels exist in the schema; only staff and walk-in are accepted | Phase 9          |
+| Cancellation refund applied to money           | The calculator exists; no payments yet                            | Phase 8          |
+| Customer addresses, documents, verification    | One `customers` table only                                        | Phase 7, 9       |
+| Booking-level category attributes              | Not collected on bookings                                         | Phase 7          |
+| Marking an asset "in maintenance" while booked | Allowed; the booking keeps its allocation                         | Phase 10         |
+| Slots view marking holidays and blackout dates | The booking itself refuses them                                   | Phase 9          |
+| Database-level append-only guard on history    | Application only appends                                          | Done in Phase 12 |
+| Automated browser tests                        | None yet                                                          | Done in Phase 12 |
 
 ### Verification (run on 2026-12-09)
 
@@ -445,19 +445,19 @@ Not checked in the browser (covered by integration tests only, or not at all):
 
 ### Deferred from Phase 7
 
-| Item                                                  | Detail                                                           | Planned               |
-| ----------------------------------------------------- | ---------------------------------------------------------------- | --------------------- |
-| Payment and deposit verification at hand-over         | Hand-over does not look at money                                 | Phase 8               |
-| Collecting charges, deposit deductions, refunds       | Charges are only recorded as owed or waived                      | Phase 8               |
-| E-signature provider                                  | Column and provider name exist; only `none`                      | Phase 12 or on demand |
-| Partial returns                                       | Everything comes back in one step                                | Later                 |
-| Customers seeing their agreements and rentals         | Staff only                                                       | Phase 9               |
-| Customer addresses                                    | Not built                                                        | Phase 9               |
-| Routine inspections, repair work orders               | Damage reports are records only                                  | Phase 10              |
-| Overdue and expiring-document reminders               | Overdue is shown, nobody is notified                             | Phase 10              |
-| Product images, tenant logo on the agreement          | Storage exists now; not wired to products or branding            | Phase 9               |
-| Malware scanning and content-type sniffing of uploads | The declared type and size are enforced; bytes are not inspected | Phase 12              |
-| Booking-level category attributes                     | Still not collected                                              | Later                 |
+| Item                                                  | Detail                                                           | Planned                                            |
+| ----------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------- |
+| Payment and deposit verification at hand-over         | Hand-over does not look at money                                 | Phase 8                                            |
+| Collecting charges, deposit deductions, refunds       | Charges are only recorded as owed or waived                      | Phase 8                                            |
+| E-signature provider                                  | Column and provider name exist; only `none`                      | Phase 12 or on demand                              |
+| Partial returns                                       | Everything comes back in one step                                | Later                                              |
+| Customers seeing their agreements and rentals         | Staff only                                                       | Phase 9                                            |
+| Customer addresses                                    | Not built                                                        | Phase 9                                            |
+| Routine inspections, repair work orders               | Damage reports are records only                                  | Phase 10                                           |
+| Overdue and expiring-document reminders               | Overdue is shown, nobody is notified                             | Phase 10                                           |
+| Product images, tenant logo on the agreement          | Storage exists now; not wired to products or branding            | Phase 9                                            |
+| Malware scanning and content-type sniffing of uploads | The declared type and size are enforced; bytes are not inspected | Type check done in Phase 12; malware scanning open |
+| Booking-level category attributes                     | Still not collected                                              | Later                                              |
 
 Known rough edges: the booking page finds its rental by searching on the reference; the rental desk's search text is not kept in the URL; uploads show a status, not a percentage.
 
@@ -512,19 +512,19 @@ Not checked in the browser (covered by integration tests only, or not at all):
 
 ### Deferred from Phase 8
 
-| Item                                                                    | Detail                                                            | Planned       |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------- |
-| A real payment gateway                                                  | Interface and stand-in only; needs a merchant account and review  | Before launch |
-| Online payment screens                                                  | API only; no staff or customer checkout                           | Phase 9       |
-| Official receipts and invoices (BIR)                                    | Acknowledgment receipts only; needs compliance validation         | Before launch |
-| Accountant review of posting and tax treatment                          | Late fees, damage and services are posted without tax; cash basis | Before launch |
-| Automatic refund on cancellation                                        | The terms' refund is suggested; staff decide                      | Later         |
-| Customer credit, overpayments                                           | Refused                                                           | Later         |
-| Receivables (accrual), expenses, payouts and gateway reconciliation     | Not built                                                         | Later         |
-| Purging expired idempotency keys and old webhook events                 | Rows expire but are removed only on reuse                         | Phase 10      |
-| Discount and tax reports; per-category tax                              | Not built                                                         | Phase 11      |
-| Subscription invoices paid online; paid add-ons; credit carried forward | Still recorded by a platform administrator                        | Later         |
-| Payment notifications to customers                                      | None                                                              | Phase 10      |
+| Item                                                                    | Detail                                                                   | Planned       |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------- |
+| A real payment gateway                                                  | Interface and stand-in only; needs a merchant account and review         | Before launch |
+| Online payment screens                                                  | API only; no staff or customer checkout                                  | Phase 9       |
+| Official receipts and invoices (BIR)                                    | Acknowledgment receipts only; needs compliance validation                | Before launch |
+| Accountant review of posting and tax treatment                          | Late fees, damage and services are posted without tax; cash basis        | Before launch |
+| Automatic refund on cancellation                                        | The terms' refund is suggested; staff decide                             | Later         |
+| Customer credit, overpayments                                           | Refused                                                                  | Later         |
+| Receivables (accrual), expenses, payouts and gateway reconciliation     | Not built                                                                | Later         |
+| Purging expired idempotency keys and old webhook events                 | Rows expire but are removed only on reuse                                | Phase 10      |
+| Discount and tax reports; per-category tax                              | Discount and tax totals reported in Phase 11; per-category tax not built | Unscheduled   |
+| Subscription invoices paid online; paid add-ons; credit carried forward | Still recorded by a platform administrator                               | Later         |
+| Payment notifications to customers                                      | None                                                                     | Phase 10      |
 
 Known rough edges: the rental desk's "charges owed" column still sums charges without looking at payments (the money panel is correct); the client caps deposit actions by the amount held and relies on the server for refunds in progress; times on refunds, the ledger and the outstanding list use the business timezone, not the branch's.
 
@@ -631,8 +631,104 @@ Known rough edges: the rental desk's "charges owed" column still sums charges wi
 | Unsubscribe links, consent records for text messages         | Compliance review needed before production                              | Phase 12 (compliance)    |
 | Reminder search re-examines rows whose event is switched off | Harmless, slightly wasteful                                             | Phase 12 (performance)   |
 
-## Next: Phase 11
+## Phase 11 detail
 
-Reports and AI assistant.
+### Build
 
-- [x] Dashboard statistics in one request: `GET /reports/dashboard` (`ReportsModule`), permission-aware sections, shared types, SDK method, integration tests including tenant isolation and branch restriction; the dashboard reads it through one query key. See [docs/modules/reports.md](docs/modules/reports.md).
+- Migration `20261210120000_ai_assistant`: `ai_conversations`, `ai_messages`, `ai_feedback`, `ai_recommendations`, each with forced row-level security.
+- Dashboard statistics in one request: `GET /reports/dashboard` (`ReportsModule`), permission-aware sections, shared types, SDK method, integration tests including tenant isolation and branch restriction; the dashboard reads it through one query key. See [docs/modules/reports.md](docs/modules/reports.md).
+- API modules `reports` (dashboard, seven reports, CSV export) and `ai` (AiService, AiProvider, AiProviderFactory, HeuristicProvider, IntentDetector, ContextRetrievalService, RuleEngine, ResponseGenerator, ConfidenceScorer, ConversationService, RecommendationService, FeedbackService).
+- Web: `/app/reports` (seven tabs, filters kept in the address, CSV downloads), `/app/assistant` (questions, conversations, feedback, suggestions), and Branches and Inventory in use cards on the dashboard.
+- Permissions `reports.read` and `ai.use`. Existing databases need `pnpm db:seed` once to receive them.
+- Docs: [docs/modules/reports.md](docs/modules/reports.md), [docs/modules/ai-assistant.md](docs/modules/ai-assistant.md).
+
+### Exit criteria
+
+| Criterion                                                      | Result                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every report number is traceable to a query over real rows     | Met. Every figure is a query in `reports.service.ts` or the existing finance summary; nothing is stored or estimated. `reports-ai.integration.spec.ts` builds known bookings, a payment and an overdue rental and checks each figure, and that the dashboard and money report equal the finance summary                 |
+| The assistant works with no external credentials               | Met. The test environment has none; `GET /ai/status` reports `heuristic`, and an answer for each of the twelve features is checked against known records                                                                                                                                                                |
+| The assistant returns only data the caller is permitted to see | Met. Permission is checked before retrieval; retrieval runs as the caller through the report and availability services. Tests: staff without `finance.read` get no amounts, a manager limited to one branch hears nothing of another, another business cannot look up a booking by reference, conversations are private |
+
+### Verification (2026-12-10)
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm exec prettier --check .`, `pnpm build`: clean.
+- Unit tests: API 220, validation 136, config 26, SDK 12, worker 15 — all passed.
+- Integration tests, final full run after the last fixes: 286 passed in 14 files, including 10 in `reports-ai.integration.spec.ts`.
+- Bugs the tests and the browser check found and that were fixed: the assistant's id parameters were validated as objects, so reading a conversation or rating an answer failed; one of the assistant's own example questions ("Should we change any prices?") was not understood, and another was read as a maintenance question. A unit test now checks every example question.
+- What the tests showed about existing behaviour, now documented: a unit handed over before its booking starts counts as in use from the hand-over, and a unit that is out and overdue is not offered again until it is returned.
+
+### Verified in a browser (local, test business)
+
+- Reports: Bookings, Stock & usage, Money and Analytics tabs with the test business's own figures; the filter bar.
+- Assistant: an example question from the empty state, a typed question, marking an answer helpful, and working the suggestions out.
+
+### Not verified in a browser
+
+- Rentals, Maintenance and Customers report tabs; changing filters; downloading a CSV file; the new dashboard cards.
+- Deleting a conversation, the comment on a not-helpful rating, marking a suggestion done or dismissed, the not-in-plan and switched-off states.
+- Light and dark side by side, phone width (the pane was about 630 pixels wide).
+
+### Known rough edges
+
+- Analytics shows "Up from none in 0" when the earlier period had no bookings.
+- The questions suggested under an answer can repeat the one just asked.
+- Changing a rating clears an earlier comment.
+
+### Deferred from Phase 11
+
+| Item                                                        | Why                                                                        | Where it goes           |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------- |
+| OpenAI, Anthropic and local model providers                 | Interface and factory exist; each needs credentials and a privacy decision | Needs provider accounts |
+| An assistant on the public booking site                     | Staff side only; a public one needs its own abuse limits                   | Unscheduled             |
+| Follow-up questions, other languages, free-form questions   | Each question is read alone, by fixed English patterns                     | With a model provider   |
+| Suggestions worked out on a schedule                        | Worked out on request                                                      | Unscheduled             |
+| Scheduled or emailed reports; PDF or spreadsheet files      | CSV only                                                                   | Unscheduled             |
+| Tax by category; discounts by code                          | One tax rate per business; discount total only                             | Unscheduled             |
+| Report performance on large data                            | Reports read live rows; not measured under load                            | Not measured; open      |
+| Past utilization of counted stock against past stock levels | Measured against today's rentable quantity                                 | Unscheduled             |
+
+## Phase 12 detail
+
+The full record is [docs/testing/audit-report.md](docs/testing/audit-report.md).
+
+### Build
+
+- Security test suite `apps/api/test/security.integration.spec.ts`, including a walk of every registered route.
+- Browser end-to-end suite `apps/e2e` (Playwright, Chromium): 38 tests covering the 32 scenarios. `pnpm test:e2e`. New development dependency: `@playwright/test`.
+- Migrations `20261210150000_append_only_records` and `20261210160000_users_visible_within_tenant`.
+- Deployment: `infrastructure/deployment` (compose files for staging and production behind Caddy, environment templates), `infrastructure/scripts/backup.sh` and `restore.sh`, smaller container images.
+- CI: a backup-and-restore step, a browser-test job and an image-build job. None has run on GitHub.
+- Documents: system and module architecture, database schema and diagrams, API reference, security architecture, threat model, staging, production, backup and recovery, end-to-end scenarios, audit report. Every document the specification requires now exists.
+- `express` is now listed as a direct dependency of the API (it was already installed through NestJS) so the body-size limit can be set per route.
+
+### Defects found and fixed
+
+1. Document routes skipped the ended-subscription and plan checks.
+2. The application's database role could read every user's name and email.
+3. An upload's type was not checked against its content.
+4. Every JSON route accepted 1 MB.
+5. Several history and money tables could be updated or deleted by the application roles.
+6. Under a burst, requests waiting for a database connection failed with a server error.
+7. After email verification the dashboard still asked to verify until reloaded.
+
+Also: security headers on the web application, and the "1 active branches" wording.
+
+### Verification (2026-12-10)
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `pnpm build`: clean.
+- Unit tests: API 224, validation 136, config 26, SDK 12, worker 15 — all passed.
+- Integration tests: 301 passed in 15 files (final run, after the last code change).
+- Browser tests: 38 passed, run after the last code change. The API ran on port 4110 for these runs because another program on this machine holds 4100; the default `pnpm test:e2e` on 4100 was not run in its final form.
+- Migrations from zero: schema identical to the development database.
+- Backup and restore: 88 tables, 1,033,229 rows matched; row-level security exercised in the restored copy.
+- Images: api 444 MB, worker 324 MB, migrate 702 MB, web 310 MB. The last small logging edit to two build helper scripts was not followed by a rebuild.
+- Staging stack run locally behind the proxy; not on a real host. CI not run.
+
+### Open
+
+See "Open weaknesses", "Not verified" and "Before production" in the audit report. In short: no multi-factor authentication, no default rate limit, no malware scanning, no content security policy on the web application, no secret rotation; CI and a real host untried; privacy and tax compliance need outside review; no real payment gateway.
+
+## Next
+
+There is no Phase 13 in the plan. What remains is the "Before production" list in the audit report, and the deferred items in the tables above.

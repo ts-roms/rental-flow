@@ -7,9 +7,26 @@ import type { NextConfig } from 'next';
 const rootEnv = fileURLToPath(new URL('../../.env', import.meta.url));
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+/**
+ * Sent with every page. A content security policy is not set here: Next's
+ * inline scripts need a per-request nonce, which is not built yet.
+ */
+const securityHeaders = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  // The app is never shown inside another site's frame.
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+  // Only meaningful over HTTPS; browsers ignore it on plain HTTP.
+  ...(process.env.APP_URL?.startsWith('https://')
+    ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]
+    : []),
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  headers: () => Promise.resolve([{ source: '/:path*', headers: securityHeaders }]),
   // Do not write generated agent instruction files into the repository.
   agentRules: false,
   experimental: { agentUpgrade: false },

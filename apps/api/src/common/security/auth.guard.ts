@@ -84,12 +84,19 @@ export class AuthGuard implements CanActivate {
       return true;
     }
 
-    const required =
-      this.reflector.getAllAndOverride<PermissionKey[] | undefined>(
-        REQUIRED_PERMISSIONS,
-        targets,
-      ) ?? [];
-    if (required.length > 0) {
+    const declared = this.reflector.getAllAndOverride<PermissionKey[] | undefined>(
+      REQUIRED_PERMISSIONS,
+      targets,
+    );
+    const required = declared ?? [];
+    const feature = this.reflector.getAllAndOverride<FeatureKey | undefined>(
+      REQUIRED_FEATURE,
+      targets,
+    );
+    // A route that declares permissions, even an empty list (the service then
+    // decides by record), or a plan feature, works inside a business: the
+    // tenant, subscription and plan checks all apply to it.
+    if (declared !== undefined || feature !== undefined) {
       if (!principal.tenantId) {
         throw new AppException(
           403,
@@ -121,10 +128,6 @@ export class AuthGuard implements CanActivate {
         );
       }
 
-      const feature = this.reflector.getAllAndOverride<FeatureKey | undefined>(
-        REQUIRED_FEATURE,
-        targets,
-      );
       if (feature && !principal.features.has(feature)) {
         throw new AppException(
           403,

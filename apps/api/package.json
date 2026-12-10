@@ -21,6 +21,7 @@
     "@rentflow/database": "workspace:*",
     "@rentflow/types": "workspace:*",
     "@rentflow/validation": "workspace:*",
+    "express": "catalog:",
     "helmet": "catalog:",
     "ioredis": "catalog:",
     "reflect-metadata": "catalog:",

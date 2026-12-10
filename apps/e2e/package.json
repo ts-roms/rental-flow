@@ -1,0 +1,19 @@
+{
+  "name": "@rentflow/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:e2e": "playwright test",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@rentflow/config": "workspace:*",
+    "@rentflow/database": "workspace:*",
+    "@types/node": "catalog:",
+    "ioredis": "catalog:",
+    "typescript": "catalog:"
+  }
+}

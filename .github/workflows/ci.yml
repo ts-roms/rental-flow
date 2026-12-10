@@ -113,5 +113,79 @@ jobs:
       - name: Integration tests
         run: pnpm test:integration
 
+      # The tests above leave businesses behind, so the copy has rows to check.
+      - name: Back up, restore into a new database, verify
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          dump=$(bash infrastructure/scripts/backup.sh --dir "$RUNNER_TEMP/backup")
+          bash infrastructure/scripts/restore.sh --file "$dump" --target rentflow_restore_check
+
       - name: Build
         run: pnpm build
+
+  e2e:
+    name: Browser end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The development values in .env.example are throwaway and local only.
+      - name: Local configuration and services
+        run: |
+          cp .env.example .env
+          pnpm infra:up
+
+      - name: Database
+        run: |
+          pnpm db:deploy
+          pnpm db:seed
+
+      - name: Install the browser
+        run: pnpm --filter @rentflow/e2e exec playwright install --with-deps chromium
+
+      - name: Run the suite
+        run: pnpm test:e2e
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/e2e/playwright-report
+            apps/e2e/test-results
+          retention-days: 7
+
+  images:
+    name: Container images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build all targets
+        run: |
+          for target in api worker migrate web; do
+            docker build -f infrastructure/docker/Dockerfile --target "$target" -t "rentflow/$target:ci" .
+          done
+          docker images 'rentflow/*'
+
+      - name: Compose files are valid
+        working-directory: infrastructure/deployment
+        run: |
+          docker compose --env-file .env.staging.example -f docker-compose.yml -f docker-compose.staging.yml config -q
+          docker compose --env-file .env.production.example -f docker-compose.yml -f docker-compose.production.yml config -q
