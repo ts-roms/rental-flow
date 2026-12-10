@@ -118,9 +118,18 @@ export class RecommendationService {
     const kinds = this.kindsFor(principal);
     const scopes: (string | null)[] =
       principal.branchIds === null ? [null] : principal.branchIds.slice(0, MAX_BRANCHES);
+    // "The last 30 days" and "this month" are the business's own days, not UTC's: in a
+    // timezone ahead of UTC the early hours of a day would otherwise be left out.
+    const today = await this.tenantDb.run(async (tx, tenantId) => {
+      const tenant = await tx.tenant.findUniqueOrThrow({
+        where: { id: tenantId },
+        select: { timezone: true },
+      });
+      return toLocal(now, tenant.timezone).date;
+    });
     for (const branchId of scopes) {
-      const found = await this.find(principal, kinds, branchId, now);
-      await this.store(kinds, branchId, found, now);
+      const found = await this.find(principal, kinds, branchId, now, today);
+      await this.store(kinds, branchId, found, today);
     }
     return this.list(principal, { status: 'OPEN' });
   }
@@ -130,11 +139,10 @@ export class RecommendationService {
     kinds: AiRecommendationKind[],
     branchId: string | null,
     now: Date,
+    /** The date in the business's timezone. */
+    today: string,
   ): Promise<Found[]> {
     const wants = (kind: AiRecommendationKind) => kinds.includes(kind);
-    // Dates are worked out in UTC here only to pick a 30 and a 90 day window;
-    // the report itself turns them into days of the business's own timezone.
-    const today = toLocal(now, 'UTC').date;
     const window = (days: number): ReportQuery => ({
       from: addLocalDays(today, -(days - 1)),
       to: today,
@@ -283,10 +291,11 @@ export class RecommendationService {
     kinds: AiRecommendationKind[],
     branchId: string | null,
     found: Found[],
-    now: Date,
+    /** The date in the business's timezone. */
+    today: string,
   ): Promise<void> {
     // The month is part of the key, so a suggestion dismissed this month can come back next month.
-    const month = now.toISOString().slice(0, 7);
+    const month = today.slice(0, 7);
     const keyOf = (item: Found) => `${item.kind}:${branchId ?? 'all'}:${item.subject}:${month}`;
     return this.tenantDb.run(async (tx, tenantId) => {
       const keys = found.map(keyOf);
