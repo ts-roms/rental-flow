@@ -16,7 +16,7 @@ import { centsOf } from '@/components/payments/money';
 import { useAuth } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
 import { changeOf, type Change, type Period } from './period';
-import { useBookingCount, useFinanceSummary, useRentalCount } from './queries';
+import { useDashboardSection } from './queries';
 
 type Tone = 'primary' | 'success' | 'accent' | 'danger';
 
@@ -122,19 +122,18 @@ function Kpi({
 }
 
 function BookingsKpi({ period }: { period: Period }) {
-  const current = useBookingCount(period);
-  const previous = useBookingCount(period.previous);
+  const bookings = useDashboardSection(period, 'bookings').data;
   return (
     <Kpi
       label="Bookings"
       icon={<CalendarCheck />}
       tone="primary"
       href="/app/bookings"
-      loading={current.data === undefined || previous.data === undefined}
-      value={(current.data ?? 0).toLocaleString()}
+      loading={!bookings}
+      value={(bookings?.current.total ?? 0).toLocaleString()}
       footer={
         <Delta
-          change={changeOf(current.data ?? 0, previous.data ?? 0)}
+          change={changeOf(bookings?.current.total ?? 0, bookings?.previous.total ?? 0)}
           previousLabel={period.previousLabel}
         />
       }
@@ -143,22 +142,21 @@ function BookingsKpi({ period }: { period: Period }) {
 }
 
 function RevenueKpi({ period }: { period: Period }) {
-  const current = useFinanceSummary(period);
-  const previous = useFinanceSummary(period.previous);
-  const now = current.data;
+  const finance = useDashboardSection(period, 'finance').data;
+  const now = finance?.current;
   return (
     <Kpi
       label="Revenue"
       icon={<Wallet />}
       tone="success"
       href="/app/finance"
-      loading={!now || !previous.data}
+      loading={!finance}
       value={now ? formatMoney(now.revenue.total, now.currency) : ''}
       footer={
         <Delta
           change={changeOf(
             centsOf(now?.revenue.total ?? '0'),
-            centsOf(previous.data?.revenue.total ?? '0'),
+            centsOf(finance?.previous.revenue.total ?? '0'),
           )}
           previousLabel={period.previousLabel}
         />
@@ -167,31 +165,31 @@ function RevenueKpi({ period }: { period: Period }) {
   );
 }
 
-function ActiveRentalsKpi() {
-  const active = useRentalCount({ status: 'ACTIVE' });
+function ActiveRentalsKpi({ period }: { period: Period }) {
+  const rentals = useDashboardSection(period, 'rentals').data;
   return (
     <Kpi
       label="Active rentals"
       icon={<Car />}
       tone="accent"
       href="/app/rentals"
-      loading={active.data === undefined}
-      value={(active.data ?? 0).toLocaleString()}
+      loading={!rentals}
+      value={(rentals?.active ?? 0).toLocaleString()}
       footer={<p className="text-xs text-muted-foreground">Out with customers right now</p>}
     />
   );
 }
 
-function OverdueKpi() {
-  const overdue = useRentalCount({ overdue: true });
-  const count = overdue.data ?? 0;
+function OverdueKpi({ period }: { period: Period }) {
+  const rentals = useDashboardSection(period, 'rentals').data;
+  const count = rentals?.overdue ?? 0;
   return (
     <Kpi
       label="Overdue returns"
       icon={<Clock />}
       tone="danger"
       href="/app/rentals?tab=overdue"
-      loading={overdue.data === undefined}
+      loading={!rentals}
       alert={count > 0}
       value={count.toLocaleString()}
       footer={
@@ -214,8 +212,8 @@ export function KpiCards({ period }: { period: Period }) {
   const cards = [
     can('bookings.read') && <BookingsKpi key="bookings" period={period} />,
     can('finance.read') && <RevenueKpi key="revenue" period={period} />,
-    can('rentals.read') && <ActiveRentalsKpi key="active" />,
-    can('rentals.read') && <OverdueKpi key="overdue" />,
+    can('rentals.read') && <ActiveRentalsKpi key="active" period={period} />,
+    can('rentals.read') && <OverdueKpi key="overdue" period={period} />,
   ].filter(Boolean);
   if (cards.length === 0) return null;
   return <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards}</div>;

@@ -634,3 +634,5 @@ Known rough edges: the rental desk's "charges owed" column still sums charges wi
 ## Next: Phase 11
 
 Reports and AI assistant.
+
+- [x] Dashboard statistics in one request: `GET /reports/dashboard` (`ReportsModule`), permission-aware sections, shared types, SDK method, integration tests including tenant isolation and branch restriction; the dashboard reads it through one query key. See [docs/modules/reports.md](docs/modules/reports.md).

@@ -52,5 +52,6 @@ const systemDns: TxtResolver = { resolveTxt: (name) => resolveTxt(name) };
     StorefrontAdminService,
     { provide: TXT_RESOLVER, useValue: systemDns },
   ],
+  exports: [CustomerRequestsService],
 })
 export class StorefrontModule {}

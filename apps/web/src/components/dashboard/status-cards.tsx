@@ -5,7 +5,7 @@ import { Skeleton } from '@rentflow/ui';
 import { ChartPie, PackageCheck } from 'lucide-react';
 import { CardLink, DashboardCard, SegmentBreakdown, type Segment } from './dashboard-card';
 import type { Period } from './period';
-import { useAssetCount, useBookingCount } from './queries';
+import { useDashboardSection } from './queries';
 
 /** Statuses counted on their own; everything else is folded into one closing row. */
 const TRACKED: { status: BookingStatus; label: string; colour: string }[] = [
@@ -35,25 +35,20 @@ export function BookingsByStatusCard({
   period: Period;
   className?: string;
 }) {
-  const total = useBookingCount(period);
-  const pending = useBookingCount(period, 'PENDING');
-  const confirmed = useBookingCount(period, 'CONFIRMED');
-  const checkedOut = useBookingCount(period, 'CHECKED_OUT');
-  const completed = useBookingCount(period, 'COMPLETED');
-  const counts = [pending, confirmed, checkedOut, completed];
-  const loading = total.data === undefined || counts.some((count) => count.data === undefined);
-  const tracked = counts.reduce((sum, count) => sum + (count.data ?? 0), 0);
-
-  const segments: Segment[] = TRACKED.map((entry, index) => ({
+  const current = useDashboardSection(period, 'bookings').data?.current;
+  const loading = !current;
+  const total = current?.total ?? 0;
+  const segments: Segment[] = TRACKED.map((entry) => ({
     key: entry.status,
     label: entry.label,
-    value: counts[index]?.data ?? 0,
+    value: current?.byStatus[entry.status] ?? 0,
     colour: entry.colour,
   }));
+  const tracked = segments.reduce((sum, segment) => sum + segment.value, 0);
   segments.push({
     key: 'closed',
     label: 'Cancelled, rejected & other',
-    value: Math.max((total.data ?? 0) - tracked, 0),
+    value: Math.max(total - tracked, 0),
     colour: 'bg-chart-critical',
   });
 
@@ -72,14 +67,12 @@ export function BookingsByStatusCard({
         ) : (
           <>
             <p className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold tracking-tight">
-                {(total.data ?? 0).toLocaleString()}
-              </span>
+              <span className="text-3xl font-bold tracking-tight">{total.toLocaleString()}</span>
               <span className="text-sm text-muted-foreground">
-                {total.data === 1 ? 'booking' : 'bookings'}
+                {total === 1 ? 'booking' : 'bookings'}
               </span>
             </p>
-            {total.data === 0 ? (
+            {total === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No bookings take place in this period.
               </p>
@@ -94,27 +87,27 @@ export function BookingsByStatusCard({
 }
 
 /** Serialised assets by whether they can be rented. Retired ones are left out. */
-export function AssetStatusCard({ className }: { className?: string }) {
-  const available = useAssetCount('AVAILABLE');
-  const maintenance = useAssetCount('MAINTENANCE');
-  const damaged = useAssetCount('DAMAGED');
-  const lost = useAssetCount('LOST');
-  const counts = [available, maintenance, damaged, lost];
-  const loading = counts.some((count) => count.data === undefined);
-  const total = counts.reduce((sum, count) => sum + (count.data ?? 0), 0);
-  const inService = total === 0 ? 0 : Math.round(((available.data ?? 0) / total) * 100);
-
+export function AssetStatusCard({ period, className }: { period: Period; className?: string }) {
+  const counts = useDashboardSection(period, 'assets').data?.byStatus;
+  const loading = !counts;
   const segments: Segment[] = [
-    { key: 'AVAILABLE', label: 'Available', value: available.data ?? 0, colour: 'bg-chart-good' },
+    {
+      key: 'AVAILABLE',
+      label: 'Available',
+      value: counts?.AVAILABLE ?? 0,
+      colour: 'bg-chart-good',
+    },
     {
       key: 'MAINTENANCE',
       label: 'In maintenance',
-      value: maintenance.data ?? 0,
+      value: counts?.MAINTENANCE ?? 0,
       colour: 'bg-chart-warning',
     },
-    { key: 'DAMAGED', label: 'Damaged', value: damaged.data ?? 0, colour: 'bg-chart-critical' },
-    { key: 'LOST', label: 'Lost', value: lost.data ?? 0, colour: 'bg-chart-neutral' },
+    { key: 'DAMAGED', label: 'Damaged', value: counts?.DAMAGED ?? 0, colour: 'bg-chart-critical' },
+    { key: 'LOST', label: 'Lost', value: counts?.LOST ?? 0, colour: 'bg-chart-neutral' },
   ].map((segment) => ({ ...segment, href: `/app/assets?status=${segment.key}` }));
+  const total = segments.reduce((sum, segment) => sum + segment.value, 0);
+  const inService = total === 0 ? 0 : Math.round(((counts?.AVAILABLE ?? 0) / total) * 100);
 
   return (
     <DashboardCard

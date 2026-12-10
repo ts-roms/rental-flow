@@ -162,6 +162,7 @@ import type {
 } from '@rentflow/validation';
 import type {
   BookingFinance,
+  DashboardStats,
   FinanceSummary,
   LedgerEntryInfo,
   OutstandingRow,
@@ -172,6 +173,7 @@ import type {
   TrialBalance,
 } from '@rentflow/types';
 import type {
+  DashboardStatsQueryInput,
   DepositDeductBody,
   FinanceSummaryQuery,
   LedgerQuery,
@@ -879,6 +881,15 @@ export function createApiClient(options: ApiClientOptions) {
         page<LedgerEntryInfo>(`${V1}/finance/ledger`, { ...init, query }),
       trialBalance: (query: { from?: string; to?: string } = {}, init?: Signal) =>
         data<TrialBalance>('GET', `${V1}/finance/trial-balance`, { ...init, query }),
+    },
+
+    reports: {
+      /**
+       * Every dashboard figure in one answer. Sections the caller's roles cannot
+       * read are left out of the result.
+       */
+      dashboard: (query: DashboardStatsQueryInput, init?: Signal) =>
+        data<DashboardStats>('GET', `${V1}/reports/dashboard`, { ...init, query }),
     },
 
     /** What a business sets up for its public site. */

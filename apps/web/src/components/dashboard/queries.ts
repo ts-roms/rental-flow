@@ -1,62 +1,39 @@
 'use client';
 
-import type { AssetOperationalStatus, BookingStatus } from '@rentflow/types';
+import type { DashboardStats } from '@rentflow/types';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
-import { instantsOf, type DateRange } from './period';
+import type { Period } from './period';
 
 /*
- * The dashboard's figures, each read from the same list and report endpoints
- * the rest of the app uses. A count asks for one row and reads the total, so
- * every figure is the database's own number and refreshes with its list.
+ * The dashboard's figures come from one request. The API counts each with the
+ * same rules as the page behind it and leaves out what this person may not
+ * read, so a card asks only for its own section of the shared answer.
  */
 
-/** Bookings whose period overlaps the range, optionally in one status. */
-export function useBookingCount(range: DateRange | null, status?: BookingStatus) {
-  const { can, session } = useAuth();
-  const span = range ? instantsOf(range, session?.tenant?.timezone) : null;
-  const query = { ...span, status, page: 1, pageSize: 1 };
+type Section = Exclude<keyof DashboardStats, 'period' | 'previousPeriod' | 'timezone'>;
+
+/** One section of the dashboard figures for a period. Every card shares the same request. */
+export function useDashboardSection<S extends Section>(period: Period, section: S) {
+  const { can } = useAuth();
+  const query = {
+    from: period.from,
+    to: period.to,
+    prevFrom: period.previous.from,
+    prevTo: period.previous.to,
+  };
   return useQuery({
-    queryKey: queryKeys.bookings.list(query),
-    queryFn: ({ signal }) => api.bookings.list(query, { signal }),
-    select: (result) => result.pagination.total,
-    enabled: can('bookings.read'),
+    queryKey: queryKeys.dashboard.stats(query),
+    queryFn: ({ signal }) => api.reports.dashboard(query, { signal }),
+    select: (stats: DashboardStats) => stats[section],
+    enabled:
+      can('bookings.read') ||
+      can('rentals.read') ||
+      can('inventory.read') ||
+      can('maintenance.read') ||
+      can('finance.read'),
     placeholderData: keepPreviousData,
-  });
-}
-
-export function useFinanceSummary(range: DateRange) {
-  const { can } = useAuth();
-  const query = { from: range.from, to: range.to };
-  return useQuery({
-    queryKey: queryKeys.finance.summary(query),
-    queryFn: ({ signal }) => api.finance.summary(query, { signal }),
-    enabled: can('finance.read'),
-    placeholderData: keepPreviousData,
-  });
-}
-
-/** Rentals out now, or only the ones past their return time. */
-export function useRentalCount(filter: { status: 'ACTIVE' } | { overdue: true }) {
-  const { can } = useAuth();
-  const query = { ...filter, page: 1, pageSize: 1 };
-  return useQuery({
-    queryKey: queryKeys.rentals.list(query),
-    queryFn: ({ signal }) => api.rentals.list(query, { signal }),
-    select: (result) => result.pagination.total,
-    enabled: can('rentals.read'),
-  });
-}
-
-export function useAssetCount(status: Exclude<AssetOperationalStatus, 'RETIRED'>) {
-  const { can } = useAuth();
-  const query = { status, page: 1, pageSize: 1 };
-  return useQuery({
-    queryKey: queryKeys.catalog.assets(query),
-    queryFn: ({ signal }) => api.assets.list(query, { signal }),
-    select: (result) => result.pagination.total,
-    enabled: can('inventory.read'),
   });
 }
