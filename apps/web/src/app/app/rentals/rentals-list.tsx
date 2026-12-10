@@ -9,6 +9,9 @@ import {
   Input,
   Label,
   Select,
+  tabClasses,
+  tabListClasses,
+  tabCountClasses,
   Table,
   TableBody,
   TableCell,
@@ -16,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@rentflow/ui';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowLeftRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useBranchFilterOptions } from '@/components/inventory/use-active-branches';
@@ -145,6 +148,23 @@ function RentalsView() {
     queryFn: ({ signal }) => api.rentals.list(query, { signal }),
     placeholderData: keepPreviousData,
   });
+  // How many each tab holds under the same search and branch, read from the list's own total.
+  const counts = useQueries({
+    queries: TABS.map((value) => {
+      const countQuery = {
+        page: 1,
+        pageSize: 1,
+        q: q || undefined,
+        branchId: view.branch,
+        ...TAB_FILTERS[value],
+      };
+      return {
+        queryKey: queryKeys.rentals.list(countQuery),
+        queryFn: ({ signal }: { signal: AbortSignal }) => api.rentals.list(countQuery, { signal }),
+        placeholderData: keepPreviousData,
+      };
+    }),
+  });
 
   function clear() {
     setText('');
@@ -153,11 +173,7 @@ function RentalsView() {
 
   return (
     <Card>
-      <div
-        role="tablist"
-        aria-label="Rentals by state"
-        className="flex gap-1 overflow-x-auto border-b border-border px-4 pt-3"
-      >
+      <div role="tablist" aria-label="Rentals by state" className={`${tabListClasses} px-4 pt-3`}>
         {TABS.map((value) => (
           <button
             key={value}
@@ -165,13 +181,14 @@ function RentalsView() {
             role="tab"
             aria-selected={view.tab === value}
             onClick={() => go({ tab: value, page: 1, branch: view.branch })}
-            className={`-mb-px whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              view.tab === value
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
+            className={tabClasses(view.tab === value)}
           >
             {TAB_LABELS[value]}
+            {counts[TABS.indexOf(value)]?.data && (
+              <span className={tabCountClasses(view.tab === value)}>
+                {counts[TABS.indexOf(value)]?.data?.pagination.total.toLocaleString()}
+              </span>
+            )}
           </button>
         ))}
       </div>

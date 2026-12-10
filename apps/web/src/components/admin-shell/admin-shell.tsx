@@ -40,10 +40,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
         return (
           <ShellFrame
             session={session}
-            brand="RentFlow"
+            area="Platform administration"
             navItems={ADMIN_NAV_ITEMS}
             home={ADMIN_HOME}
-            lead={<span className="min-w-0 truncate text-sm font-semibold">RentFlow Platform</span>}
+            lead={
+              <span className="hidden h-10 items-center rounded-xl border border-border bg-card px-3 text-sm font-semibold shadow-xs sm:flex">
+                RentFlow Platform
+              </span>
+            }
             actions={
               activeMemberships(session).length > 0 && (
                 <TextLink href={APP_HOME} className="text-sm">

@@ -30,6 +30,7 @@ const BAR_CLASSES: Record<Variant, string> = {
   warning: 'border-warning/40 bg-warning/15 text-warning',
   danger: 'border-destructive/40 bg-destructive/10 text-destructive',
   info: 'border-primary/40 bg-primary/15 text-primary',
+  accent: 'border-accent/40 bg-accent/10 text-accent',
 };
 
 /** Statuses of a booking that is over without having taken place. */

@@ -8,15 +8,17 @@ import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { ADMIN_HOME, APP_HOME } from '@/lib/navigation';
 import { queryKeys } from '@/lib/query-keys';
 import { BlockedBusiness, blockedReason } from './blocked-business';
 import { NAV_ITEMS, REQUESTS_HREF, visibleNavItems, type NavItem } from './nav-items';
+import { canSearch, GlobalSearch } from './global-search';
 import { NotificationBell } from './notification-bell';
 import { SessionGate, ShellSkeleton } from './session-gate';
 import { ShellFrame } from './shell-frame';
 import { SubscriptionBanner } from './subscription-banner';
-import { activeMemberships, TenantSwitcher } from './tenant-switcher';
+import { activeMemberships, BusinessChip } from './tenant-switcher';
 
 /** The business's navigation, with the number of customer requests still waiting for an answer. */
 function useNavItems(session: AuthContext): NavItem[] {
@@ -37,6 +39,7 @@ function useNavItems(session: AuthContext): NavItem[] {
 
 function BusinessApp({ session, children }: { session: AuthContext; children: ReactNode }) {
   const router = useRouter();
+  const { can } = useAuth();
   const navItems = useNavItems(session);
   // A platform administrator with no business of their own belongs in platform administration.
   const toAdmin = !session.tenant && session.user.isPlatformAdmin;
@@ -58,18 +61,11 @@ function BusinessApp({ session, children }: { session: AuthContext; children: Re
   return (
     <ShellFrame
       session={session}
-      brand="RentFlow"
+      area="Rental management"
       navItems={navItems}
       home={APP_HOME}
-      lead={
-        hasChoice ? (
-          <TenantSwitcher session={session} />
-        ) : (
-          <span className="min-w-0 truncate text-sm font-semibold">
-            {session.tenant?.name ?? 'No business selected'}
-          </span>
-        )
-      }
+      lead={<BusinessChip session={session} canSwitch={hasChoice} />}
+      search={session.tenant && canSearch(can) ? <GlobalSearch /> : undefined}
       actions={
         session.user.isPlatformAdmin && (
           <TextLink href={ADMIN_HOME} className="text-sm">
@@ -92,7 +88,7 @@ function BusinessApp({ session, children }: { session: AuthContext; children: Re
             title="No business is selected for this account"
             description={
               choices.length > 0
-                ? 'Choose a business from the list at the top of the page.'
+                ? 'Choose a business from the list at the top right of the page.'
                 : 'This area is for people who work at a rental business. If you rent from a business, open that business’s own booking page and sign in there to see your bookings. To work here, ask a business owner to invite you.'
             }
           />

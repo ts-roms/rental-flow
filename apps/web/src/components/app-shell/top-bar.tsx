@@ -1,63 +1,59 @@
 'use client';
 
-import type { AuthContext } from '@rentflow/types';
 import { Button } from '@rentflow/ui';
-import { Menu, X } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { SignOutButton } from '@/components/sign-out-button';
+import { BrandMark } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
 
 interface TopBarProps {
-  session: AuthContext;
-  /** What the bar leads with: the business, its switcher, or the area's name. */
+  /** The search field, when the area has one. Shown from tablet width up. */
+  search?: ReactNode;
+  /** What the bar ends with: the business chip, or the area's name. */
   lead: ReactNode;
-  /** Links shown before the theme toggle. */
+  /** Links shown before the tools. */
   actions?: ReactNode;
   /** Controls shown at every screen width, before the theme toggle. */
   tools?: ReactNode;
   menuOpen: boolean;
   menuId: string;
-  onToggleMenu: () => void;
+  onOpenMenu: () => void;
 }
 
 export function TopBar({
-  session,
+  search,
   lead,
   actions,
   tools,
   menuOpen,
   menuId,
-  onToggleMenu,
+  onOpenMenu,
 }: TopBarProps) {
-  const { user } = session;
-
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background px-3 sm:px-5">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-card/85 px-3 backdrop-blur-md supports-[backdrop-filter]:bg-card/70 sm:gap-3 sm:px-6">
       <Button
         variant="ghost"
         size="icon"
         className="lg:hidden"
-        aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+        aria-label="Open menu"
         aria-expanded={menuOpen}
         aria-controls={menuId}
-        onClick={onToggleMenu}
+        aria-haspopup="dialog"
+        onClick={onOpenMenu}
       >
-        {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+        <Menu aria-hidden="true" />
       </Button>
+      <BrandMark className="size-8 text-base lg:hidden" />
 
-      {lead}
+      {search && (
+        <div className="hidden min-w-0 flex-1 md:block md:max-w-md xl:max-w-xl">{search}</div>
+      )}
 
-      <div className="ml-auto flex items-center gap-1 sm:gap-3">
-        {actions && <div className="hidden sm:block">{actions}</div>}
+      <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+        {actions && <div className="hidden xl:block">{actions}</div>}
         {tools}
+        {lead}
         <ThemeToggle />
-        <div className="hidden min-w-0 flex-col text-right leading-tight md:flex">
-          <span className="truncate text-sm font-medium">
-            {user.firstName} {user.lastName}
-          </span>
-          <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-        </div>
-        <SignOutButton />
       </div>
     </header>
   );

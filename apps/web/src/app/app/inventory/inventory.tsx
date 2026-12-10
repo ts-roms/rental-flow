@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card, Dialog } from '@rentflow/ui';
+import { Button, Card, Dialog, tabClasses, tabListClasses } from '@rentflow/ui';
 import { PackagePlus } from 'lucide-react';
 import { useState } from 'react';
 import { ReceiveStockForm } from '@/components/inventory/stock-forms';
@@ -41,7 +41,7 @@ export function Inventory() {
           <div
             role="tablist"
             aria-label="Inventory views"
-            className="flex gap-1 border-b border-border px-4 pt-3"
+            className={`${tabListClasses} px-4 pt-3`}
           >
             {TABS.map((value) => (
               <button
@@ -51,11 +51,7 @@ export function Inventory() {
                 aria-selected={tab === value}
                 // Each tab starts from its own first page with no filters.
                 onClick={() => show({ tab: value === 'stock' ? undefined : value })}
-                className={`-mb-px rounded-t-md border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  tab === value
-                    ? 'border-primary text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
+                className={tabClasses(tab === value)}
               >
                 {TAB_LABELS[value]}
               </button>

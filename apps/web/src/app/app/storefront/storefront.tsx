@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Card } from '@rentflow/ui';
+import { Alert, Card, tabClasses, tabListClasses } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
@@ -68,11 +68,7 @@ function StorefrontView() {
 
   return (
     <>
-      <div
-        role="tablist"
-        aria-label="Public site settings"
-        className="flex gap-1 overflow-x-auto border-b border-border"
-      >
+      <div role="tablist" aria-label="Public site settings" className={tabListClasses}>
         {TABS.map((value) => (
           <button
             key={value}
@@ -80,11 +76,7 @@ function StorefrontView() {
             role="tab"
             aria-selected={tab === value}
             onClick={() => show({ tab: value === 'status' ? undefined : value })}
-            className={`-mb-px whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              tab === value
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
+            className={tabClasses(tab === value)}
           >
             {TAB_LABELS[value]}
           </button>

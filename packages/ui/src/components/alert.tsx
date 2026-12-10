@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '../lib/cn';
 
-export const alertVariants = cva('flex flex-col gap-1 rounded-md border px-4 py-3 text-sm', {
+export const alertVariants = cva('flex flex-col gap-1 rounded-lg border px-4 py-3 text-sm', {
   variants: {
     variant: {
       info: 'border-border bg-muted text-foreground',

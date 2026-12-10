@@ -7,41 +7,73 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: oklch(0.99 0.002 250);
-  --foreground: oklch(0.21 0.02 260);
+  --background: oklch(0.975 0.006 275);
+  --foreground: oklch(0.22 0.03 275);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.02 260);
-  --muted: oklch(0.96 0.005 250);
-  --muted-foreground: oklch(0.48 0.02 260);
-  --border: oklch(0.91 0.008 250);
-  --ring: oklch(0.55 0.19 258);
-  --primary: oklch(0.5 0.19 258);
+  --card-foreground: oklch(0.22 0.03 275);
+  --muted: oklch(0.962 0.009 275);
+  --muted-foreground: oklch(0.5 0.025 275);
+  --border: oklch(0.922 0.011 275);
+  --ring: oklch(0.51 0.23 277);
+  --primary: oklch(0.51 0.23 277);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.01 250);
-  --secondary-foreground: oklch(0.25 0.02 260);
-  --destructive: oklch(0.53 0.21 27);
+  --secondary: oklch(0.955 0.018 277);
+  --secondary-foreground: oklch(0.38 0.14 277);
+  --destructive: oklch(0.55 0.21 27);
   --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.5 0.13 155);
-  --warning: oklch(0.55 0.13 70);
+  --success: oklch(0.52 0.13 152);
+  --warning: oklch(0.55 0.14 60);
+  /* A second accent for things that are finished rather than good or bad. */
+  --accent: oklch(0.5 0.22 293);
+
+  /* The navigation column: dark in both themes. */
+  --sidebar: oklch(0.25 0.075 278);
+  --sidebar-foreground: oklch(0.97 0.01 278);
+  --sidebar-muted: oklch(0.8 0.04 278);
+  --sidebar-accent: oklch(0.33 0.09 278);
+  --sidebar-border: oklch(0.33 0.065 278);
+
+  /*
+   * Marks in charts, never text. Validated as a set for adjacent colour-vision
+   * separation; each is always shown beside a written label.
+   */
+  --chart-good: #16a34a;
+  --chart-warning: #f59e0b;
+  --chart-primary: #4f46e5;
+  --chart-neutral: #94a3b8;
+  --chart-critical: #dc2626;
 }
 
 .dark {
-  --background: oklch(0.17 0.015 260);
-  --foreground: oklch(0.95 0.005 250);
-  --card: oklch(0.21 0.017 260);
-  --card-foreground: oklch(0.95 0.005 250);
-  --muted: oklch(0.26 0.017 260);
-  --muted-foreground: oklch(0.72 0.015 255);
-  --border: oklch(0.31 0.018 260);
-  --ring: oklch(0.7 0.15 258);
-  --primary: oklch(0.7 0.15 258);
-  --primary-foreground: oklch(0.17 0.015 260);
-  --secondary: oklch(0.27 0.017 260);
-  --secondary-foreground: oklch(0.95 0.005 250);
+  --background: oklch(0.155 0.02 275);
+  --foreground: oklch(0.95 0.008 275);
+  --card: oklch(0.2 0.025 275);
+  --card-foreground: oklch(0.95 0.008 275);
+  --muted: oklch(0.25 0.025 275);
+  --muted-foreground: oklch(0.73 0.02 275);
+  --border: oklch(0.3 0.026 275);
+  --ring: oklch(0.7 0.16 277);
+  --primary: oklch(0.7 0.16 277);
+  --primary-foreground: oklch(0.16 0.02 275);
+  --secondary: oklch(0.27 0.045 277);
+  --secondary-foreground: oklch(0.9 0.04 277);
   --destructive: oklch(0.68 0.19 25);
-  --destructive-foreground: oklch(0.17 0.015 260);
+  --destructive-foreground: oklch(0.16 0.02 275);
   --success: oklch(0.76 0.15 155);
   --warning: oklch(0.8 0.14 80);
+  --accent: oklch(0.76 0.14 293);
+
+  --sidebar: oklch(0.175 0.035 277);
+  --sidebar-foreground: oklch(0.96 0.01 277);
+  --sidebar-muted: oklch(0.76 0.03 277);
+  --sidebar-accent: oklch(0.27 0.06 277);
+  --sidebar-border: oklch(0.26 0.04 277);
+
+  --chart-good: #14884a;
+  --chart-warning: #d99b2c;
+  --chart-primary: #7f86f2;
+  --chart-neutral: #6b7486;
+  --chart-critical: #ef5350;
 }
 
 @theme inline {
@@ -61,8 +93,22 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-accent: var(--accent);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-chart-good: var(--chart-good);
+  --color-chart-warning: var(--chart-warning);
+  --color-chart-primary: var(--chart-primary);
+  --color-chart-neutral: var(--chart-neutral);
+  --color-chart-critical: var(--chart-critical);
+  --shadow-card: 0 1px 2px 0 rgb(17 24 64 / 0.04), 0 1px 3px 0 rgb(17 24 64 / 0.05);
+  --shadow-raised: 0 10px 30px -8px rgb(17 24 64 / 0.18), 0 2px 6px -2px rgb(17 24 64 / 0.08);
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
 }
 
 @layer base {
@@ -78,6 +124,12 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+}
+
+/* A thin scrollbar for the navigation column, which scrolls on short screens. */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, currentColor 25%, transparent) transparent;
 }
 
 /*

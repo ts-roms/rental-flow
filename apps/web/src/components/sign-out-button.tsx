@@ -1,12 +1,14 @@
 'use client';
 
-import { Button, Spinner, useToast } from '@rentflow/ui';
+import { Button, Spinner, useToast, type ButtonProps } from '@rentflow/ui';
 import { useMutation } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 
-export function SignOutButton() {
+type SignOutButtonProps = Pick<ButtonProps, 'variant' | 'size' | 'className'>;
+
+export function SignOutButton({ variant = 'outline', size = 'sm', className }: SignOutButtonProps) {
   const { signOut } = useAuth();
   const { toast } = useToast();
 
@@ -20,8 +22,9 @@ export function SignOutButton() {
 
   return (
     <Button
-      variant="outline"
-      size="sm"
+      variant={variant}
+      size={size}
+      className={className}
       onClick={() => logout.mutate()}
       disabled={logout.isPending || logout.isSuccess}
     >
