@@ -16,7 +16,9 @@ import { useQuery } from '@tanstack/react-query';
 import { CalendarX, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { BlockForm } from '@/components/bookings/block-form';
+import { defaultStartOn } from '@/components/bookings/day-actions';
 import { TimezoneNote, formatPeriod } from '@/components/bookings/labels';
+import { dateKeyOf } from '@/components/bookings/time';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import { ListSection, RowActions } from '@/components/pricing/list-section';
 import { api } from '@/lib/api';
@@ -27,11 +29,22 @@ interface BlocksViewProps {
   branch: BranchInfo;
   timezone: string | undefined;
   canManage: boolean;
+  /** A day to block straight away, when the link asked for one. */
+  addOn?: string | undefined;
+  /** Called when the form opened for that day closes. */
+  onAddClosed?: () => void;
 }
 
 /** Time during which an asset or resource of the branch cannot be booked. */
-export function BlocksView({ branch, timezone, canManage }: BlocksViewProps) {
-  const [adding, setAdding] = useState(false);
+export function BlocksView({ branch, timezone, canManage, addOn, onAddClosed }: BlocksViewProps) {
+  const [adding, setAdding] = useState(canManage && addOn !== undefined);
+  const start = addOn
+    ? defaultStartOn(addOn, dateKeyOf(new Date(), timezone), timezone)
+    : undefined;
+  const closeForm = () => {
+    setAdding(false);
+    if (addOn !== undefined) onAddClosed?.();
+  };
   const [removing, setRemoving] = useState<BlockInfo | null>(null);
   const blocks = useQuery({
     queryKey: queryKeys.bookings.blocks(branch.id),
@@ -108,12 +121,12 @@ export function BlocksView({ branch, timezone, canManage }: BlocksViewProps) {
 
       <Dialog
         open={adding}
-        onClose={() => setAdding(false)}
+        onClose={closeForm}
         size="lg"
         title="Block time"
         description={`Nothing can be booked on the asset or resource during this time. Branch: ${branch.name}.`}
       >
-        {adding && <BlockForm branch={branch} onDone={() => setAdding(false)} />}
+        {adding && <BlockForm branch={branch} start={start} onDone={closeForm} />}
       </Dialog>
       <ConfirmAction
         target={removing}

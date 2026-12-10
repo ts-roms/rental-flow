@@ -2,6 +2,8 @@ export const THEME_STORAGE_KEY = 'rentflow-theme';
 export const THEME_CHANGE_EVENT = 'rentflow-theme-change';
 
 export type Theme = 'light' | 'dark';
+/** What the person chose: one theme, or whatever their device is set to. */
+export type ThemePreference = Theme | 'system';
 
 /**
  * Runs in <head> before first paint so the page never flashes the wrong theme.
@@ -21,6 +23,42 @@ export function applyTheme(theme: Theme): void {
     // Storage can be unavailable (private mode); the choice then lasts for this page only.
   }
   window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+}
+
+function deviceTheme(): Theme {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/** The saved choice; `system` when none was made or storage cannot be read. */
+export function currentPreference(): ThemePreference {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+/** Applies a choice. `system` forgets the saved theme and follows the device from then on. */
+export function applyPreference(preference: ThemePreference): void {
+  if (preference !== 'system') return applyTheme(preference);
+  document.documentElement.classList.toggle('dark', deviceTheme() === 'dark');
+  try {
+    localStorage.removeItem(THEME_STORAGE_KEY);
+  } catch {
+    // Nothing was saved, so there is nothing to forget.
+  }
+  window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+}
+
+/** Keeps the page in step with the device while no theme has been chosen. */
+export function followDeviceTheme(): () => void {
+  const query = window.matchMedia('(prefers-color-scheme: dark)');
+  const onChange = () => {
+    if (currentPreference() === 'system') applyPreference('system');
+  };
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
 }
 
 export function subscribeToTheme(onChange: () => void): () => void {

@@ -22,10 +22,11 @@ import {
   weekdayOf,
   zonedInstant,
 } from '@/components/bookings/time';
+import { DayActions, DayAddButton } from '@/components/bookings/day-actions';
 import { ErrorState } from '@/components/data-state';
 import { DAY_NAMES } from '@/components/pricing/labels';
 import { api } from '@/lib/api';
-import { useTimezone } from '@/lib/auth';
+import { useAuth, useTimezone } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
 import { CardLink, DashboardCard } from './dashboard-card';
 import { formatRange } from './period';
@@ -140,6 +141,8 @@ function DayList({ day, bookings }: { day: string; bookings: readonly BookingSum
  */
 export function CalendarCard({ className }: { className?: string }) {
   const timezone = useTimezone();
+  const { can } = useAuth();
+  const [addOn, setAddOn] = useState<string | null>(null);
   const today = dateKeyOf(new Date(), timezone);
   const [view, setView] = useState<View>('month');
   const [anchor, setAnchor] = useState(today);
@@ -179,6 +182,7 @@ export function CalendarCard({ className }: { className?: string }) {
     });
   }
   const label = shape.label(days, anchor);
+  const canAdd = can('bookings.manage');
   const weeks = days.length / 7;
   const span = view === 'day' ? 'on this day' : view === 'week' ? 'in this week' : 'in these weeks';
 
@@ -314,6 +318,7 @@ export function CalendarCard({ className }: { className?: string }) {
                               <span className="sr-only"> on {formatLongDate(day)}</span>
                             </Link>
                           )}
+                          {canAdd && day >= today && <DayAddButton day={day} onOpen={setAddOn} />}
                         </div>
                       );
                     })}
@@ -333,6 +338,7 @@ export function CalendarCard({ className }: { className?: string }) {
           </div>
         </div>
       )}
+      <DayActions day={addOn} today={today} timezone={timezone} onClose={() => setAddOn(null)} />
     </DashboardCard>
   );
 }

@@ -4,7 +4,6 @@ import { Button } from '@rentflow/ui';
 import { Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BrandMark } from '@/components/brand';
-import { ThemeToggle } from '@/components/theme-toggle';
 
 interface TopBarProps {
   /** The search field, when the area has one. Shown from tablet width up. */
@@ -13,11 +12,11 @@ interface TopBarProps {
   actions?: ReactNode;
   /** The width from which the bar has room for the links. */
   actionsFrom?: 'lg' | 'xl';
-  /** Controls shown at every screen width, before the theme toggle. */
+  /** Controls shown at every screen width. */
   tools?: ReactNode;
   /** Where the session is working, such as the business and its branches. */
   context?: ReactNode;
-  /** The account menu, at the far right where the navigation column is not on screen. */
+  /** The account menu, at the far right. */
   account: ReactNode;
   menuOpen: boolean;
   menuId: string;
@@ -63,12 +62,8 @@ export function TopBar({
         )}
         {tools}
         {context}
-        <ThemeToggle />
-        {/* From laptop width up the account sits at the foot of the navigation column. */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 lg:hidden">
-          <span aria-hidden="true" className="hidden h-7 w-px bg-border sm:block" />
-          {account}
-        </div>
+        <span aria-hidden="true" className="hidden h-7 w-px bg-border sm:block" />
+        {account}
       </div>
     </header>
   );

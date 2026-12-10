@@ -132,7 +132,14 @@ function CalendarView() {
         {state.view === 'month' && <MonthView state={state} timezone={timezone} go={go} />}
         {state.view === 'timeline' && <TimelineView state={state} timezone={timezone} go={go} />}
         {state.view === 'blocks' && (
-          <BlocksView branch={branch} timezone={timezone} canManage={can('bookings.manage')} />
+          <BlocksView
+            branch={branch}
+            timezone={timezone}
+            canManage={can('bookings.manage')}
+            // A day picked in a calendar arrives here to be blocked.
+            addOn={params.get('add') === '1' ? state.date : undefined}
+            onAddClosed={() => go({})}
+          />
         )}
       </div>
     </Card>

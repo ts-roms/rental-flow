@@ -24,10 +24,12 @@ import {
   monthGrid,
   zonedInstant,
 } from '@/components/bookings/time';
+import { DayActions, DayAddButton } from '@/components/bookings/day-actions';
 import { ErrorState } from '@/components/data-state';
 import { DAY_NAMES } from '@/components/pricing/labels';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
 import type { CalendarState } from './calendar';
 
@@ -61,7 +63,10 @@ function Legend() {
 /** A month of bookings at one branch, each shown on every day it touches. */
 export function MonthView({ state, timezone, go }: ViewProps) {
   const closedId = useId();
+  const { can } = useAuth();
+  const canAdd = can('bookings.manage');
   const [openDay, setOpenDay] = useState<string | null>(null);
+  const [addOn, setAddOn] = useState<string | null>(null);
   const days = monthGrid(state.date);
   const starts = [...days, addDays(days[days.length - 1] ?? state.date, 1)].map((day) =>
     zonedInstant(day, 0, timezone).getTime(),
@@ -242,6 +247,7 @@ export function MonthView({ state, timezone, go }: ViewProps) {
                             )}
                           </>
                         )}
+                        {canAdd && day >= today && <DayAddButton day={day} onOpen={setAddOn} />}
                       </div>
                     );
                   })}
@@ -289,6 +295,13 @@ export function MonthView({ state, timezone, go }: ViewProps) {
           ))}
         </ul>
       </Dialog>
+      <DayActions
+        day={addOn}
+        today={today}
+        timezone={timezone}
+        branchId={state.branch}
+        onClose={() => setAddOn(null)}
+      />
     </div>
   );
 }
