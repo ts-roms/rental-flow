@@ -6,6 +6,17 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["dev"],
       "port": 3000
+    },
+    {
+      "name": "rentflow-dev-4110",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["dev"],
+      "port": 3000,
+      "env": {
+        "TURBO_ENV_MODE": "loose",
+        "API_PORT": "4110",
+        "NEXT_PUBLIC_API_URL": "http://localhost:4110"
+      }
     }
   ]
 }
