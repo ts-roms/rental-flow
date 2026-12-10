@@ -28,6 +28,7 @@ import { RentalsModule } from './modules/rentals/rentals.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { OrganizationModule } from './modules/organization/organization.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { PlatformModule } from './modules/platform/platform.module.js';
     StorefrontModule,
     NotificationsModule,
     MaintenanceModule,
+    ReportsModule,
     BillingModule,
     PlatformModule,
   ],

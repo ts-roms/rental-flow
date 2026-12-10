@@ -31,6 +31,6 @@ import { PaymentProviders } from './providers/payment-providers.js';
     PaymentWebhooksService,
     PaymentProviders,
   ],
-  exports: [PaymentsService, PaymentProviders],
+  exports: [PaymentsService, PaymentProviders, FinanceReportsService],
 })
 export class PaymentsModule {}

@@ -1,7 +1,6 @@
 'use client';
 
 import { cn, Skeleton } from '@rentflow/ui';
-import { useQuery } from '@tanstack/react-query';
 import {
   BellRing,
   ChevronRight,
@@ -16,13 +15,11 @@ import {
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { isPositive } from '@/components/payments/money';
-import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
-import { queryKeys } from '@/lib/query-keys';
 import { DashboardCard } from './dashboard-card';
 import type { Period } from './period';
-import { useBookingCount, useFinanceSummary, useRentalCount } from './queries';
+import { useDashboardSection } from './queries';
 
 type Tone = 'warning' | 'danger' | 'primary' | 'success' | 'neutral';
 
@@ -81,9 +78,9 @@ function Row({
   );
 }
 
-function PendingRow() {
-  const pending = useBookingCount(null, 'PENDING');
-  const count = pending.data ?? 0;
+function PendingRow({ period }: { period: Period }) {
+  const bookings = useDashboardSection(period, 'bookings').data;
+  const count = bookings?.pending ?? 0;
   return (
     <Row
       href="/app/bookings?status=PENDING"
@@ -92,14 +89,14 @@ function PendingRow() {
       detail={count > 0 ? 'Waiting for your answer' : 'Nothing waiting'}
       value={count.toLocaleString()}
       tone={count > 0 ? 'warning' : 'neutral'}
-      loading={pending.data === undefined}
+      loading={!bookings}
     />
   );
 }
 
-function OverdueRow() {
-  const overdue = useRentalCount({ overdue: true });
-  const count = overdue.data ?? 0;
+function OverdueRow({ period }: { period: Period }) {
+  const rentals = useDashboardSection(period, 'rentals').data;
+  const count = rentals?.overdue ?? 0;
   return (
     <Row
       href="/app/rentals?tab=overdue"
@@ -108,18 +105,14 @@ function OverdueRow() {
       detail={count > 0 ? 'Follow up with the customer' : 'Everything is back on time'}
       value={count.toLocaleString()}
       tone={count > 0 ? 'danger' : 'neutral'}
-      loading={overdue.data === undefined}
+      loading={!rentals}
     />
   );
 }
 
-function RequestsRow() {
-  // Shares the count the navigation already keeps fresh.
-  const waiting = useQuery({
-    queryKey: queryKeys.customerRequests.openCount,
-    queryFn: ({ signal }) => api.customerRequests.openCount({ signal }),
-  });
-  const count = waiting.data?.open ?? 0;
+function RequestsRow({ period }: { period: Period }) {
+  const requests = useDashboardSection(period, 'customerRequests').data;
+  const count = requests?.open ?? 0;
   return (
     <Row
       href="/app/requests"
@@ -128,14 +121,13 @@ function RequestsRow() {
       detail={count > 0 ? 'Changes and questions to answer' : 'No requests waiting'}
       value={count.toLocaleString()}
       tone={count > 0 ? 'primary' : 'neutral'}
-      loading={waiting.data === undefined}
+      loading={!requests}
     />
   );
 }
 
 function MoneyRows({ period }: { period: Period }) {
-  const summary = useFinanceSummary(period);
-  const data = summary.data;
+  const data = useDashboardSection(period, 'finance').data?.current;
   const owed = data?.outstanding;
   return (
     <>
@@ -165,12 +157,8 @@ function MoneyRows({ period }: { period: Period }) {
   );
 }
 
-function MaintenanceRow() {
-  const overview = useQuery({
-    queryKey: queryKeys.maintenance.overview,
-    queryFn: ({ signal }) => api.maintenance.overview({ signal }),
-  });
-  const data = overview.data;
+function MaintenanceRow({ period }: { period: Period }) {
+  const data = useDashboardSection(period, 'maintenance').data;
   const overdue = data?.overdue ?? 0;
   return (
     <Row
@@ -193,11 +181,11 @@ function MaintenanceRow() {
 export function AttentionCard({ period, className }: { period: Period; className?: string }) {
   const { can } = useAuth();
   const rows = [
-    can('bookings.read') && <PendingRow key="pending" />,
-    can('rentals.read') && <OverdueRow key="overdue" />,
-    can('bookings.read') && <RequestsRow key="requests" />,
+    can('bookings.read') && <PendingRow key="pending" period={period} />,
+    can('rentals.read') && <OverdueRow key="overdue" period={period} />,
+    can('bookings.read') && <RequestsRow key="requests" period={period} />,
     can('finance.read') && <MoneyRows key="money" period={period} />,
-    can('maintenance.read') && <MaintenanceRow key="maintenance" />,
+    can('maintenance.read') && <MaintenanceRow key="maintenance" period={period} />,
   ].filter(Boolean);
   if (rows.length === 0) return null;
 

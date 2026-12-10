@@ -185,7 +185,7 @@ export function Overview() {
           />
           <Pair
             wide={sees.bookings && <CalendarCard />}
-            narrow={sees.inventory && <AssetStatusCard />}
+            narrow={sees.inventory && <AssetStatusCard period={period} />}
           />
         </div>
       ) : (

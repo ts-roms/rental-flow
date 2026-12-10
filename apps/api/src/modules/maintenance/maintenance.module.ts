@@ -11,5 +11,6 @@ import { MaintenanceController } from './http/maintenance.controller.js';
 @Module({
   controllers: [MaintenanceController],
   providers: [MaintenanceService, MaintenanceSchedulesService, MaintenancePhotosService],
+  exports: [MaintenanceService],
 })
 export class MaintenanceModule {}

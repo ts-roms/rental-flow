@@ -4,6 +4,10 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Phase 11: Reporting (2026-12-10)
+
+- `GET /api/v1/reports/dashboard`: every dashboard figure in one answer (bookings by status for a period and the one before, pending bookings, open customer requests, active and overdue rentals, assets by status, the maintenance overview, and the finance summary for both periods). Sections the caller's permissions do not cover are left out. The dashboard now makes this one request instead of about twenty count requests.
+
 ### Added — Phase 10: Maintenance and notifications (2026-12-10)
 
 - Maintenance requests and work orders for assets and bookable resources, with type, priority, assignee, costs, before and after photographs, and a history per unit.

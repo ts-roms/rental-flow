@@ -6,6 +6,7 @@ import type {
   BookingQueryInput,
   CustomerQueryInput,
   CustomerRequestQueryInput,
+  DashboardStatsQueryInput,
   LedgerQuery,
   MovementQuery,
   OutstandingQuery,
@@ -37,6 +38,22 @@ const STOREFRONT = [SESSION_SCOPE, 'storefront'] as const;
 const CUSTOMER_REQUESTS = [SESSION_SCOPE, 'customer-requests'] as const;
 const NOTIFICATIONS = [SESSION_SCOPE, 'notifications'] as const;
 const MAINTENANCE = [SESSION_SCOPE, 'maintenance'] as const;
+const DASHBOARD = [SESSION_SCOPE, 'dashboard'] as const;
+
+/**
+ * What the dashboard's figures are counted from. Invalidating any of these
+ * also refreshes the dashboard (see `lib/query-client.ts`), so a change names
+ * only the data it changed.
+ */
+export const DASHBOARD_SOURCES: readonly (readonly string[])[] = [
+  BOOKINGS,
+  RENTALS,
+  CATALOG,
+  PAYMENTS,
+  FINANCE,
+  CUSTOMER_REQUESTS,
+  MAINTENANCE,
+];
 
 export const queryKeys = {
   me: ['auth', 'me'],
@@ -196,6 +213,11 @@ export const queryKeys = {
       workOrderId,
       photoId,
     ],
+  },
+  dashboard: {
+    /** Every dashboard figure. Refreshed with any of `DASHBOARD_SOURCES`. */
+    all: DASHBOARD,
+    stats: (query: DashboardStatsQueryInput) => [...DASHBOARD, 'stats', query],
   },
   notifications: {
     /** A person's own messages and switches, and the business's notification settings and log. */

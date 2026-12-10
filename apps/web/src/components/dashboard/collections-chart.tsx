@@ -19,7 +19,7 @@ import { centsOf, fromCents } from '@/components/payments/money';
 import { formatMoney } from '@/lib/format';
 import { DashboardCard } from './dashboard-card';
 import { changeOf, datesOf, type DateRange, type Period } from './period';
-import { useFinanceSummary } from './queries';
+import { useDashboardSection } from './queries';
 
 interface Bucket {
   key: string;
@@ -326,14 +326,14 @@ function BucketTable({ buckets, currency }: { buckets: Bucket[]; currency: strin
 
 /** Money received over the period, deposits included, with the change against the period before. */
 export function CollectionsCard({ period, className }: { period: Period; className?: string }) {
-  const current = useFinanceSummary(period);
-  const previous = useFinanceSummary(period.previous);
+  const current = useDashboardSection(period, 'finance');
   const [view, setView] = useState<'chart' | 'table'>('chart');
-  const summary = current.data;
+  const summary = current.data?.current;
+  const previous = current.data?.previous;
   const buckets = summary ? bucketsOf(summary, period) : [];
   const change = changeOf(
     centsOf(summary?.collections.total ?? '0'),
-    centsOf(previous.data?.collections.total ?? '0'),
+    centsOf(previous?.collections.total ?? '0'),
   );
   const empty = buckets.every((bucket) => bucket.cents === 0);
 
@@ -395,7 +395,7 @@ export function CollectionsCard({ period, className }: { period: Period; classNa
               <p className="text-3xl font-bold tracking-tight sm:text-4xl">
                 {formatMoney(summary.collections.total, summary.currency)}
               </p>
-              {previous.data && (
+              {previous && (
                 <p className="text-sm text-muted-foreground">
                   {change.direction === 'flat' ? (
                     <>Same as {period.previousLabel}</>

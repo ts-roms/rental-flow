@@ -76,6 +76,35 @@ describe('transport', () => {
     expect((init?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
   });
 
+  it('asks for the dashboard figures with the period as dates', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      jsonResponse(200, {
+        data: {
+          period: { from: '2026-12-01', to: '2026-12-10' },
+          previousPeriod: { from: '2026-11-01', to: '2026-11-10' },
+          timezone: 'Asia/Manila',
+          rentals: { active: 3, overdue: 1 },
+        },
+      }),
+    );
+    const client = createApiClient({ baseUrl: 'http://api.test', fetch: fetchMock });
+
+    const stats = await client.reports.dashboard({
+      from: '2026-12-01',
+      to: '2026-12-10',
+      prevFrom: '2026-11-01',
+      prevTo: '2026-11-10',
+    });
+
+    expect(stats.rentals).toEqual({ active: 3, overdue: 1 });
+    expect(stats.bookings).toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe(
+      'http://api.test/api/v1/reports/dashboard?from=2026-12-01&to=2026-12-10&prevFrom=2026-11-01&prevTo=2026-11-10',
+    );
+    expect(init?.method).toBe('GET');
+  });
+
   it('maps an error envelope to ApiError', async () => {
     const client = createApiClient({
       baseUrl: 'http://api.test',
