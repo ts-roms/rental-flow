@@ -4,6 +4,7 @@ import type { FinanceSummary } from '@rentflow/types';
 import {
   Button,
   cn,
+  RadioGroup,
   Skeleton,
   Table,
   TableBody,
@@ -12,13 +13,26 @@ import {
   TableHeader,
   TableRow,
 } from '@rentflow/ui';
-import { ChartLine, Table2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChartColumn, Table2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ErrorState } from '@/components/data-state';
 import { centsOf, fromCents } from '@/components/payments/money';
 import { formatMoney } from '@/lib/format';
 import { DashboardCard } from './dashboard-card';
-import { changeOf, datesOf, type DateRange, type Period } from './period';
+import {
+  changeOf,
+  datesOf,
+  formatDay,
+  formatFullDay,
+  formatMonthOf,
+  PERIOD_LABELS,
+  periodOf,
+  periodPhrase,
+  RANGE_SHORT_LABELS,
+  RANGES,
+  type DateRange,
+  type RangeKey,
+} from './period';
 import { useDashboardSection } from './queries';
 
 interface Bucket {
@@ -30,17 +44,11 @@ interface Bucket {
   cents: number;
 }
 
-const HEIGHT = 240;
-const MARGIN = { top: 16, right: 16, bottom: 28, left: 56 };
+const HEIGHT = 250;
+const MARGIN = { top: 40, right: 20, bottom: 28, left: 56 };
 
-function formatKey(dateKey: string, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat('en-PH', { ...options, timeZone: 'UTC' }).format(
-    new Date(`${dateKey}T00:00:00Z`),
-  );
-}
-
-const day = (key: string) => formatKey(key, { month: 'short', day: 'numeric' });
-const fullDay = (key: string) => formatKey(key, { dateStyle: 'medium' });
+/** Past this many points the dots on the line would run together. */
+const MAX_DOTS = 31;
 
 /** Days up to a month, weeks up to a quarter, months beyond: never more than ~31 points. */
 function bucketsOf(summary: FinanceSummary, range: DateRange): Bucket[] {
@@ -54,8 +62,8 @@ function bucketsOf(summary: FinanceSummary, range: DateRange): Bucket[] {
   if (dates.length <= 31) {
     return dates.map((key) => ({
       key,
-      label: day(key),
-      longLabel: fullDay(key),
+      label: formatDay(key),
+      longLabel: formatFullDay(key),
       cents: sum([key]),
     }));
   }
@@ -67,8 +75,8 @@ function bucketsOf(summary: FinanceSummary, range: DateRange): Bucket[] {
       const last = keys[keys.length - 1] ?? first;
       weeks.push({
         key: first,
-        label: day(first),
-        longLabel: `${day(first)} – ${fullDay(last)}`,
+        label: formatDay(first),
+        longLabel: `${formatDay(first)} – ${formatFullDay(last)}`,
         cents: sum(keys),
       });
     }
@@ -81,8 +89,8 @@ function bucketsOf(summary: FinanceSummary, range: DateRange): Bucket[] {
   }
   return [...months.entries()].map(([month, keys]) => ({
     key: month,
-    label: formatKey(`${month}-01`, { month: 'short' }),
-    longLabel: formatKey(`${month}-01`, { month: 'long', year: 'numeric' }),
+    label: formatMonthOf(month, 'short'),
+    longLabel: formatMonthOf(month, 'long'),
     cents: sum(keys),
   }));
 }
@@ -150,7 +158,9 @@ function AreaChart({ buckets, currency }: { buckets: Bucket[]; currency: string 
     1,
     Math.ceil(buckets.length / Math.max(2, Math.floor(plotWidth / 90))),
   );
-  const shown = active === null ? null : buckets[active];
+  // Until a point is picked, the newest one carries the label.
+  const at = Math.min(active ?? buckets.length - 1, buckets.length - 1);
+  const shown = buckets[at];
   const money = (cents: number) => formatMoney(fromCents(cents), currency);
 
   function pick(clientX: number, element: Element) {
@@ -181,7 +191,7 @@ function AreaChart({ buckets, currency }: { buckets: Bucket[]; currency: string 
       ref={box}
       tabIndex={0}
       role="group"
-      aria-label="Money collected over the period. Use the left and right arrow keys to read each point."
+      aria-label="Money collected over the period, deposits included. Use the left and right arrow keys to read each point."
       onKeyDown={onKeyDown}
       onFocus={() => setActive((current) => current ?? buckets.length - 1)}
       onBlur={() => setActive(null)}
@@ -246,22 +256,36 @@ function AreaChart({ buckets, currency }: { buckets: Bucket[]; currency: string 
             strokeLinejoin="round"
             strokeLinecap="round"
           />
-          {shown && active !== null && (
-            <>
-              <line
-                x1={x(active)}
-                x2={x(active)}
-                y1={MARGIN.top}
-                y2={baseline}
-                stroke="var(--muted-foreground)"
-                strokeOpacity={0.4}
-                strokeWidth={1}
-                shapeRendering="crispEdges"
-              />
+          {buckets.length <= MAX_DOTS &&
+            points.map(([px, py], index) => (
               <circle
-                cx={x(active)}
+                key={buckets[index]?.key}
+                cx={px}
+                cy={py}
+                r={4}
+                fill="var(--chart-primary)"
+                stroke="var(--card)"
+                strokeWidth={2}
+              />
+            ))}
+          {shown && (
+            <>
+              {active !== null && (
+                <line
+                  x1={x(at)}
+                  x2={x(at)}
+                  y1={MARGIN.top}
+                  y2={baseline}
+                  stroke="var(--muted-foreground)"
+                  strokeOpacity={0.4}
+                  strokeWidth={1}
+                  shapeRendering="crispEdges"
+                />
+              )}
+              <circle
+                cx={x(at)}
                 cy={y(shown.cents)}
-                r={5}
+                r={5.5}
                 fill="var(--chart-primary)"
                 stroke="var(--card)"
                 strokeWidth={2}
@@ -282,17 +306,17 @@ function AreaChart({ buckets, currency }: { buckets: Bucket[]; currency: string 
           />
         </svg>
       )}
-      {shown && active !== null && (
+      {shown && width > 0 && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-raised"
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-primary px-2.5 py-1 text-center text-primary-foreground shadow-raised"
           style={{
-            left: Math.min(Math.max(x(active), 80), Math.max(width - 80, 80)),
-            top: Math.max(y(shown.cents) - 12, 48),
+            left: Math.min(Math.max(x(at), 64), Math.max(width - 64, 64)),
+            top: y(shown.cents) - 10,
           }}
         >
-          <p className="text-muted-foreground">{shown.longLabel}</p>
-          <p className="text-sm font-semibold tabular-nums">{money(shown.cents)}</p>
+          <p className="text-sm font-semibold leading-5 tabular-nums">{money(shown.cents)}</p>
+          {active !== null && <p className="text-[0.6875rem] leading-4">{shown.longLabel}</p>}
         </div>
       )}
     </div>
@@ -324,107 +348,123 @@ function BucketTable({ buckets, currency }: { buckets: Bucket[]; currency: strin
   );
 }
 
-/** Money received over the period, deposits included, with the change against the period before. */
-export function CollectionsCard({ period, className }: { period: Period; className?: string }) {
-  const current = useDashboardSection(period, 'finance');
+const RANGE_OPTIONS = RANGES.map((key) => ({
+  value: key,
+  label: (
+    <>
+      <span aria-hidden="true">{RANGE_SHORT_LABELS[key]}</span>
+      <span className="sr-only">{PERIOD_LABELS[key]}</span>
+    </>
+  ),
+}));
+
+/**
+ * Income for a stretch of days chosen on the card, against the stretch before,
+ * above the money that came in day by day. Income is only known as a total, so
+ * the chart is of collections and says so.
+ */
+export function RevenueCard({ today, className }: { today: string; className?: string }) {
+  const [range, setRange] = useState<RangeKey>('7d');
   const [view, setView] = useState<'chart' | 'table'>('chart');
+  const period = periodOf(range, today);
+  const current = useDashboardSection(period, 'finance');
   const summary = current.data?.current;
   const previous = current.data?.previous;
   const buckets = summary ? bucketsOf(summary, period) : [];
   const change = changeOf(
-    centsOf(summary?.collections.total ?? '0'),
-    centsOf(previous?.collections.total ?? '0'),
+    centsOf(summary?.revenue.total ?? '0'),
+    centsOf(previous?.revenue.total ?? '0'),
   );
   const empty = buckets.every((bucket) => bucket.cents === 0);
+  const Arrow = change.direction === 'up' ? ArrowUp : ArrowDown;
 
   return (
     <DashboardCard
       className={className}
-      title="Money collected"
-      icon={<ChartLine />}
-      description={`Payments received, deposits included · ${period.label}`}
+      title="Revenue Overview"
+      icon={<ChartColumn />}
       busy={current.isFetching}
       action={
-        summary && (
-          <div
-            className="flex rounded-lg border border-border p-0.5"
-            role="group"
-            aria-label="Show as"
+        <div className="flex items-center gap-2">
+          <RadioGroup
+            legend="Range"
+            layout="pills"
+            options={RANGE_OPTIONS}
+            value={range}
+            onChange={setRange}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn('size-7', view === 'table' && 'bg-muted text-foreground')}
+            aria-pressed={view === 'table'}
+            aria-label="Show as a table"
+            title="Show as a table"
+            onClick={() => setView(view === 'table' ? 'chart' : 'table')}
           >
-            {(['chart', 'table'] as const).map((option) => (
-              <Button
-                key={option}
-                variant="ghost"
-                size="sm"
-                aria-pressed={view === option}
-                onClick={() => setView(option)}
-                className={cn('h-7 gap-1.5 px-2.5', view === option && 'bg-muted text-foreground')}
-              >
-                {option === 'chart' ? (
-                  <ChartLine aria-hidden="true" />
-                ) : (
-                  <Table2 aria-hidden="true" />
-                )}
-                {option === 'chart' ? 'Chart' : 'Table'}
-              </Button>
-            ))}
-          </div>
-        )
+            <Table2 aria-hidden="true" />
+          </Button>
+        </div>
       }
     >
-      <div className="flex flex-col gap-4 px-5 pb-5">
+      <div className="flex flex-1 flex-col gap-2 px-5 pb-5">
         {current.isError && !summary ? (
           <ErrorState
-            subject="the money collected"
+            subject="the revenue"
             error={current.error}
             onRetry={() => void current.refetch()}
             retrying={current.isFetching}
           />
         ) : !summary ? (
-          <div
-            role="status"
-            aria-label="Loading the money collected"
-            className="flex flex-col gap-3"
-          >
+          <div role="status" aria-label="Loading the revenue" className="flex flex-col gap-3">
             <Skeleton className="h-10 w-48" />
             <Skeleton className="h-56 w-full" />
           </div>
         ) : (
           <>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p className="text-3xl font-bold tracking-tight sm:text-4xl">
-                {formatMoney(summary.collections.total, summary.currency)}
+              <p className="text-3xl font-bold tracking-tight sm:text-[2.125rem] sm:leading-10">
+                {formatMoney(summary.revenue.total, summary.currency)}
               </p>
               {previous && (
-                <p className="text-sm text-muted-foreground">
+                <p className="flex items-center gap-1 text-sm text-muted-foreground">
                   {change.direction === 'flat' ? (
                     <>Same as {period.previousLabel}</>
                   ) : (
                     <>
                       <span
                         className={cn(
-                          'font-semibold',
+                          'inline-flex items-center gap-0.5 font-semibold',
                           change.direction === 'up' ? 'text-success' : 'text-destructive',
                         )}
                       >
+                        <Arrow aria-hidden="true" className="size-3.5" />
                         {change.percent === null
                           ? change.direction === 'up'
                             ? 'Up from none'
                             : 'Down'
                           : `${change.direction === 'up' ? '+' : '−'}${Math.abs(change.percent)}%`}
-                      </span>{' '}
+                      </span>
                       vs {period.previousLabel}
                     </>
                   )}
                 </p>
               )}
             </div>
+            <p className="text-xs text-muted-foreground">
+              Income recognised {periodPhrase(period)}. The chart shows money collected, deposits
+              included:{' '}
+              <span className="font-medium text-foreground tabular-nums">
+                {formatMoney(summary.collections.total, summary.currency)}
+              </span>
+              .
+            </p>
             <div className={cn('relative', current.isPlaceholderData && 'opacity-60')}>
               {view === 'chart' ? (
                 <>
                   <AreaChart buckets={buckets} currency={summary.currency} />
                   {empty && (
-                    <p className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-sm text-muted-foreground">
+                    <p className="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm text-muted-foreground">
                       No money came in during this period.
                     </p>
                   )}

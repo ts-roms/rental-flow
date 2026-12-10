@@ -220,6 +220,12 @@ export const queryKeys = {
     /** Every dashboard figure. Refreshed with any of `DASHBOARD_SOURCES`. */
     all: DASHBOARD,
     stats: (query: DashboardStatsQueryInput) => [...DASHBOARD, 'stats', query],
+    /** The bookings report for the dashboard's period: bookings made per day and by category. */
+    bookingsReport: (query: { from: string; to: string }) => [
+      ...DASHBOARD,
+      'bookings-report',
+      query,
+    ],
   },
   reports: {
     all: REPORTS,

@@ -1,25 +1,25 @@
 'use client';
 
-import type { AiConversationDetail, AiStatus } from '@rentflow/types';
+import type { AiStatus } from '@rentflow/types';
 import { Alert, Button, Card, EmptyState } from '@rentflow/ui';
-import { aiChatSchema, type AiChatInput } from '@rentflow/validation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { aiChatSchema } from '@rentflow/validation';
+import { useQuery } from '@tanstack/react-query';
 import { MessagesSquare } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { Composer } from './composer';
-import { ConversationList, conversationListKey } from './conversation-list';
-import { assistantErrorMessage, isAssistantOff } from './errors';
+import { ConversationList } from './conversation-list';
+import { assistantErrorMessage } from './errors';
 import { AnswerBubble, AnswerWaiting, QuestionBubble, QuestionChips } from './message';
+import { useAsk } from './use-ask';
 import { useAssistantUrl } from './use-assistant-url';
 
-const CHAT_LIMIT = 'You can ask up to 30 questions a minute.';
+export const CHAT_LIMIT = 'You can ask up to 30 questions a minute.';
 
 /** The conversations on one side and the open one on the other. */
 export function Chat({ status }: { status: AiStatus }) {
-  const queryClient = useQueryClient();
   const url = useAssistantUrl();
   const [draft, setDraft] = useState('');
   const [invalid, setInvalid] = useState<string | null>(null);
@@ -41,35 +41,7 @@ export function Chat({ status }: { status: AiStatus }) {
     enabled: activeId !== undefined,
   });
 
-  const chat = useMutation({
-    mutationFn: (input: AiChatInput) => api.ai.chat(input),
-    onSuccess: (reply, input) => {
-      const id = reply.conversation.id;
-      const key = queryKeys.ai.conversation(id);
-      const known = queryClient.getQueryData<AiConversationDetail>(key);
-      if (known || !input.conversationId) {
-        queryClient.setQueryData<AiConversationDetail>(key, {
-          ...reply.conversation,
-          messages: [...(known?.messages ?? []), reply.question, reply.answer],
-        });
-      } else {
-        void queryClient.invalidateQueries({ queryKey: key });
-      }
-      void queryClient.invalidateQueries({ queryKey: conversationListKey });
-      // A first question starts a conversation: name it in the address, unless the person has moved on.
-      if (!input.conversationId && activeRef.current === undefined) {
-        setAdopted(id);
-        url.replace({ c: id });
-      }
-    },
-    onError: (error, input) => {
-      // The question goes back in the box so it is not lost.
-      setDraft((current) => current || input.message);
-      if (isAssistantOff(error)) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.ai.status });
-      }
-    },
-  });
+  const chat = useAsk();
 
   // What the request in flight (or the one that failed) belongs to, to keep it out of other conversations.
   const mine = chat.variables?.conversationId === activeId;
@@ -100,7 +72,17 @@ export function Chat({ status }: { status: AiStatus }) {
     }
     setInvalid(null);
     setDraft('');
-    chat.mutate(parsed.data);
+    chat.mutate(parsed.data, {
+      onSuccess: (reply, input) => {
+        // A first question starts a conversation: name it in the address, unless the person has moved on.
+        if (!input.conversationId && activeRef.current === undefined) {
+          setAdopted(reply.conversation.id);
+          url.replace({ c: reply.conversation.id });
+        }
+      },
+      // The question goes back in the box so it is not lost.
+      onError: (_, input) => setDraft((current) => current || input.message),
+    });
   }
 
   function open(id: string | undefined) {

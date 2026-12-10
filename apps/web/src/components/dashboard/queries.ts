@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
-import type { Period } from './period';
+import type { DateRange, Period } from './period';
 
 /*
  * The dashboard's figures come from one request. The API counts each with the
@@ -45,5 +45,25 @@ export function useDashboardMetrics() {
     queryKey: queryKeys.reports.dashboard,
     queryFn: ({ signal }) => api.reports.metrics({ signal }),
     enabled: can('tenant.read'),
+  });
+}
+
+/** Whether this person may read the bookings report the dashboard draws from. */
+export function useSeesBookingsReport(): boolean {
+  const { can } = useAuth();
+  return can('reports.read') && can('bookings.read');
+}
+
+/**
+ * The bookings report for a range of dates: bookings made on each day and the
+ * ones that went ahead, by category. Shared by every card that reads it.
+ */
+export function useBookingsReport(range: DateRange) {
+  const query = { from: range.from, to: range.to };
+  return useQuery({
+    queryKey: queryKeys.dashboard.bookingsReport(query),
+    queryFn: ({ signal }) => api.reports.bookings(query, { signal }),
+    enabled: useSeesBookingsReport(),
+    placeholderData: keepPreviousData,
   });
 }

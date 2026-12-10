@@ -13,6 +13,7 @@ import { ADMIN_HOME, APP_HOME } from '@/lib/navigation';
 import { queryKeys } from '@/lib/query-keys';
 import type { AccountLink } from './account-menu';
 import { BlockedBusiness, blockedReason } from './blocked-business';
+import { BusinessChip } from './business-chip';
 import { NAV_ITEMS, REQUESTS_HREF, visibleNavItems, type NavItem } from './nav-items';
 import { canSearch, GlobalSearch } from './global-search';
 import { NotificationBell } from './notification-bell';
@@ -20,6 +21,7 @@ import { SessionGate, ShellSkeleton } from './session-gate';
 import { ShellFrame } from './shell-frame';
 import { SubscriptionBanner } from './subscription-banner';
 import { activeMemberships } from './tenant-switcher';
+import { UpgradeCard } from './upgrade-card';
 
 export const PROFILE_HREF = '/app/profile';
 export const HELP_HREF = '/app/help';
@@ -94,6 +96,8 @@ function BusinessApp({ session, children }: { session: AuthContext; children: Re
       }
       // Messages belong to a person's work in one business.
       tools={session.tenant && session.permissions.includes('tenant.read') && <NotificationBell />}
+      context={<BusinessChip session={session} switchBusiness={hasChoice} />}
+      promo={session.tenant && can('billing.manage') && <UpgradeCard />}
       accountLinks={accountLinksOf(navItems)}
       switchBusiness={hasChoice}
     >
