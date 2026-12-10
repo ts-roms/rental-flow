@@ -30,7 +30,7 @@ The API connects as `rentflow_app`, which is not the table owner, is not a super
 | Object                                                                                  | `rentflow_app` access                            |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `sessions`, `refresh_tokens`, `verification_tokens`, `login_history`, `security_events` | None                                             |
-| `users`                                                                                 | Read `id`, `email`, names, `status` only         |
+| `users`                                                                                 | Those four fields, connected people only         |
 | `permissions`, `tenants`                                                                | Read only (`tenants` through RLS: own row)       |
 | `audit_logs`                                                                            | Read and insert through RLS; no update or delete |
 
@@ -58,7 +58,7 @@ Pricing follows the same idea from the other side. Pricing is readable by anyone
 
 ## Known limits
 
-- `rentflow_app` can read names and emails of users in other tenants if a query asks for them, because `users` has a column grant rather than row-level security. No current endpoint does. To be reviewed in Phase 12.
+- `rentflow_app` can read `id`, `email`, names and `status` of users, but only of people connected to the current business: its members, its customers with accounts, and anyone who appears as an audit actor in it (policy `users_within_tenant`, migration `20261210160000_users_visible_within_tenant`). With no tenant set it sees no user. The policy is enabled, not forced; the platform role bypasses it. Tested by "sees only the people connected to the current business" in `apps/api/test/tenant-isolation.integration.spec.ts`.
 - Background jobs will call `TenantDb.runAs(tenantId, …)`; the caller is responsible for where that ID came from. No tenant job exists yet.
 
 ## Customers and bookings (Phase 6)

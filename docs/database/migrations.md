@@ -38,7 +38,7 @@ Never edit a migration that has been applied anywhere other than your own machin
 - revokes `CREATE` on schema `public` from `PUBLIC`;
 - grants `USAGE` on the schema to the two runtime roles;
 - sets default privileges so that tables and sequences created by later migrations are usable by the runtime roles without per-table grants;
-- creates `platform_settings` and removes write access to it from `rentflow_app`.
+- creates `platform_settings` and removes write access to it from `rentflow_app`. The SaaS migration later revokes the rest, so `rentflow_app` cannot read it either.
 
 ## Prerequisite: roles
 

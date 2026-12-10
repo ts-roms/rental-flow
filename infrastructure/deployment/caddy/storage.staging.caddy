@@ -1,0 +1,15 @@
+# Staging only: the self-hosted object store.
+#
+# Browsers send and fetch files directly, using short-lived signed links, so
+# the store needs a public name of its own. The Host header is part of the
+# signature and is passed through unchanged.
+{$STORAGE_DOMAIN} {
+	# An explicit issuer, for the reason given in the main Caddyfile.
+	tls {
+		issuer {$TLS_ISSUER:acme}
+	}
+	request_body {
+		max_size 110MB
+	}
+	reverse_proxy storage:9000
+}

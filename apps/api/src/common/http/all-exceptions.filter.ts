@@ -70,6 +70,15 @@ function isBillingError(value: unknown): value is BillingRuleError {
   return typeof code === 'string' && code in BILLING_STATUS;
 }
 
+/** Prisma P2028 raised before the transaction began: the pool was exhausted. */
+function isDatabaseBusy(value: unknown): boolean {
+  return (
+    value instanceof Error &&
+    (value as { code?: unknown }).code === 'P2028' &&
+    value.message.includes('Unable to start a transaction')
+  );
+}
+
 /**
  * Maps any thrown value to an HTTP status and the standard error envelope.
  * Unknown errors become a generic 500: internal messages never reach clients.
@@ -100,6 +109,12 @@ export function toErrorResponse(
     code = ErrorCodes.VALIDATION_FAILED;
     message = 'The request is invalid.';
     details = zodIssuesToDetails(exception);
+  } else if (isDatabaseBusy(exception)) {
+    // No database connection came free in time. The request did nothing and
+    // can be sent again; this is load, not a fault in the request.
+    status = HttpStatus.SERVICE_UNAVAILABLE;
+    code = ErrorCodes.SERVICE_UNAVAILABLE;
+    message = 'The service is busy right now. Try again in a moment.';
   } else if (exception instanceof HttpException) {
     status = exception.getStatus();
     code = codeForStatus(status);

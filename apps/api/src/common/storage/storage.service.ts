@@ -18,6 +18,7 @@ import {
 } from '@nestjs/common';
 import { RentalErrorCodes } from '@rentflow/types';
 import { ENV, type ApiEnv } from '../config/config.module.js';
+import { matchesFileType, SIGNATURE_BYTES } from './file-signature.js';
 import { AppException } from '../http/app.exception.js';
 
 export interface SignedUpload {
@@ -219,6 +220,28 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
       return { sizeBytes: found.ContentLength ?? 0, mimeType: found.ContentType ?? null };
     } catch (error) {
       if (isMissing(error)) return null;
+      this.logger.error(`Reading an object failed: ${(error as Error).name}`);
+      throw this.unavailable();
+    }
+  }
+
+  /**
+   * Whether a stored file starts the way its announced type always does. The
+   * type on an upload is the sender's word; this reads the first bytes instead.
+   */
+  async hasContentOfType(key: string, mimeType: string): Promise<boolean> {
+    try {
+      const found = await this.client.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+          Range: `bytes=0-${SIGNATURE_BYTES - 1}`,
+        }),
+      );
+      const start = (await found.Body?.transformToByteArray()) ?? new Uint8Array();
+      return matchesFileType(start.subarray(0, SIGNATURE_BYTES), mimeType);
+    } catch (error) {
+      if (isMissing(error)) return false;
       this.logger.error(`Reading an object failed: ${(error as Error).name}`);
       throw this.unavailable();
     }

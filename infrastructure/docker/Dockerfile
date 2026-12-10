@@ -35,8 +35,30 @@ ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
 RUN pnpm build
 
 # Self-contained production bundles: compiled output plus production dependencies only.
+# The migrate bundle is the database package with its development dependencies,
+# because the Prisma command-line tool is one of them.
 RUN pnpm --filter @rentflow/api deploy --prod --legacy /out/api \
- && pnpm --filter @rentflow/worker deploy --prod --legacy /out/worker
+ && pnpm --filter @rentflow/worker deploy --prod --legacy /out/worker \
+ && pnpm --filter @rentflow/database deploy --legacy /out/migrate
+
+# Trim the two runtime bundles:
+#   - the Prisma command-line tool and TypeScript, which arrive as optional peers
+#     of @prisma/client, with everything only they bring in (the studio, a local
+#     database engine, ...) - see prune-optional-peers.mjs;
+#   - query compilers for databases other than PostgreSQL;
+#   - sources, tests and build configuration, which `pnpm deploy` copies along.
+# Then check what is left: BullMQ must still find ioredis (it loads it lazily, as
+# an optional peer), and the API's whole module graph must load.
+RUN set -eu; \
+    for app in api worker; do \
+      node infrastructure/docker/prune-optional-peers.mjs /out/$app prisma typescript | tail -n 1; \
+      find /out/$app/node_modules/.pnpm -path '*/@prisma/client/runtime/query_compiler_*' \
+        ! -name '*postgresql*' -delete; \
+      rm -rf /out/$app/src /out/$app/test /out/$app/.turbo /out/$app/tsconfig*.json /out/$app/vitest*.ts; \
+      (cd /out/$app && node -e "require('node:module').createRequire(require.resolve('bullmq'))('ioredis')"); \
+    done; \
+    rm -rf /out/migrate/src /out/migrate/.turbo /out/migrate/tsconfig*.json; \
+    cd /out/api && node --input-type=module -e "await import('./dist/app.module.js')"
 
 # ---------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS api
@@ -60,10 +82,17 @@ CMD ["node", "dist/main.js"]
 # ---------------------------------------------------------------------------
 # One-shot job: applies pending migrations as the schema owner, then exits.
 # Requires DATABASE_MIGRATION_URL.
-FROM build AS migrate
-ENV NODE_ENV=production
-WORKDIR /repo/packages/database
-CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
+#
+# The image also holds the reference-data seed (permissions, system roles,
+# initial plans). It is safe to repeat and needs DATABASE_PLATFORM_URL:
+#   node dist/seed.js
+FROM ${NODE_IMAGE} AS migrate
+ENV NODE_ENV=production \
+    CHECKPOINT_DISABLE=1
+WORKDIR /app
+COPY --from=build --chown=node:node /out/migrate ./
+USER node
+CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
 # ---------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS web

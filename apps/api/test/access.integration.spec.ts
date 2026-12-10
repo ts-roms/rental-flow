@@ -81,6 +81,7 @@ describe('roles, members, and invitations', () => {
       expect(browser.context!.tenant!.id).toBe(owner.context!.tenant!.id);
       expect(browser.context!.roles.map((r) => r.key)).toEqual(['STAFF']);
       expect(browser.context!.permissions).toEqual([
+        'ai.use',
         'bookings.create',
         'bookings.read',
         'branches.read',

@@ -1,4 +1,4 @@
-import type { DashboardStats } from '@rentflow/types';
+import { REPORT_EXPORT_KEYS, type DashboardStats } from '@rentflow/types';
 import { z } from 'zod';
 
 const isRealDate = (value: string) => {
@@ -11,7 +11,8 @@ const localDate = z
   .refine(isRealDate, 'Enter a real date');
 
 /** The longest period a report covers, like the finance summary. */
-const MAX_RANGE_DAYS = 366;
+export const REPORT_MAX_RANGE_DAYS = 366;
+const MAX_RANGE_DAYS = REPORT_MAX_RANGE_DAYS;
 
 function checkRange(
   from: string | undefined,
@@ -138,3 +139,26 @@ export const dashboardStatsSchema = z.object({
     .optional()
     .describe('Needs finance.read'),
 }) satisfies z.ZodType<DashboardStats>;
+
+// --- Report filters --------------------------------------------------------------------
+
+const filters = {
+  /** Calendar dates in the business timezone, both included. */
+  from: localDate,
+  to: localDate,
+  branchId: z.uuid().optional(),
+  categoryId: z.uuid().optional(),
+  inventoryModel: z.enum(['SERIALIZED', 'QUANTITY', 'RESOURCE']).optional(),
+};
+
+const rangeInOrder = (value: { from: string; to: string }, context: z.RefinementCtx) =>
+  checkRange(value.from, value.to, 'to', context);
+
+/** The filters every report takes. */
+export const reportQuerySchema = z.object(filters).superRefine(rangeInOrder);
+export type ReportQuery = z.infer<typeof reportQuerySchema>;
+
+export const reportExportQuerySchema = z
+  .object({ ...filters, report: z.enum(REPORT_EXPORT_KEYS) })
+  .superRefine(rangeInOrder);
+export type ReportExportQuery = z.infer<typeof reportExportQuerySchema>;

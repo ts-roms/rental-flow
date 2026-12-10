@@ -217,6 +217,24 @@ describe('tenant isolation', () => {
       );
     });
 
+    it('sees only the people connected to the current business', async () => {
+      const emails = async (tenantId: string | null) =>
+        (await asTenant(tenantId, (tx) => tx.user.findMany({ select: { email: true } }))).map(
+          (user) => user.email,
+        );
+      const ownerA = a.context!.user.email;
+      const ownerB = b.context!.user.email;
+      expect(await emails(null)).toEqual([]);
+      const seenByA = await emails(tenantA);
+      expect(seenByA).toContain(ownerA);
+      expect(seenByA).not.toContain(ownerB);
+      const seenByB = await emails(tenantB);
+      expect(seenByB).toContain(ownerB);
+      expect(seenByB).not.toContain(ownerA);
+      // Not even by asking for the other owner by address.
+      expect(await asTenant(tenantA, (tx) => tx.user.count({ where: { email: ownerB } }))).toBe(0);
+    });
+
     it('cannot change the permission catalogue, tenants, or audit history', async () => {
       await expect(
         t.appDb.permission.create({ data: { key: 'x.y', module: 'x', description: 'x' } }),

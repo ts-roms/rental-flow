@@ -2,6 +2,7 @@ import type { AuthContext, FeatureKey, PermissionKey } from '@rentflow/types';
 import {
   ArrowLeftRight,
   Banknote,
+  BarChart3,
   BellRing,
   BookText,
   BookOpenCheck,
@@ -23,6 +24,7 @@ import {
   Undo2,
   Settings,
   ShieldCheck,
+  Sparkles,
   Store,
   Tags,
   UserCog,
@@ -60,6 +62,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: LayoutDashboard,
     description:
       "Today's figures for the business, what needs your attention, and what is coming up.",
+  },
+  {
+    href: '/app/assistant',
+    label: 'Assistant',
+    icon: Sparkles,
+    permission: 'ai.use',
+    feature: 'ai_assistant',
+    description:
+      'Ask questions about your bookings, rentals, stock and money, and see suggestions worked out from your own records. It only reads: nothing changes unless you act.',
   },
 
   {
@@ -187,6 +198,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     permission: 'finance.read',
     section: 'Money',
     description: 'The double-entry record behind the finance figures, and its trial balance.',
+  },
+  {
+    href: '/app/reports',
+    label: 'Reports',
+    icon: BarChart3,
+    permission: 'reports.read',
+    section: 'Money',
+    description:
+      'Bookings, rentals, how much each product is used, maintenance, customers and money over any period, with files to download.',
   },
 
   {

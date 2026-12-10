@@ -49,7 +49,7 @@ export class EntitlementsService {
     const { limits, usage, planName } = await this.current(tx, tenantId);
     if (limits.maxUsers !== null && usage.users >= limits.maxUsers) {
       throw limitReached(
-        `Your ${planName} plan allows ${limits.maxUsers} users, counting pending invitations. Upgrade the plan or remove someone first.`,
+        `Your ${planName} plan allows ${limits.maxUsers} ${limits.maxUsers === 1 ? 'user' : 'users'}, counting pending invitations. Upgrade the plan or remove someone first.`,
       );
     }
   }
@@ -60,7 +60,7 @@ export class EntitlementsService {
     const { limits, usage, planName } = await this.current(tx, tenantId);
     if (limits.maxBranches !== null && usage.branches >= limits.maxBranches) {
       throw limitReached(
-        `Your ${planName} plan allows ${limits.maxBranches} active branches. Upgrade the plan or deactivate a branch first.`,
+        `Your ${planName} plan allows ${limits.maxBranches} active ${limits.maxBranches === 1 ? 'branch' : 'branches'}. Upgrade the plan or deactivate a branch first.`,
       );
     }
   }

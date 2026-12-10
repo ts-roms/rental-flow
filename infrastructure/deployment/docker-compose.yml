@@ -1,0 +1,266 @@
+# RentFlow deployment: the part every environment shares.
+#
+# Never used alone. Combine it with one environment file and one env file:
+#
+#   docker compose --env-file infrastructure/deployment/.env.staging \
+#     -f infrastructure/deployment/docker-compose.yml \
+#     -f infrastructure/deployment/docker-compose.staging.yml up -d --wait
+#
+#   docker compose --env-file infrastructure/deployment/.env.production \
+#     -f infrastructure/deployment/docker-compose.yml \
+#     -f infrastructure/deployment/docker-compose.production.yml up -d --wait
+#
+# Every secret comes from that env file, which is not in git (.gitignore: .env.*).
+# Start from .env.staging.example or .env.production.example.
+#
+# Each service receives only the variables it reads. Database and object-storage
+# settings differ per environment and are added by the environment file.
+#
+# Layout seen from outside: one host name, https://${APP_DOMAIN}. Caddy sends
+# /api/* and /health/* to the API and everything else to the web application.
+# Nothing else is published. See caddy/Caddyfile.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+# Read-only root filesystem, no Linux capabilities, no privilege escalation.
+# Verified for the api, worker and web images.
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  logging: *logging
+
+services:
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.10}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    # Needed to listen on ports below 1024.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      # acme (Let's Encrypt) or internal (Caddy's own authority, for a local trial).
+      TLS_ISSUER: ${TLS_ISSUER:-acme}
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+      - '${HTTPS_PORT:-443}:443/udp'
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and their private keys. Back this volume up or accept that
+      # certificates are requested again after its loss.
+      - caddy-data:/data
+      - caddy-config:/config
+    tmpfs: [/tmp]
+    networks:
+      frontend:
+        # The web server calls the API at the public address while rendering.
+        # This alias makes that address resolve to Caddy inside the network, so
+        # the call does not leave the host and come back in.
+        aliases: ['${APP_DOMAIN}']
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:2019/config/']
+      interval: 30s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: '0.50', memory: 256M }
+
+  web:
+    <<: *hardened
+    image: ${IMAGE_PREFIX:-rentflow}/web:${RENTFLOW_VERSION:?set RENTFLOW_VERSION}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: web
+      args:
+        # Inlined into the browser bundle: the web image is built per environment.
+        NEXT_PUBLIC_API_URL: ${APP_URL:?set APP_URL}
+    environment:
+      NODE_ENV: production
+      # Compared with the Host header to tell the application from custom domains.
+      APP_URL: ${APP_URL}
+    tmpfs:
+      - /tmp
+      # Next.js keeps its fetch and image caches here.
+      - /app/apps/web/.next/cache:uid=1000,gid=1000,mode=0755
+    networks: [frontend]
+    depends_on:
+      api: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: '1.00', memory: 768M }
+
+  api:
+    <<: *hardened
+    image: ${IMAGE_PREFIX:-rentflow}/api:${RENTFLOW_VERSION}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: api
+    environment:
+      NODE_ENV: ${NODE_ENV:?set NODE_ENV to staging or production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      API_PORT: 4100
+      APP_URL: ${APP_URL}
+      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS}
+      # One hop: Caddy.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+      CSRF_SECRET: ${CSRF_SECRET:?set CSRF_SECRET}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      DEFAULT_CURRENCY: ${DEFAULT_CURRENCY:-PHP}
+      DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-Asia/Manila}
+      AI_ENABLED: ${AI_ENABLED:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-heuristic}
+      AI_FALLBACK_PROVIDER: ${AI_FALLBACK_PROVIDER:-heuristic}
+      AI_CONFIDENCE_THRESHOLD: ${AI_CONFIDENCE_THRESHOLD:-0.70}
+      AI_MAX_RESPONSE_TOKENS: ${AI_MAX_RESPONSE_TOKENS:-1000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
+      STORAGE_URL_TTL_SECONDS: ${STORAGE_URL_TTL_SECONDS:-120}
+      STORAGE_MAX_UPLOAD_MB: ${STORAGE_MAX_UPLOAD_MB:-10}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-none}
+      # Passed through only when set in the env file: an empty value is invalid.
+      PAYMENT_WEBHOOK_SECRET:
+      SMS_PROVIDER: ${SMS_PROVIDER:-none}
+    tmpfs: [/tmp]
+    networks: [frontend, backend]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    # Liveness comes from the image (/health/live). Readiness, which also checks
+    # PostgreSQL and Redis, is at /health/ready.
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: '1.00', memory: 768M }
+
+  worker:
+    <<: *hardened
+    image: ${IMAGE_PREFIX:-rentflow}/worker:${RENTFLOW_VERSION}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: worker
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      APP_URL: ${APP_URL}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:?set SMTP_PORT}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+      SMS_PROVIDER: ${SMS_PROVIDER:-none}
+    tmpfs: [/tmp]
+    networks: [frontend, backend]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    # The worker has no HTTP endpoint. This check passes once the process has
+    # stayed up for 20 seconds, which a worker that crashes at start-up (bad
+    # configuration, unreachable Redis) never does - so `up --wait` fails
+    # instead of reporting a restart loop as running.
+    healthcheck:
+      test: ['CMD-SHELL', 'test $$(( $$(date +%s) - $$(stat -c %Y /proc/1) )) -ge 20']
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 3
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: '0.50', memory: 512M }
+
+  # Runs once per `up`: applies pending migrations as the schema owner, then
+  # refreshes reference data (permissions, system roles, initial plans). The api
+  # and worker start only after it has exited successfully.
+  migrate:
+    image: ${IMAGE_PREFIX:-rentflow}/migrate:${RENTFLOW_VERSION}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: migrate
+    restart: 'no'
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    command:
+      - sh
+      - -ec
+      - node_modules/.bin/prisma migrate deploy && node dist/seed.js
+    tmpfs:
+      - /tmp
+      - /home/node:uid=1000,gid=1000
+    networks: [frontend, backend]
+    deploy:
+      resources:
+        limits: { cpus: '1.00', memory: 1G }
+
+  redis:
+    image: ${REDIS_IMAGE:-redis:8-alpine}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID, CHOWN]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    # BullMQ requires that keys are never evicted; when memory runs out, writes
+    # fail loudly instead of jobs disappearing.
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-384mb}
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis-data:/data
+    tmpfs: [/tmp]
+    # Reachable only by the api and worker; no port is published.
+    networks: [backend]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: '0.50', memory: 512M }
+
+networks:
+  # Outbound access (mail, managed services, certificate issuance) and the proxy.
+  frontend:
+  # Data stores. `internal` means no route to or from outside the host.
+  backend:
+    internal: true
+
+volumes:
+  caddy-data:
+  caddy-config:
+  redis-data:

@@ -65,4 +65,19 @@ describe('toErrorResponse', () => {
     expect(toErrorResponse('boom').status).toBe(500);
     expect(toErrorResponse(undefined).body.error.code).toBe('INTERNAL_ERROR');
   });
+
+  it('answers 503, not 500, when no database connection came free in time', () => {
+    const busy = Object.assign(
+      new Error('Transaction API error: Unable to start a transaction in the given time.'),
+      { code: 'P2028' },
+    );
+    const { status, body } = toErrorResponse(busy);
+    expect(status).toBe(503);
+    expect(body.error.code).toBe('SERVICE_UNAVAILABLE');
+    // A transaction that started and then timed out may have done work: still a 500.
+    const expired = Object.assign(new Error('Transaction already closed: expired'), {
+      code: 'P2028',
+    });
+    expect(toErrorResponse(expired).status).toBe(500);
+  });
 });

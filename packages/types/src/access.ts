@@ -120,6 +120,14 @@ export const PERMISSIONS = {
     module: 'Notifications',
     description: 'Switch notifications on and off, change their wording, and resend failed ones',
   },
+  'reports.read': {
+    module: 'Reports',
+    description: 'View booking, rental, inventory, maintenance, and customer reports',
+  },
+  'ai.use': {
+    module: 'Assistant',
+    description: 'Ask the assistant about records this person can already see',
+  },
 } as const satisfies Record<string, { module: string; description: string }>;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -169,6 +177,8 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, SystemRoleTemplate> = {
     description: 'Runs day-to-day operations of a branch.',
     permissions: [
       'tenant.read',
+      'ai.use',
+      'reports.read',
       'members.read',
       'roles.read',
       'settings.read',
@@ -201,6 +211,8 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, SystemRoleTemplate> = {
     description: 'Manages bookings and rental transactions.',
     permissions: [
       'tenant.read',
+      'ai.use',
+      'reports.read',
       'branches.read',
       'catalog.read',
       'inventory.read',
@@ -225,6 +237,8 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, SystemRoleTemplate> = {
     description: 'Manages products, assets, and stock.',
     permissions: [
       'tenant.read',
+      'ai.use',
+      'reports.read',
       'branches.read',
       'catalog.read',
       'catalog.manage',
@@ -242,6 +256,7 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, SystemRoleTemplate> = {
     description: 'Takes payments and issues receipts.',
     permissions: [
       'tenant.read',
+      'ai.use',
       'branches.read',
       'catalog.read',
       'inventory.read',
@@ -258,6 +273,7 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, SystemRoleTemplate> = {
     description: 'Assists with bookings and rentals.',
     permissions: [
       'tenant.read',
+      'ai.use',
       'branches.read',
       'catalog.read',
       'inventory.read',
@@ -277,6 +293,8 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, SystemRoleTemplate> = {
     description: 'Reviews financial records.',
     permissions: [
       'tenant.read',
+      'ai.use',
+      'reports.read',
       'audit.read',
       'billing.read',
       'pricing.read',

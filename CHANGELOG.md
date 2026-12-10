@@ -4,9 +4,47 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
-### Added — Phase 11: Reporting (2026-12-10)
+### Added — Phase 12: Audit, end-to-end tests and deployment (2026-12-10)
 
+- A security test suite, including a check that every route refuses a caller who is not signed in unless it is on an explicit public list.
+- Browser end-to-end tests (Playwright) for the 32 scenarios in the specification: `pnpm test:e2e`.
+- Staging and production compose files behind a Caddy proxy, environment templates, and backup and restore scripts with a verification step.
+- CI steps for backup and restore, browser tests and container image builds.
+- The remaining reference documents: architecture, database schema and diagrams, API reference, security architecture, threat model, deployment, backup and recovery, end-to-end scenarios and the audit report.
+
+### Changed
+
+- Request bodies are limited to 100 kB, except CSV imports (1 MB).
+- A request that cannot get a database connection within ten seconds is answered 503 instead of failing.
+- Container images are smaller (API 858 MB to 444 MB).
+
+### Security
+
+- Document routes now refuse changes when the subscription has ended.
+- The application's database role sees only the users connected to the current business.
+- An uploaded file must start with the bytes of its announced type.
+- History and money records cannot be updated or deleted by the application's database roles.
+- The web application sends frame, content-type, referrer, permissions and transport security headers.
+
+### Fixed
+
+- The dashboard kept asking to verify the email address after it had been verified.
+- "allows 1 active branches" in the plan-limit message.
+
+### Added — Phase 11: Reports and assistant (2026-12-10)
+
+- Reports over any period of up to a year, with branch, category and rental-type filters: bookings, rentals, stock and utilization, maintenance, customers, and money (collections, income, tax, deposits, refunds, discounts, penalties, by branch).
+- Analytics for plans with advanced reports: best-earning and most rented products, underused products, busiest weekdays and hours, demand by week, conversion and returning customers.
+- CSV downloads of report tables, protected against spreadsheet formula injection, recorded in the audit log.
 - `GET /api/v1/reports/dashboard`: every dashboard figure in one answer (bookings by status for a period and the one before, pending bookings, open customer requests, active and overdue rentals, assets by status, the maintenance overview, and the finance summary for both periods). Sections the caller's permissions do not cover are left out. The dashboard now makes this one request instead of about twenty count requests.
+- `GET /api/v1/reports/dashboard/metrics`: today at a glance, and Branches and Inventory in use cards on the dashboard.
+- An assistant that answers questions from the business's own records by built-in rules, with no outside service: availability, booking status, inventory, overdue rentals, revenue, pricing suggestions, demand, utilization, maintenance, policies and hours, a daily summary, and how-to steps. It only reads, and answers only from records the person's role and branches cover.
+- Private assistant conversations, helpful / not helpful feedback on answers, and suggestions worked out from the records by role and branch.
+- Permissions `reports.read` and `ai.use`. Existing databases need `pnpm db:seed` once to receive them.
+
+### Not yet
+
+- The assistant has no language-model provider: `AI_PROVIDER=openai`, `anthropic` or `local` fall back to the built-in rules. No assistant on the public booking site, no follow-up questions, English only. No scheduled or emailed reports, no PDF files, no tax by category or discounts by code.
 
 ### Added — Phase 10: Maintenance and notifications (2026-12-10)
 

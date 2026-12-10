@@ -28,7 +28,11 @@ export function VerifyEmail() {
     queryKey: queryKeys.emailVerification(token),
     queryFn: async () => {
       await api.auth.verifyEmail(token);
-      // The signed-in session, if any, now has a verified address.
+      // The signed-in session, if any, now has a verified address. On a fresh
+      // page load the first session request is still on its way and was sent
+      // before the address was verified; invalidating alone would wait for
+      // that stale answer instead of asking again, so it is dropped first.
+      await queryClient.cancelQueries({ queryKey: queryKeys.me });
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });
       return true;
     },

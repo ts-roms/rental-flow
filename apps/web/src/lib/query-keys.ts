@@ -54,6 +54,8 @@ export const DASHBOARD_SOURCES: readonly (readonly string[])[] = [
   CUSTOMER_REQUESTS,
   MAINTENANCE,
 ];
+const REPORTS = [SESSION_SCOPE, 'reports'] as const;
+const AI = [SESSION_SCOPE, 'ai'] as const;
 
 export const queryKeys = {
   me: ['auth', 'me'],
@@ -218,6 +220,19 @@ export const queryKeys = {
     /** Every dashboard figure. Refreshed with any of `DASHBOARD_SOURCES`. */
     all: DASHBOARD,
     stats: (query: DashboardStatsQueryInput) => [...DASHBOARD, 'stats', query],
+  },
+  reports: {
+    all: REPORTS,
+    dashboard: [...REPORTS, 'dashboard'],
+    /** One report (bookings, rentals, inventory…) for one set of filters. */
+    of: (report: string, query: object) => [...REPORTS, report, query],
+  },
+  ai: {
+    all: AI,
+    status: [...AI, 'status'],
+    conversations: [...AI, 'conversations'],
+    conversation: (id: string) => [...AI, 'conversations', id],
+    recommendations: (status: string) => [...AI, 'recommendations', status],
   },
   notifications: {
     /** A person's own messages and switches, and the business's notification settings and log. */
