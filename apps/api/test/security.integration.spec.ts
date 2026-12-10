@@ -19,6 +19,7 @@ const PUBLIC = [
   /^\/api\/v1\/auth\/invitations\/(:token|accept)$/,
   /^\/api\/v1\/webhooks\/payments\/:provider$/,
   /^\/api\/v1\/store-domains\/resolve$/,
+  /^\/api\/v1\/public\/plans$/,
   /^\/api\/v1\/store\/:slug(\/.*)?$/,
 ];
 

@@ -93,6 +93,18 @@ export class BillingService {
     });
   }
 
+  /**
+   * The plans anyone may see, for the public pricing page. Plans are platform
+   * records, not a tenant's, so this reads them without a session.
+   */
+  async publicPlans(): Promise<PlanInfo[]> {
+    const plans = await this.platform.client.subscriptionPlan.findMany({
+      where: { isActive: true, isPublic: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+    return plans.map(toPlanInfo);
+  }
+
   invoices(): Promise<InvoiceInfo[]> {
     return this.tenantDb.run(async (tx, tenantId) => {
       const rows = await tx.invoice.findMany({

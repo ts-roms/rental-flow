@@ -11,7 +11,7 @@ interface AuthCardProps {
 /** The card every signed-out page is built in. Its title is the page's main heading. */
 export function AuthCard({ title, description, children, footer }: AuthCardProps) {
   return (
-    <Card>
+    <Card data-auth-card>
       <CardHeader>
         <h1 className="text-xl font-semibold leading-tight tracking-tight">{title}</h1>
         {description && <CardDescription>{description}</CardDescription>}

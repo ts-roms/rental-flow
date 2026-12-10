@@ -68,6 +68,8 @@ export const queryKeys = {
   business: [SESSION_SCOPE, 'business'],
   holidays: [SESSION_SCOPE, 'holidays'],
   branches: [SESSION_SCOPE, 'branches'],
+  /** The plans on the public pricing page; the same for everyone, signed in or not. */
+  publicPlans: ['public-plans'],
   billing: {
     /** Every billing query of the current business. */
     all: BILLING,

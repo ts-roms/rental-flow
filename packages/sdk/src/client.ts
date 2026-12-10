@@ -547,6 +547,9 @@ export function createApiClient(options: ApiClientOptions) {
       makeDefault: (id: string) => data<BranchInfo>('POST', `${V1}/branches/${id}/default`),
     },
 
+    /** The plans offered to new businesses. Needs no session. */
+    publicPlans: (init?: Signal) => data<PlanInfo[]>('GET', `${V1}/public/plans`, init),
+
     billing: {
       overview: (init?: Signal) => data<BillingOverview>('GET', `${V1}/billing`, init),
       /** Plans a business can choose for itself. */
