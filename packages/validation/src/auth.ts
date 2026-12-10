@@ -193,6 +193,10 @@ export const changePasswordSchema = z
   });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+/** A signed-in person changing the name on their own account. */
+export const updateProfileSchema = z.object({ firstName: personName, lastName: personName });
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
 export const switchTenantSchema = z.object({ tenantId: uuid });
 export type SwitchTenantInput = z.infer<typeof switchTenantSchema>;
 

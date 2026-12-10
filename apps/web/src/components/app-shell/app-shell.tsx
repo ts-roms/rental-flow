@@ -3,20 +3,41 @@
 import type { AuthContext } from '@rentflow/types';
 import { Card, EmptyState } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Building2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Building2, LifeBuoy, Settings, UserRound } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { ADMIN_HOME, APP_HOME } from '@/lib/navigation';
 import { queryKeys } from '@/lib/query-keys';
+import type { AccountLink } from './account-menu';
 import { BlockedBusiness, blockedReason } from './blocked-business';
 import { NAV_ITEMS, REQUESTS_HREF, visibleNavItems, type NavItem } from './nav-items';
+import { canSearch, GlobalSearch } from './global-search';
 import { NotificationBell } from './notification-bell';
 import { SessionGate, ShellSkeleton } from './session-gate';
 import { ShellFrame } from './shell-frame';
 import { SubscriptionBanner } from './subscription-banner';
-import { activeMemberships, TenantSwitcher } from './tenant-switcher';
+import { activeMemberships } from './tenant-switcher';
+
+export const PROFILE_HREF = '/app/profile';
+export const HELP_HREF = '/app/help';
+const SETTINGS_HREF = '/app/settings';
+
+/** Pages about the person rather than a business, so they open even with no business selected. */
+const PERSONAL_PAGES = [PROFILE_HREF, HELP_HREF, '/app/security'];
+
+/** The account menu: the person's profile, the business settings when they may open them, and help. */
+function accountLinksOf(navItems: readonly NavItem[]): AccountLink[] {
+  return [
+    { href: PROFILE_HREF, label: 'My Profile', icon: UserRound },
+    ...(navItems.some((item) => item.href === SETTINGS_HREF)
+      ? [{ href: SETTINGS_HREF, label: 'Settings', icon: Settings }]
+      : []),
+    { href: HELP_HREF, label: 'Help Center', icon: LifeBuoy },
+  ];
+}
 
 /** The business's navigation, with the number of customer requests still waiting for an answer. */
 function useNavItems(session: AuthContext): NavItem[] {
@@ -37,6 +58,8 @@ function useNavItems(session: AuthContext): NavItem[] {
 
 function BusinessApp({ session, children }: { session: AuthContext; children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const { can } = useAuth();
   const navItems = useNavItems(session);
   // A platform administrator with no business of their own belongs in platform administration.
   const toAdmin = !session.tenant && session.user.isPlatformAdmin;
@@ -58,18 +81,10 @@ function BusinessApp({ session, children }: { session: AuthContext; children: Re
   return (
     <ShellFrame
       session={session}
-      brand="RentFlow"
+      area="Rental management"
       navItems={navItems}
       home={APP_HOME}
-      lead={
-        hasChoice ? (
-          <TenantSwitcher session={session} />
-        ) : (
-          <span className="min-w-0 truncate text-sm font-semibold">
-            {session.tenant?.name ?? 'No business selected'}
-          </span>
-        )
-      }
+      search={session.tenant && canSearch(can) ? <GlobalSearch /> : undefined}
       actions={
         session.user.isPlatformAdmin && (
           <TextLink href={ADMIN_HOME} className="text-sm">
@@ -79,10 +94,12 @@ function BusinessApp({ session, children }: { session: AuthContext; children: Re
       }
       // Messages belong to a person's work in one business.
       tools={session.tenant && session.permissions.includes('tenant.read') && <NotificationBell />}
+      accountLinks={accountLinksOf(navItems)}
+      switchBusiness={hasChoice}
     >
-      {session.tenant ? (
+      {session.tenant || PERSONAL_PAGES.includes(pathname) ? (
         <>
-          <SubscriptionBanner />
+          {session.tenant && <SubscriptionBanner />}
           {children}
         </>
       ) : (
@@ -92,7 +109,7 @@ function BusinessApp({ session, children }: { session: AuthContext; children: Re
             title="No business is selected for this account"
             description={
               choices.length > 0
-                ? 'Choose a business from the list at the top of the page.'
+                ? 'Choose a business from your account menu at the top right of the page.'
                 : 'This area is for people who work at a rental business. If you rent from a business, open that business’s own booking page and sign in there to see your bookings. To work here, ask a business owner to invite you.'
             }
           />

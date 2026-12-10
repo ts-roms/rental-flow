@@ -13,12 +13,11 @@ export function activeMemberships(session: AuthContext) {
   return session.memberships.filter((membership) => membership.tenantStatus === 'ACTIVE');
 }
 
-export function TenantSwitcher({ session }: { session: AuthContext }) {
+/** Moves the session to another business the person belongs to. */
+export function useSwitchTenant() {
   const { setSession } = useAuth();
   const { toast } = useToast();
-  const id = useId();
-
-  const switchTenant = useMutation({
+  return useMutation({
     mutationFn: (tenantId: string) => api.auth.switchTenant(tenantId),
     onSuccess: (next) => {
       // setSession also discards everything cached for the business being left.
@@ -32,6 +31,12 @@ export function TenantSwitcher({ session }: { session: AuthContext }) {
         description: errorMessage(error),
       }),
   });
+}
+
+/** A plain list of the businesses, for pages outside the app's frame. */
+export function TenantSwitcher({ session }: { session: AuthContext }) {
+  const switchTenant = useSwitchTenant();
+  const id = useId();
 
   return (
     <div className="min-w-0">

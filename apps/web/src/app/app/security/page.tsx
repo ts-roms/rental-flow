@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { PageHeader } from '@/components/page-header';
-import { ChangePasswordForm } from './change-password-form';
-import { SessionsCard } from './sessions-card';
+import { ChangePasswordForm } from '@/components/security/change-password-form';
+import { SessionsCard } from '@/components/security/sessions-card';
 
 export const metadata: Metadata = { title: 'Security' };
 

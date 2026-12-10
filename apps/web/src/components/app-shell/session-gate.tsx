@@ -10,20 +10,29 @@ import { loginPath } from '@/lib/navigation';
 export function ShellSkeleton() {
   return (
     <div role="status" aria-label="Loading RentFlow" className="flex min-h-dvh">
-      <div className="hidden w-60 flex-col gap-3 border-r border-border p-4 lg:flex">
-        <Skeleton className="h-7 w-28" />
-        <Skeleton className="mt-4 h-8 w-full" />
-        <Skeleton className="h-8 w-full" />
-        <Skeleton className="h-8 w-full" />
+      <div className="hidden w-64 flex-col gap-3 bg-sidebar p-5 lg:flex">
+        <div className="flex items-center gap-3">
+          <div className="size-9 rounded-xl bg-white/10" />
+          <div className="h-5 w-24 rounded-md bg-white/10" />
+        </div>
+        <div className="mt-6 h-8 w-full rounded-lg bg-white/10" />
+        <div className="h-8 w-full rounded-lg bg-white/5" />
+        <div className="h-8 w-full rounded-lg bg-white/5" />
+        <div className="h-8 w-full rounded-lg bg-white/5" />
       </div>
       <div className="flex flex-1 flex-col">
-        <div className="flex h-14 items-center justify-between border-b border-border px-5">
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-8 w-24" />
+        <div className="flex h-16 items-center justify-between gap-4 border-b border-border bg-card px-6">
+          <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+          <Skeleton className="h-10 w-40 rounded-xl" />
         </div>
-        <div className="flex flex-col gap-4 p-5">
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-40 w-full" />
+        <div className="flex w-full flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+          <Skeleton className="h-9 w-64" />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-24 rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-72 w-full rounded-xl" />
         </div>
       </div>
     </div>

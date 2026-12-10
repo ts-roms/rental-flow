@@ -15,7 +15,7 @@ import {
   useToast,
 } from '@rentflow/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Play } from 'lucide-react';
+import { Building2, FileClock, FileWarning, Play, Repeat } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ADMIN_ROOT } from '@/components/admin-shell/admin-nav-items';
 import { SUBSCRIPTION_STATUS, TENANT_STATUS } from '@/components/billing/status-badges';
@@ -154,16 +154,21 @@ export function Dashboard() {
           <StatGroup title="Billing">
             <StatCard
               label="Monthly recurring revenue"
+              icon={<Repeat />}
+              tone="success"
               value={formatMoney(data.monthlyRecurringRevenue, data.currency)}
               className="col-span-2 md:col-span-1 xl:col-span-2"
             />
             <StatCard
               label="Open invoices"
+              icon={<FileClock />}
               value={count(data.openInvoices.count)}
               detail={formatMoney(data.openInvoices.total, data.currency)}
             />
             <StatCard
               label="Overdue invoices"
+              icon={<FileWarning />}
+              tone="danger"
               value={count(data.overdueInvoices.count)}
               detail={formatMoney(data.overdueInvoices.total, data.currency)}
             />

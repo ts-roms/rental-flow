@@ -66,6 +66,7 @@ import {
   type ResetPasswordInput,
   type UpdateMemberRolesInput,
   type UpdateMemberStatusInput,
+  type UpdateProfileInput,
   type UpdateRoleInput,
 } from '@rentflow/validation';
 import type {
@@ -435,6 +436,8 @@ export function createApiClient(options: ApiClientOptions) {
       login: (body: LoginInput) => session('POST', `${auth}/login`, { body, skipRefresh: true }),
       /** The current session. Rejects with status 401 when nobody is signed in. */
       me: (init?: Signal) => session('GET', `${auth}/me`, init),
+      /** Changes the signed-in person's own name. Resolves to the updated session. */
+      updateProfile: (body: UpdateProfileInput) => session('PATCH', `${auth}/me`, { body }),
       logout: async () => {
         await data<void>('POST', `${auth}/logout`, { skipRefresh: true });
         csrfToken = undefined;

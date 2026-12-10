@@ -18,4 +18,5 @@ export * from './components/toast';
 export * from './components/progress';
 export * from './components/radio-group';
 export * from './components/stat-card';
+export * from './components/tabs';
 export * from './components/textarea';

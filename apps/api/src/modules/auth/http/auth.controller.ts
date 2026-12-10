@@ -6,6 +6,7 @@ import {
   HttpCode,
   Inject,
   Param,
+  Patch,
   Post,
   Req,
   Res,
@@ -22,6 +23,7 @@ import {
   registerSchema,
   resetPasswordSchema,
   switchTenantSchema,
+  updateProfileSchema,
   verifyEmailSchema,
   type AcceptInvitationInput,
   type ChangePasswordInput,
@@ -30,6 +32,7 @@ import {
   type RegisterInput,
   type ResetPasswordInput,
   type SwitchTenantInput,
+  type UpdateProfileInput,
   type VerifyEmailInput,
 } from '@rentflow/validation';
 import type { Request, Response } from 'express';
@@ -132,6 +135,16 @@ export class AuthController {
   @ApiOperation({ summary: 'The signed-in user, current business, roles, and permissions.' })
   me(@CurrentPrincipal() principal: Principal): Promise<AuthContext> {
     return this.sessions.context(principal.sessionId);
+  }
+
+  @Patch('me')
+  @RateLimit({ name: 'update-profile', by: 'user', limit: 20, windowSeconds: 15 * MINUTE })
+  @ApiOperation({ summary: 'Change the name on your own account. Returns the updated session.' })
+  updateProfile(
+    @CurrentPrincipal() principal: Principal,
+    @Body(new ZodValidationPipe(updateProfileSchema)) body: UpdateProfileInput,
+  ): Promise<AuthContext> {
+    return this.account.updateProfile(principal, body);
   }
 
   @Post('switch-tenant')

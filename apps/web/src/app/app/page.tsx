@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { Overview } from './overview';
 
-export const metadata: Metadata = { title: 'Overview' };
+export const metadata: Metadata = { title: 'Dashboard' };
 
-export default function OverviewPage() {
+export default function DashboardPage() {
   return <Overview />;
 }

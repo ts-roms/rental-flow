@@ -13,7 +13,10 @@ export function EmptyState({ icon, title, description, action, className }: Empt
   return (
     <div className={cn('flex flex-col items-center gap-2 px-6 py-10 text-center', className)}>
       {icon && (
-        <div aria-hidden="true" className="text-muted-foreground [&_svg]:size-8">
+        <div
+          aria-hidden="true"
+          className="mb-1 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary [&_svg]:size-6"
+        >
           {icon}
         </div>
       )}

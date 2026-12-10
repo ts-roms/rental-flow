@@ -1,7 +1,8 @@
 'use client';
 
-import { Alert, StatCard } from '@rentflow/ui';
+import { Alert, StatCard, tabClasses, tabListClasses } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
+import { CalendarClock, ClipboardList, Hammer, PackageX, TimerOff, Wallet } from 'lucide-react';
 import { useUrlView } from '@/components/list/use-url-view';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
@@ -40,19 +41,38 @@ function OverviewRow() {
   return (
     <div
       aria-busy={overview.isPending}
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
     >
-      <StatCard label="Open requests" value={count(data?.openRequests)} />
-      <StatCard label="Scheduled work" value={count(data?.scheduled)} />
-      <StatCard label="In progress" value={count(data?.inProgress)} />
+      <StatCard label="Open requests" icon={<ClipboardList />} value={count(data?.openRequests)} />
+      <StatCard
+        label="Scheduled work"
+        icon={<CalendarClock />}
+        tone="accent"
+        value={count(data?.scheduled)}
+      />
+      <StatCard
+        label="In progress"
+        icon={<Hammer />}
+        tone="warning"
+        value={count(data?.inProgress)}
+      />
       <StatCard
         label="Overdue"
+        icon={<TimerOff />}
+        tone="danger"
         value={count(data?.overdue)}
         detail="Past the planned end, not finished"
       />
-      <StatCard label="Units out of service" value={count(data?.unitsOutOfService)} />
+      <StatCard
+        label="Units out of service"
+        icon={<PackageX />}
+        tone="neutral"
+        value={count(data?.unitsOutOfService)}
+      />
       <StatCard
         label="Cost this month"
+        icon={<Wallet />}
+        tone="neutral"
         value={data ? formatMoney(data.costThisMonth, data.currency) : '…'}
         detail="Work completed this month"
       />
@@ -69,11 +89,7 @@ function MaintenanceView() {
   return (
     <>
       <OverviewRow />
-      <div
-        role="tablist"
-        aria-label="Maintenance"
-        className="flex gap-1 overflow-x-auto border-b border-border"
-      >
+      <div role="tablist" aria-label="Maintenance" className={tabListClasses}>
         {TABS.map((value) => (
           <button
             key={value}
@@ -82,11 +98,7 @@ function MaintenanceView() {
             aria-selected={tab === value}
             // Each tab has its own filters, so they are dropped on the way.
             onClick={() => show({ tab: value === 'work-orders' ? undefined : value })}
-            className={`-mb-px whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              tab === value
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
+            className={tabClasses(tab === value)}
           >
             {TAB_LABELS[value]}
           </button>

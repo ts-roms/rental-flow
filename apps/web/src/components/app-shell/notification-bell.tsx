@@ -89,7 +89,7 @@ export function NotificationBell() {
         {unread > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 py-0.5 text-center text-[0.625rem] font-semibold leading-none text-primary-foreground tabular-nums"
+            className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-destructive px-1 py-0.5 text-center text-[0.625rem] font-semibold leading-none text-destructive-foreground ring-2 ring-card tabular-nums"
           >
             {unread > 99 ? '99+' : unread}
           </span>
@@ -100,7 +100,7 @@ export function NotificationBell() {
         <section
           id={panelId}
           aria-label="Latest notifications"
-          className="fixed inset-x-3 top-14 z-40 flex max-h-[min(32rem,calc(100dvh-5rem))] flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
+          className="fixed inset-x-3 top-16 z-40 flex max-h-[min(32rem,calc(100dvh-5rem))] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-raised sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
         >
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
             <h2 className="text-sm font-semibold">Notifications</h2>

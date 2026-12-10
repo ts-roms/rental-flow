@@ -237,6 +237,10 @@ export class IdentityRepository {
     });
   }
 
+  async setName(userId: string, name: { firstName: string; lastName: string }): Promise<void> {
+    await this.db.user.update({ where: { id: userId }, data: name });
+  }
+
   async setPassword(userId: string, passwordHash: string): Promise<void> {
     await this.db.user.update({
       where: { id: userId },

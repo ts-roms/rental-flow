@@ -16,8 +16,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  tabClasses,
+  tabCountClasses,
+  tabListClasses,
 } from '@rentflow/ui';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { BookOpenCheck, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { BookingStatusBadge, formatPeriod } from '@/components/bookings/labels';
@@ -41,6 +44,16 @@ import { queryKeys } from '@/lib/query-keys';
 import { parseChoice, parseId, parsePage } from '@/lib/url-state';
 
 const PAGE_SIZE = 20;
+
+/** The statuses offered as quick filters above the list. The status list below offers every one. */
+const QUICK_STATUSES = [
+  undefined,
+  'PENDING',
+  'CONFIRMED',
+  'CHECKED_OUT',
+  'COMPLETED',
+  'CANCELLED',
+] as const;
 
 function BookingsTable({ bookings, stale }: { bookings: BookingSummary[]; stale: boolean }) {
   return (
@@ -123,9 +136,44 @@ function BookingsView({ canCreate }: { canCreate: boolean }) {
     placeholderData: keepPreviousData,
   });
   const customer = useCustomer(view.customerId, { enabled: can('customers.read') });
+  // Each quick filter's count under the same search, branch, and customer.
+  const counts = useQueries({
+    queries: QUICK_STATUSES.map((status) => {
+      const countQuery = { ...query, page: 1, pageSize: 1, status };
+      return {
+        queryKey: queryKeys.bookings.list(countQuery),
+        queryFn: ({ signal }: { signal: AbortSignal }) => api.bookings.list(countQuery, { signal }),
+        placeholderData: keepPreviousData,
+      };
+    }),
+  });
 
   return (
     <Card>
+      <div
+        role="group"
+        aria-label="Show bookings by status"
+        className={`${tabListClasses} px-4 pt-2`}
+      >
+        {QUICK_STATUSES.map((status, index) => {
+          const selected = view.status === status;
+          const total = counts[index]?.data?.pagination.total;
+          return (
+            <button
+              key={status ?? 'all'}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => show({ ...view, page: 1, status })}
+              className={tabClasses(selected)}
+            >
+              {status ? BOOKING_STATUS_LABELS[status] : 'All'}
+              {total !== undefined && (
+                <span className={tabCountClasses(selected)}>{total.toLocaleString()}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
       <FilterForm
         resetKey={[view.q, view.status, view.branch, view.customerId].join('|')}
         filtered={filtered}

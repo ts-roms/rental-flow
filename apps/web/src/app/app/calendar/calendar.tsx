@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, EmptyState, Field, Select, Skeleton } from '@rentflow/ui';
+import { Card, EmptyState, Field, Select, Skeleton, tabClasses } from '@rentflow/ui';
 import { Store } from 'lucide-react';
 import { dateKeyOf, isDateKey } from '@/components/bookings/time';
 import { useActiveBranches } from '@/components/inventory/use-active-branches';
@@ -121,11 +121,7 @@ function CalendarView() {
               role="tab"
               aria-selected={state.view === value}
               onClick={() => go({ view: value })}
-              className={`-mb-px whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                state.view === value
-                  ? 'border-primary text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
+              className={tabClasses(state.view === value)}
             >
               {VIEW_LABELS[value]}
             </button>

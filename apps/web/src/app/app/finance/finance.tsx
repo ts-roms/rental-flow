@@ -23,7 +23,7 @@ import {
 } from '@rentflow/ui';
 import { financeSummaryQuerySchema } from '@rentflow/validation';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { CircleCheck } from 'lucide-react';
+import { Banknote, CircleCheck, HandCoins, TrendingUp, Undo2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { BookingStatusBadge } from '@/components/bookings/labels';
@@ -178,21 +178,28 @@ function SummaryView({ summary, stale }: { summary: FinanceSummary; stale: boole
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Collected"
+          icon={<Banknote />}
+          tone="success"
           value={money(collections.total)}
           detail="Every confirmed payment, deposits included"
         />
         <StatCard
           label="Income"
+          icon={<TrendingUp />}
           value={money(revenue.total)}
           detail="After refunds, without tax or deposits"
         />
         <StatCard
           label="Refunded"
+          icon={<Undo2 />}
+          tone="neutral"
           value={money(refunds.total)}
           detail={`${refunds.count.toLocaleString()} ${refunds.count === 1 ? 'refund' : 'refunds'}`}
         />
         <StatCard
           label="Owed to you now"
+          icon={<HandCoins />}
+          tone="warning"
           value={money(outstanding.total)}
           detail={`On ${outstanding.bookings.toLocaleString()} ${outstanding.bookings === 1 ? 'booking' : 'bookings'}, whatever the period`}
         />

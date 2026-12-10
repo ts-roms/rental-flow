@@ -1,6 +1,6 @@
 'use client';
 
-import { Card } from '@rentflow/ui';
+import { Card, tabClasses, tabListClasses } from '@rentflow/ui';
 import { useUrlView } from '@/components/list/use-url-view';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
@@ -36,11 +36,7 @@ export function Pricing() {
       />
       <RequirePermission permission="pricing.read">
         <Card>
-          <div
-            role="tablist"
-            aria-label="Pricing views"
-            className="flex gap-1 overflow-x-auto border-b border-border px-4 pt-3"
-          >
+          <div role="tablist" aria-label="Pricing views" className={`${tabListClasses} px-4 pt-3`}>
             {tabs.map((value) => (
               <button
                 key={value}
@@ -48,11 +44,7 @@ export function Pricing() {
                 role="tab"
                 aria-selected={tab === value}
                 onClick={() => show({ tab: value === 'quote' ? undefined : value })}
-                className={`-mb-px whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  tab === value
-                    ? 'border-primary text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
+                className={tabClasses(tab === value)}
               >
                 {TAB_LABELS[value]}
               </button>
