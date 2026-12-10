@@ -1,0 +1,183 @@
+# Changelog
+
+All notable changes to RentFlow are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added — Phase 10: Maintenance and notifications (2026-12-10)
+
+- Maintenance requests and work orders for assets and bookable resources, with type, priority, assignee, costs, before and after photographs, and a history per unit.
+- Work that takes a unit out of service reserves its time against bookings; a unit that is booked cannot be taken out of service for that time, and a unit under maintenance cannot be allocated or handed over.
+- Preventive maintenance schedules that raise work orders ahead of the due date.
+- A maintenance request can be raised from damage found at a return.
+- Notifications by email and inside the application for bookings, payments, returns, deposits, requests, overdue rentals, maintenance assignments, expiring customer documents and subscription trouble, with reminders before a rental starts and before it is due.
+- A notification bell and inbox for staff, a notifications page for customers, per-business switches and wording, per-person preferences, and a delivery log with retries and manual resend.
+- Daily removal of expired idempotency keys, old webhook events and old delivery logs.
+
+### Not yet
+
+- Text messages need a provider: none is connected, so they are recorded as skipped. No support tickets, no message when a pending booking expires, no maintenance for quantity-based stock.
+
+### Added — Phase 9: Public site and customer portal (2026-12-09)
+
+- A public booking site for every business at `/<business-address>`: profile, categories, product catalogue with search and filters, product pages with pictures, prices, a month availability calendar or day slots, and a live price breakdown. Off until the business switches it on.
+- Customer accounts: one sign-in for the whole service, a separate customer record with each business. A record the business already holds is linked to an account only after the account confirms that email address.
+- Online booking. A booking made online waits for the business to confirm and holds its units meanwhile (24 hours by default). It goes through the same pricing, rules and availability checks as a staff booking, and a form sent twice makes one booking.
+- A customer account area: bookings, what is owed and paid, deposit, receipts, agreements, rental status, profile and addresses. A customer can reach only their own records.
+- Requests from customers to cancel, move or extend a booking, or to ask a question, with a staff inbox to answer them. A request changes nothing by itself.
+- Logo, banner and product pictures, served through short-lived signed links and counted against the storage limit.
+- Custom domains verified by a DNS record, for plans that include them.
+- Starting an online payment from the account area when a payment gateway is configured; otherwise the business's own payment instructions are shown.
+- Customer pricing groups now come only from the customer record, for online bookings as for staff ones.
+
+### Not yet
+
+- No instant confirmation, waitlist, or guest checkout; no emails about bookings and requests (Phase 10); customers cannot upload identity documents or acknowledge an agreement remotely; sign-in on a custom domain needs the API served on the same site.
+
+### Added — Phase 8: Payments and finance (2026-12-09)
+
+- Payments against a booking: cash and card terminal count at once; bank transfers and e-wallet payments wait for verification. Money is applied to rental charges, the deposit, and extra charges, and never beyond what is owed.
+- Security deposits held as a liability, deducted towards what the customer owes, or refunded.
+- Refunds of part of a payment or of deposit held, capped by what was paid.
+- A double-entry ledger with a fixed chart of accounts. Every payment, refund and deduction posts one balanced entry; the database refuses unbalanced entries and any change to history.
+- `Idempotency-Key` on every money-moving request: sending it again does nothing new.
+- A payment gateway adapter interface, a stand-in `sandbox` gateway, and a notification endpoint that verifies signatures and handles each event once.
+- Numbered acknowledgment receipts as PDFs. These are not BIR official receipts.
+- A rule for what must be paid before hand-over (nothing, the deposit, or everything), with a recorded manager override.
+- Reports: collections by method and day, income by kind, tax collected, deposits, refunds, outstanding balances, ledger and trial balance.
+- Screens for a booking's money, payments, refunds, finance and ledger.
+- New permissions: `payments.read`, `payments.record`, `payments.verify`, `payments.refund`, `finance.read`.
+- New settings: `PAYMENT_PROVIDER`, `PAYMENT_WEBHOOK_SECRET`.
+
+### Changed
+
+- Hand-over now asks for the rental charges and deposit to be paid first by default. Change it under business settings.
+- A charge that money has gone towards can no longer be waived; refund it first.
+- The API keeps the raw request body so gateway signatures can be verified.
+
+### Not yet
+
+- No real gateway adapter and no online payment screen; no accrual accounting; no automatic refund on cancellation.
+
+### Added — Phase 7: Rentals, agreements, and documents (2026-12-09)
+
+- Hand-over of a confirmed booking with a readiness check, per-unit readings, condition, checklist, and photographs.
+- Rentals out, overdue, and returned; extension with a conflict check and a priced charge; extra charges; waiving a charge with a reason.
+- Return with inspections, damage reports, late fees from the rental rules, damaged and missing counted stock, and a decision on whether each asset can go out again. The booking is completed and its units released.
+- Rental agreements: versioned wording with placeholders, PDF generation, and a recorded acknowledgment. The acknowledgment is a record of acceptance, not an electronic signature.
+- Private file storage behind the S3 API: signed upload links bound to type and size, download links that expire (120 seconds by default), and a record of every link issued.
+- Customer documents with type, expiry, and staff verification. Document numbers are not stored.
+- File storage counts against the plan's storage limit; usage shows it.
+- Screens for the rental desk, hand-over, return, rental detail, agreement wording, and customer documents.
+- New permissions: `rentals.read`, `rentals.process`, `rentals.manage`, `contracts.manage`.
+- New settings: `STORAGE_URL_TTL_SECONDS`, `STORAGE_MAX_UPLOAD_MB`. The API now requires the `S3_*` settings.
+
+### Changed
+
+- An asset that is out past its return time is not offered to new bookings until it is back.
+- Staff can hand over and take back rentals; managers extend them and decide charges.
+
+### Not yet
+
+- Hand-over does not verify payment or deposit, and charges cannot be collected: Phase 8.
+
+### Added — Phase 6: Availability and bookings (2026-12-09)
+
+- Customers: add, search, change, block, archive.
+- Bookings by staff and for walk-ins, for individually tracked items, counted stock, and bookable resources; several products in one booking; chosen or automatically assigned units.
+- Double booking prevented by row locks and by database exclusion constraints; tested with simultaneous requests.
+- The price of every booking line is stored when it is booked and never recalculated.
+- Holds that expire on their own, confirmation, rejection, cancellation, no-show, rescheduling, repeating daily or weekly series, status history, internal notes.
+- Availability check, resource slots for a day, a timeline of everything at a branch, and blocked time on assets and resources.
+- Discount codes are counted when a booking is confirmed and cannot pass their limit.
+- The plan's monthly booking limit is enforced; usage shows bookings this month.
+- Stock cannot be reduced, and assets cannot be retired or transferred, underneath current or upcoming bookings.
+- Screens for customers, bookings, a new-booking form, and a calendar with month and timeline views.
+- New permissions: `customers.read`, `customers.manage`, `bookings.read`, `bookings.create`, `bookings.manage`.
+
+### Changed
+
+- Staff can add customers and request bookings; managers confirm them. Cashiers and accountants can view both.
+
+### Added — Phase 5: Rental rules and pricing (2026-12-09)
+
+- Rates per product, variant, and branch: fixed, half-hourly, hourly, daily, weekly, monthly, with quantity tiers.
+- Pricing rules: peak, off-peak, weekend, holiday, seasonal, customer group, long-term.
+- Add-ons, mandatory service fees, and discount codes with validity window, minimum spend, and usage limit.
+- Rental rules inherited from the business to a category to a product: durations, notice, buffers, business hours, deposit, late fee, cancellation refund tiers. Blackout dates.
+- A deterministic pricing engine and `POST /quotes`, returning the full breakdown and any rental rule the period breaks.
+- Screens for pricing, rental rules, and product rates, with a quote calculator.
+- New permissions: `pricing.read`, `pricing.manage`.
+
+### Changed
+
+- Every staff role and the accountant can view pricing and get quotes.
+
+### Added — Phase 4: Category and inventory engine (2026-12-09)
+
+- Rental categories with one level of subcategories and configurable attributes (text, number, yes/no, date, choice, multiple choice) for products, individual items, and bookings.
+- Thirteen category templates that can be added in one step.
+- Products with variants, bundles, accessories, and add-ons; no category-specific columns.
+- Three inventory models: individually tracked assets, counted stock per branch, and bookable resources with weekly schedules.
+- Asset condition history, operational status, branch transfer, and retirement; an append-only movement history for all stock changes.
+- Counted stock: receive, count, hold back, write off, and transfer, safe under simultaneous requests.
+- CSV import (all or nothing) and export for products and assets.
+- Screens for categories, products, assets, inventory, and resources; QR label for assets.
+- New permissions: `catalog.read/manage`, `inventory.read/manage`.
+
+### Changed
+
+- JSON request bodies may be up to 1 MB (was 100 KB) so CSV imports fit.
+- Staff, cashier, and rental manager roles can view the catalogue and inventory.
+- The web app depends on `qrcode`.
+
+### Added — Phase 3: SaaS administration and subscriptions (2026-12-09)
+
+- Subscription plans as data, with Starter, Basic, Professional, and Enterprise seeded once.
+- Every new business gets a trial subscription, a default branch, and settings; existing ones are backfilled by `pnpm db:seed`.
+- Plan limits (users, branches), plan features, and subscription state enforced by the API; billing tables are read-only to the tenant database role.
+- Invoices with immutable amounts, manual payment recording with idempotency keys, partial payments, voiding.
+- Billing cycle (renewal, past due, expiry, cancellation) run hourly by the worker and on demand; owners are emailed.
+- Plan upgrade with proration credit, downgrade at period end, cancel and resume.
+- Platform administration API and screens: dashboard, tenants (approve, suspend, reactivate, archive), plans, invoices, settings, audit.
+- Business settings, holidays, branches, and per-member branch restriction, with screens.
+- `pnpm --filter @rentflow/api platform-admin` creates the first platform administrator.
+- New permissions: `settings.read/manage`, `branches.read/manage`, `billing.read/manage`.
+- The worker now requires `DATABASE_PLATFORM_URL`.
+
+### Changed
+
+- Sign-in is allowed while a business is pending approval or suspended; the session then has no business and the app explains why.
+- Custom roles and the audit log are plan features (included from Basic).
+
+### Added — Phase 2: authentication, tenant isolation, RBAC (2026-12-09)
+
+- Identity schema with PostgreSQL row-level security enabled and forced on every tenant table; session and token tables are not readable by the runtime database role; audit tables are append-only.
+- Registration, sign-in, sign-out, session list and revocation; access token in an httpOnly cookie and rotating refresh tokens with reuse detection.
+- Argon2id password hashing, password policy, account lockout, uniform sign-in errors, CSRF token, Origin check, Redis rate limiting.
+- Email verification, password reset, password change; emails queued on BullMQ and delivered by the worker over SMTP.
+- Invitations, tenant switching, members, custom roles, permission catalogue, audit log API.
+- Rules: nobody can grant or act on more access than they hold; a business always keeps one active owner.
+- Web: authentication screens and the signed-in shell with overview, team, roles, security, and audit pages.
+- `pnpm db:seed` synchronises permissions and system-role templates (required after deploy).
+- New environment variables: `JWT_ACCESS_SECRET`, `CSRF_SECRET`, `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS`, `TRUST_PROXY`, `COOKIE_DOMAIN`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`. Placeholder secrets are rejected in staging and production.
+
+### Changed
+
+- Planned design revised: system roles are copied per tenant rather than shared; tenant scoping is an explicit `TenantDb.run()` transaction rather than automatic injection.
+
+### Added — Phase 1: architecture and infrastructure (2026-12-09)
+
+- Planning documents: project analysis, architecture, database design, implementation plan, development roadmap.
+- pnpm + Turborepo monorepo with `apps/{api,worker,web}` and `packages/{config,database,types,validation,sdk,ui}`.
+- Shared TypeScript configuration, Prettier, and ESLint with architecture boundary rules (packages cannot import apps; controllers cannot import persistence; web cannot import the database package).
+- Environment schema validated at start-up; error messages name variables but never print values.
+- API foundation: `/api/v1` prefix and versioning, success and error envelopes, global exception filter that never leaks internal messages, Zod validation pipe, request IDs, structured JSON logging with secret redaction, security headers, credentialed CORS restricted to configured origins, OpenAPI documentation generated from Zod schemas.
+- Health endpoints: `/health/live` and `/health/ready` (PostgreSQL and Redis).
+- Database foundation: three PostgreSQL roles (migrator, app, platform), initial migration with `btree_gist`, `pg_trgm`, `citext`, default privileges, and the `platform_settings` table.
+- Worker foundation: BullMQ `system` queue with a scheduled heartbeat and graceful shutdown.
+- Web foundation: Next.js App Router, Tailwind 4 theme tokens, light and dark mode, TanStack Query, live system status page.
+- Component library: Button, Card, Badge, Skeleton.
+- Typed SDK with error mapping.
+- Docker Compose for PostgreSQL 18, Redis 8, RustFS (S3-compatible), and Mailpit; multi-target Dockerfile for api, worker, web, and migrations.
+- GitHub Actions workflow: format, lint, typecheck, unit tests, integration tests, build.

@@ -1,0 +1,31 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# Generated Prisma client
+packages/database/src/generated/
+
+# Environment and secrets — never commit real credentials
+.env
+.env.*
+!.env.example
+
+# Logs and OS/editor files
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Test output
+playwright-report/
+test-results/
+
+# Local backups
+backups/

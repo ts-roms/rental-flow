@@ -1,0 +1,230 @@
+'use client';
+
+import {
+  FEATURES,
+  type BillingInterval,
+  type BillingOverview,
+  type PlanInfo,
+} from '@rentflow/types';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  ConfirmDialog,
+  EmptyState,
+  RadioGroup,
+  useToast,
+} from '@rentflow/ui';
+import { useQuery } from '@tanstack/react-query';
+import { Package } from 'lucide-react';
+import { useState } from 'react';
+import { INTERVAL_LABELS, INTERVAL_UNITS } from '@/components/billing/status-badges';
+import { ErrorState, RowsSkeleton } from '@/components/data-state';
+import { api } from '@/lib/api';
+import { useTimezone } from '@/lib/auth';
+import { errorMessage } from '@/lib/errors';
+import { formatDate, formatLimit, formatMoney, formatPrice } from '@/lib/format';
+import { queryKeys } from '@/lib/query-keys';
+import { useBillingAction } from './use-billing-action';
+
+const INTERVAL_OPTIONS = [
+  { value: 'MONTHLY', label: INTERVAL_LABELS.MONTHLY },
+  { value: 'ANNUAL', label: INTERVAL_LABELS.ANNUAL },
+] as const;
+
+function priceFor(plan: PlanInfo, interval: BillingInterval): string | null {
+  return interval === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice;
+}
+
+export function planLimitLines(limits: PlanInfo['limits']): string[] {
+  return [
+    `Users: ${formatLimit(limits.maxUsers)}`,
+    `Branches: ${formatLimit(limits.maxBranches)}`,
+    `Storage: ${limits.maxStorageMb === null ? 'Unlimited' : `${limits.maxStorageMb.toLocaleString()} MB`}`,
+    `Bookings per month: ${formatLimit(limits.maxBookingsPerMonth)}`,
+  ];
+}
+
+interface PlansSectionProps {
+  overview: BillingOverview;
+  canManage: boolean;
+}
+
+export function PlansSection({ overview, canManage }: PlansSectionProps) {
+  const timezone = useTimezone();
+  const { toast } = useToast();
+  const { subscription } = overview;
+  const [interval, setChosenInterval] = useState<BillingInterval>(subscription.interval);
+  const [choosing, setChoosing] = useState<PlanInfo | null>(null);
+
+  const plans = useQuery({
+    queryKey: queryKeys.billing.plans,
+    queryFn: ({ signal }) => api.billing.plans({ signal }),
+    select: (list) => [...list].sort((a, b) => a.sortOrder - b.sortOrder),
+  });
+
+  const change = useBillingAction(
+    (input: { plan: PlanInfo; interval: BillingInterval }) =>
+      api.billing.changePlan({ planId: input.plan.id, interval: input.interval }),
+    (next, { plan }) => {
+      setChoosing(null);
+      // An upgrade is already in effect; a downgrade waits for the period to end.
+      if (next.subscription.pendingPlan?.id === plan.id) {
+        toast({
+          title: 'Plan change scheduled',
+          description: `Changes to ${plan.name} on ${formatDate(next.subscription.currentPeriodEnd, timezone)}.`,
+        });
+      } else {
+        toast({ title: 'Plan changed', description: `You are now on ${plan.name}.` });
+      }
+    },
+  );
+
+  function closeDialog() {
+    setChoosing(null);
+    change.reset();
+  }
+
+  return (
+    <section aria-labelledby="plans-heading" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="plans-heading" className="text-base font-semibold">
+          Plans
+        </h2>
+        {canManage && (
+          <RadioGroup
+            legend="Billing interval"
+            layout="segmented"
+            options={INTERVAL_OPTIONS}
+            value={interval}
+            onChange={setChosenInterval}
+          />
+        )}
+      </div>
+
+      {plans.isPending ? (
+        <Card>
+          <RowsSkeleton label="Loading plans" />
+        </Card>
+      ) : plans.isError ? (
+        <Card>
+          <ErrorState
+            subject="the plans"
+            error={plans.error}
+            onRetry={() => void plans.refetch()}
+            retrying={plans.isFetching}
+          />
+        </Card>
+      ) : plans.data.length === 0 ? (
+        <Card>
+          <EmptyState icon={<Package />} title="No plans are available" />
+        </Card>
+      ) : (
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {plans.data.map((plan) => {
+            const current = plan.id === subscription.plan.id;
+            const pending = plan.id === subscription.pendingPlan?.id;
+            const chosenPrice = priceFor(plan, interval);
+            return (
+              <li key={plan.id} className="flex">
+                <Card className="flex w-full flex-col">
+                  <CardHeader>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <CardTitle>{plan.name}</CardTitle>
+                      {current && <Badge variant="info">Current plan</Badge>}
+                      {pending && <Badge variant="warning">Scheduled</Badge>}
+                    </div>
+                    {plan.description && <CardDescription>{plan.description}</CardDescription>}
+                  </CardHeader>
+                  <CardContent className="flex flex-1 flex-col gap-4 text-sm">
+                    <dl className="flex flex-col gap-1">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <dt className="text-muted-foreground">Monthly</dt>
+                        <dd className="font-semibold tabular-nums">
+                          {formatPrice(plan.monthlyPrice, plan.currency)}
+                        </dd>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <dt className="text-muted-foreground">Annual</dt>
+                        <dd className="font-semibold tabular-nums">
+                          {formatPrice(plan.annualPrice, plan.currency)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="flex flex-col gap-1.5">
+                      <h3 className="font-medium">Limits</h3>
+                      <ul className="flex flex-col gap-1 text-muted-foreground">
+                        {planLimitLines(plan.limits).map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <h3 className="font-medium">Features</h3>
+                      {plan.features.length === 0 ? (
+                        <p className="text-muted-foreground">Core features only</p>
+                      ) : (
+                        <ul className="flex flex-col gap-1 text-muted-foreground">
+                          {plan.features.map((feature) => (
+                            <li key={feature}>{FEATURES[feature] ?? feature}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    {canManage && !current && (
+                      <div className="mt-auto pt-2">
+                        {chosenPrice === null ? (
+                          <p className="font-medium">Contact us</p>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            className="w-full"
+                            aria-label={`Switch to ${plan.name}, ${INTERVAL_LABELS[interval].toLowerCase()} billing`}
+                            onClick={() => setChoosing(plan)}
+                          >
+                            Switch to this plan
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <ConfirmDialog
+        open={choosing !== null}
+        title={choosing ? `Switch to ${choosing.name}?` : 'Switch plan?'}
+        description={
+          choosing && (
+            <span className="flex flex-col gap-2">
+              <span>
+                {choosing.name}, {INTERVAL_LABELS[interval].toLowerCase()} billing:{' '}
+                {formatMoney(priceFor(choosing, interval) ?? '0', choosing.currency)} per{' '}
+                {INTERVAL_UNITS[interval]}.
+              </span>
+              <span>
+                An upgrade applies immediately and issues an invoice. A downgrade applies at the end
+                of the current period, on {formatDate(subscription.currentPeriodEnd, timezone)}.
+              </span>
+            </span>
+          )
+        }
+        confirmLabel="Switch plan"
+        pending={change.isPending}
+        error={change.isError ? errorMessage(change.error) : undefined}
+        onCancel={closeDialog}
+        onConfirm={() => {
+          if (choosing) change.mutate({ plan: choosing, interval });
+        }}
+      />
+    </section>
+  );
+}

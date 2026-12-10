@@ -1,0 +1,16 @@
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { GuestOnly } from '@/components/guest-only';
+import { ForgotPasswordForm } from './forgot-password-form';
+
+export const metadata: Metadata = { title: 'Reset your password' };
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense>
+      <GuestOnly>
+        <ForgotPasswordForm />
+      </GuestOnly>
+    </Suspense>
+  );
+}

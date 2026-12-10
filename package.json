@@ -1,0 +1,37 @@
+{
+  "name": "rentflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Universal Rental Management SaaS Platform",
+  "type": "module",
+  "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:integration": "turbo run test:integration",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "infra:up": "docker compose -f infrastructure/docker/docker-compose.yml --env-file .env up -d --wait",
+    "infra:down": "docker compose -f infrastructure/docker/docker-compose.yml --env-file .env down",
+    "db:generate": "pnpm --filter @rentflow/database db:generate",
+    "db:migrate": "pnpm --filter @rentflow/database db:migrate",
+    "db:deploy": "pnpm --filter @rentflow/database db:deploy",
+    "db:seed": "turbo run db:seed --filter=@rentflow/database"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "globals": "catalog:",
+    "prettier": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  }
+}

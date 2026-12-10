@@ -1,0 +1,24 @@
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { PageHeader } from '@/components/page-header';
+import { RequirePermission } from '@/components/require-permission';
+import { AuditLog } from './audit-log';
+
+export const metadata: Metadata = { title: 'Audit log' };
+
+export default function AuditPage() {
+  return (
+    <>
+      <PageHeader
+        title="Audit log"
+        description="A record of sign-ins and changes made in this business."
+      />
+      <RequirePermission permission="audit.read">
+        {/* The log keeps its page and filter in the query string. */}
+        <Suspense>
+          <AuditLog />
+        </Suspense>
+      </RequirePermission>
+    </>
+  );
+}

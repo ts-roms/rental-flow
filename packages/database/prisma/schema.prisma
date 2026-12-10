@@ -1,0 +1,2733 @@
+// RentFlow database schema.
+// Conventions are documented in /DATABASE_DESIGN.md.
+// Features Prisma cannot express (row-level security, exclusion constraints,
+// range columns, grants) are written as SQL inside the migration files.
+//
+// Scope markers used below:
+//   [platform]  not tenant-owned; reachable only through the platform connection
+//   [tenant]    tenant-owned; has tenant_id, UNIQUE (tenant_id, id), and RLS
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ===========================================================================
+// Platform
+// ===========================================================================
+
+/// [platform] Platform-wide configuration.
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("platform_settings")
+}
+
+enum TenantStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+/// [platform] A rental business. RLS lets the tenant runtime see only its own row.
+model Tenant {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug      String       @unique @db.Citext
+  name      String
+  status    TenantStatus @default(ACTIVE)
+  currency  String       @default("PHP") @db.Char(3)
+  timezone  String       @default("Asia/Manila")
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  approvedAt       DateTime? @map("approved_at") @db.Timestamptz(6)
+  suspendedAt      DateTime? @map("suspended_at") @db.Timestamptz(6)
+  suspensionReason String?   @map("suspension_reason")
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz(6)
+
+  memberships TenantMembership[]
+  roles       Role[]
+  invitations UserInvitation[]
+  sessions    Session[]
+
+  subscription            Subscription?
+  invoices                Invoice[]
+  branches                Branch[]
+  businessSettings        BusinessSettings?
+  holidays                Holiday[]
+  categories              RentalCategory[]
+  products                RentalProduct[]
+  assets                  Asset[]
+  bookableResources       BookableResource[]
+  rentalRates             RentalRate[]
+  pricingRules            PricingRule[]
+  addOns                  AddOn[]
+  discounts               Discount[]
+  rentalRuleSets          RentalRuleSet[]
+  blackoutDates           BlackoutDate[]
+  customers               Customer[]
+  bookings                Booking[]
+  documents               Document[]
+  documentTemplates       DocumentTemplate[]
+  rentals                 Rental[]
+  payments                Payment[]
+  depositMovements        DepositMovement[]
+  refunds                 Refund[]
+  ledgerAccounts          LedgerAccount[]
+  ledgerLines             LedgerLine[]
+  tenantCounters          TenantCounter[]
+  idempotencyKeys         IdempotencyKey[]
+  storeImages             StoreImage[]
+  domains                 TenantDomain[]
+  customerAddresses       CustomerAddress[]
+  customerRequests        CustomerRequest[]
+  maintenanceRequests     MaintenanceRequest[]
+  workOrders              MaintenanceWorkOrder[]
+  maintenanceSchedules    MaintenanceSchedule[]
+  notifications           Notification[]
+  notificationTemplates   NotificationTemplate[]
+  notificationPreferences NotificationPreference[]
+
+  @@map("tenants")
+}
+
+// ===========================================================================
+// Identity
+// ===========================================================================
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+/// [platform] A person who can sign in. One user may belong to several tenants.
+/// The tenant runtime role can read only id, email, first_name, last_name, status.
+model User {
+  id                String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email             String     @unique @db.Citext
+  passwordHash      String     @map("password_hash")
+  firstName         String     @map("first_name")
+  lastName          String     @map("last_name")
+  status            UserStatus @default(ACTIVE)
+  /// SUPER_ADMIN: operates the platform itself. Not a tenant role.
+  isPlatformAdmin   Boolean    @default(false) @map("is_platform_admin")
+  emailVerifiedAt   DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  failedLoginCount  Int        @default(0) @map("failed_login_count")
+  lockedUntil       DateTime?  @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt       DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  passwordChangedAt DateTime   @default(now()) @map("password_changed_at") @db.Timestamptz(6)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memberships             TenantMembership[]
+  sessions                Session[]
+  verificationTokens      VerificationToken[]
+  customers               Customer[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+
+  @@map("users")
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+/// [tenant] Links a user to a tenant as staff.
+model TenantMembership {
+  id        String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roles    UserRole[]
+  branches MembershipBranch[]
+
+  @@unique([tenantId, userId])
+  @@unique([tenantId, id])
+  @@index([userId])
+  @@map("tenant_memberships")
+}
+
+/// [platform] Catalogue of every permission the application checks.
+/// Synchronised from code (packages/types) by `pnpm db:seed`.
+model Permission {
+  id          String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  key         String @unique
+  module      String
+  description String
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+/// [tenant] A named bundle of permissions. System roles are created for every
+/// tenant from the templates in code and cannot be edited or deleted.
+model Role {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  key         String
+  name        String
+  description String   @default("")
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+  userRoles   UserRole[]
+  invitations UserInvitation[]
+
+  @@unique([tenantId, key])
+  @@unique([tenantId, id])
+  @@map("roles")
+}
+
+/// [tenant]
+model RolePermission {
+  tenantId     String @map("tenant_id") @db.Uuid
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([tenantId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+/// [tenant] Assigns a role to a member. Branch scoping is added in Phase 3.
+model UserRole {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  membershipId String   @map("membership_id") @db.Uuid
+  roleId       String   @map("role_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  membership TenantMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
+  role       Role             @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([membershipId, roleId])
+  @@index([tenantId, roleId])
+  @@map("user_roles")
+}
+
+/// [platform] One signed-in device. Revoking it invalidates every token issued for it.
+model Session {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  /// Tenant this session currently acts in. NULL for platform administrators.
+  tenantId      String?   @map("tenant_id") @db.Uuid
+  userAgent     String?   @map("user_agent")
+  ip            String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt    DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason String?   @map("revoked_reason")
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant        Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@index([userId, revokedAt])
+  @@map("sessions")
+}
+
+/// [platform] Single-use refresh token. Only the SHA-256 hash is stored.
+/// Presenting a token that was already used revokes the whole session.
+model RefreshToken {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  sessionId String    @map("session_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("refresh_tokens")
+}
+
+enum VerificationPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+/// [platform] Single-use emailed token. Only the SHA-256 hash is stored.
+model VerificationToken {
+  id        String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  purpose   VerificationPurpose
+  tokenHash String              @unique @map("token_hash")
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime            @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime?           @map("used_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("verification_tokens")
+}
+
+/// [tenant] Invitation to join a tenant with a role. Only the token hash is stored.
+model UserInvitation {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  email       String    @db.Citext
+  roleId      String    @map("role_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash")
+  invitedById String    @map("invited_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(6)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, email])
+  @@map("user_invitations")
+}
+
+/// [platform] Every sign-in attempt, successful or not. Append-only.
+model LoginHistory {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  email     String   @db.Citext
+  succeeded Boolean
+  reason    String?
+  ip        String?
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([email, createdAt(sort: Desc)])
+  @@map("login_history")
+}
+
+// ===========================================================================
+// Audit
+// ===========================================================================
+
+/// [tenant] Who did what. Append-only. tenant_id is NULL for platform actions,
+/// which are therefore invisible to every tenant.
+model AuditLog {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String?  @map("tenant_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  metadata    Json     @default("{}")
+  ip          String?
+  requestId   String?  @map("request_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, entityType, entityId])
+  @@map("audit_logs")
+}
+
+/// [platform] Authentication and authorisation anomalies. Append-only.
+model SecurityEvent {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  type      String
+  userId    String?  @map("user_id") @db.Uuid
+  tenantId  String?  @map("tenant_id") @db.Uuid
+  ip        String?
+  userAgent String?  @map("user_agent")
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([type, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("security_events")
+}
+
+// ===========================================================================
+// SaaS: plans, subscriptions, invoices
+// ===========================================================================
+
+/// [platform] A commercial plan. Prices and limits are data, never code.
+/// A NULL limit means unlimited; a NULL price means "priced by agreement".
+model SubscriptionPlan {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  key                 String   @unique
+  name                String
+  description         String   @default("")
+  currency            String   @default("PHP") @db.Char(3)
+  monthlyPrice        Decimal? @map("monthly_price") @db.Decimal(12, 2)
+  annualPrice         Decimal? @map("annual_price") @db.Decimal(12, 2)
+  trialDays           Int      @default(0) @map("trial_days")
+  maxUsers            Int?     @map("max_users")
+  maxBranches         Int?     @map("max_branches")
+  maxStorageMb        Int?     @map("max_storage_mb")
+  maxBookingsPerMonth Int?     @map("max_bookings_per_month")
+  /// Feature keys this plan unlocks (JSON array of strings).
+  features            Json     @default("[]")
+  isPublic            Boolean  @default(true) @map("is_public")
+  isActive            Boolean  @default(true) @map("is_active")
+  sortOrder           Int      @default(0) @map("sort_order")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscriptions        Subscription[] @relation("plan")
+  pendingSubscriptions Subscription[] @relation("pendingPlan")
+
+  @@map("subscription_plans")
+}
+
+enum BillingInterval {
+  MONTHLY
+  ANNUAL
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+/// [tenant, read-only for the tenant role] The tenant's one subscription.
+model Subscription {
+  id                 String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId           String             @unique @map("tenant_id") @db.Uuid
+  planId             String             @map("plan_id") @db.Uuid
+  status             SubscriptionStatus
+  interval           BillingInterval    @default(MONTHLY)
+  currentPeriodStart DateTime           @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime           @map("current_period_end") @db.Timestamptz(6)
+  trialEndsAt        DateTime?          @map("trial_ends_at") @db.Timestamptz(6)
+  cancelAtPeriodEnd  Boolean            @default(false) @map("cancel_at_period_end")
+  cancelledAt        DateTime?          @map("cancelled_at") @db.Timestamptz(6)
+  /// A downgrade waits here until the period ends.
+  pendingPlanId      String?            @map("pending_plan_id") @db.Uuid
+  pendingInterval    BillingInterval?   @map("pending_interval")
+  /// Purchased on top of the plan's limits.
+  extraUsers         Int                @default(0) @map("extra_users")
+  extraBranches      Int                @default(0) @map("extra_branches")
+  extraStorageMb     Int                @default(0) @map("extra_storage_mb")
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan        SubscriptionPlan  @relation("plan", fields: [planId], references: [id], onDelete: Restrict)
+  pendingPlan SubscriptionPlan? @relation("pendingPlan", fields: [pendingPlanId], references: [id], onDelete: SetNull)
+  invoices    Invoice[]
+
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+enum InvoiceStatus {
+  OPEN
+  PAID
+  VOID
+}
+
+/// [tenant, read-only for the tenant role] A subscription invoice. Amounts are
+/// fixed when it is issued; the lines are the source of the totals.
+model Invoice {
+  id             String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String        @map("tenant_id") @db.Uuid
+  subscriptionId String        @map("subscription_id") @db.Uuid
+  number         String        @unique
+  status         InvoiceStatus @default(OPEN)
+  currency       String        @db.Char(3)
+  periodStart    DateTime      @map("period_start") @db.Timestamptz(6)
+  periodEnd      DateTime      @map("period_end") @db.Timestamptz(6)
+  subtotal       Decimal       @db.Decimal(12, 2)
+  taxRate        Decimal       @map("tax_rate") @db.Decimal(5, 2)
+  tax            Decimal       @db.Decimal(12, 2)
+  total          Decimal       @db.Decimal(12, 2)
+  issuedAt       DateTime      @default(now()) @map("issued_at") @db.Timestamptz(6)
+  dueAt          DateTime      @map("due_at") @db.Timestamptz(6)
+  paidAt         DateTime?     @map("paid_at") @db.Timestamptz(6)
+  voidedAt       DateTime?     @map("voided_at") @db.Timestamptz(6)
+  voidReason     String?       @map("void_reason")
+
+  tenant       Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subscription Subscription          @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  lines        InvoiceLine[]
+  payments     SubscriptionPayment[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, issuedAt(sort: Desc)])
+  @@index([status, dueAt])
+  @@map("invoices")
+}
+
+/// [tenant, read-only for the tenant role]
+model InvoiceLine {
+  id          String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String  @map("tenant_id") @db.Uuid
+  invoiceId   String  @map("invoice_id") @db.Uuid
+  description String
+  quantity    Int     @default(1)
+  unitAmount  Decimal @map("unit_amount") @db.Decimal(12, 2)
+  amount      Decimal @db.Decimal(12, 2)
+
+  invoice Invoice @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_lines")
+}
+
+enum SubscriptionPaymentMethod {
+  CASH
+  BANK_TRANSFER
+  GATEWAY
+  OTHER
+}
+
+/// [tenant, read-only for the tenant role] Money received for an invoice.
+/// Append-only: a mistake is corrected by voiding the invoice, not by editing.
+model SubscriptionPayment {
+  id             String                    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String                    @map("tenant_id") @db.Uuid
+  invoiceId      String                    @map("invoice_id") @db.Uuid
+  amount         Decimal                   @db.Decimal(12, 2)
+  method         SubscriptionPaymentMethod
+  reference      String?
+  notes          String?
+  /// Supplied by the caller; a repeat of the same key records nothing new.
+  idempotencyKey String                    @unique @map("idempotency_key")
+  receivedAt     DateTime                  @map("received_at") @db.Timestamptz(6)
+  recordedById   String?                   @map("recorded_by_id") @db.Uuid
+  createdAt      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  invoice Invoice @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@map("subscription_payments")
+}
+
+// ===========================================================================
+// Organization
+// ===========================================================================
+
+enum BranchStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// [tenant]
+model Branch {
+  id          String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  code        String
+  name        String
+  status      BranchStatus @default(ACTIVE)
+  isDefault   Boolean      @default(false) @map("is_default")
+  phone       String       @default("")
+  email       String       @default("")
+  addressLine String       @default("") @map("address_line")
+  city        String       @default("")
+  province    String       @default("")
+  postalCode  String       @default("") @map("postal_code")
+  /// Overrides the tenant timezone when set.
+  timezone    String?
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant              Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  members             MembershipBranch[]
+  holidays            Holiday[]
+  assets              Asset[]
+  balances            InventoryBalance[]
+  movements           InventoryMovement[]
+  resources           BookableResource[]
+  rates               RentalRate[]
+  pricingRules        PricingRule[]
+  blackouts           BlackoutDate[]
+  bookings            Booking[]
+  rentals             Rental[]
+  payments            Payment[]
+  maintenanceRequests MaintenanceRequest[]
+  workOrders          MaintenanceWorkOrder[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, id])
+  @@map("branches")
+}
+
+/// [tenant] Restricts a membership to specific branches.
+/// A membership with no rows here may work in every branch.
+model MembershipBranch {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  membershipId String   @map("membership_id") @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  membership TenantMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
+  branch     Branch           @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([membershipId, branchId])
+  @@index([tenantId, branchId])
+  @@map("membership_branches")
+}
+
+/// [tenant] One row per tenant: profile, tax, hours, and policies.
+model BusinessSettings {
+  tenantId             String          @id @map("tenant_id") @db.Uuid
+  legalName            String          @default("") @map("legal_name")
+  contactEmail         String          @default("") @map("contact_email")
+  contactPhone         String          @default("") @map("contact_phone")
+  addressLine          String          @default("") @map("address_line")
+  city                 String          @default("")
+  province             String          @default("")
+  postalCode           String          @default("") @map("postal_code")
+  country              String          @default("PH") @db.Char(2)
+  taxRegistrationNo    String          @default("") @map("tax_registration_no")
+  taxRate              Decimal         @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxInclusive         Boolean         @default(true) @map("tax_inclusive")
+  /// { mon: { open: "09:00", close: "18:00" } | null, ... }
+  businessHours        Json            @default("{}") @map("business_hours")
+  bookingPolicy        String          @default("") @map("booking_policy")
+  rentalPolicy         String          @default("") @map("rental_policy")
+  cancellationPolicy   String          @default("") @map("cancellation_policy")
+  /// What must be paid before a booking is handed over.
+  handoverPayment      HandoverPayment @default(FULL) @map("handover_payment")
+  /// The public booking site. Off until the business turns it on.
+  storefrontEnabled    Boolean         @default(false) @map("storefront_enabled")
+  storefrontTagline    String          @default("") @map("storefront_tagline")
+  storefrontAbout      String          @default("") @map("storefront_about")
+  /// Whether customers can book on the site, or only browse it.
+  onlineBookingEnabled Boolean         @default(true) @map("online_booking_enabled")
+  /// How long an online booking holds its units while it waits for staff.
+  onlineHoldMinutes    Int             @default(1440) @map("online_hold_minutes")
+  /// Shown to customers who owe money: where and how to pay.
+  paymentInstructions  String          @default("") @map("payment_instructions")
+  /// Hours before a rental starts, and before it is due back, that the customer is reminded.
+  reminderHoursBefore  Int             @default(24) @map("reminder_hours_before")
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("business_settings")
+}
+
+/// [tenant] A closed day. branch_id NULL applies to every branch.
+model Holiday {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  branchId  String?  @map("branch_id") @db.Uuid
+  date      DateTime @db.Date
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Cascade)
+
+  /// Created in SQL with NULLS NOT DISTINCT, so a NULL branch counts as a value.
+  @@unique([tenantId, date, branchId], map: "holidays_unique_date")
+  @@unique([tenantId, id])
+  @@index([tenantId, date])
+  @@map("holidays")
+}
+
+// ===========================================================================
+// CATALOGUE
+// ===========================================================================
+
+/// How a product's stock is counted and booked.
+enum InventoryModel {
+  /// Individually tracked items, each with its own tag.
+  SERIALIZED
+  /// Interchangeable units counted per branch.
+  QUANTITY
+  /// A place or thing booked by time, such as a court or a hall.
+  RESOURCE
+}
+
+enum CatalogStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// [tenant] A rental category. One level of subcategories: a category with a
+/// parent cannot itself be a parent.
+model RentalCategory {
+  id             String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  parentId       String?        @map("parent_id") @db.Uuid
+  slug           String
+  name           String
+  description    String         @default("")
+  /// Suggested for new products in this category; a product may differ.
+  inventoryModel InventoryModel @default(SERIALIZED) @map("inventory_model")
+  status         CatalogStatus  @default(ACTIVE)
+  /// { inspectionRequired: boolean, requiredDocuments: string[] }
+  settings       Json           @default("{}")
+  sortOrder      Int            @default(0) @map("sort_order")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent       RentalCategory?     @relation("CategoryTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
+  children     RentalCategory[]    @relation("CategoryTree")
+  attributes   CategoryAttribute[]
+  products     RentalProduct[]
+  pricingRules PricingRule[]
+  addOns       AddOn[]
+  ruleSets     RentalRuleSet[]
+  blackouts    BlackoutDate[]
+
+  @@unique([tenantId, slug])
+  @@unique([tenantId, id])
+  @@index([tenantId, parentId])
+  @@map("rental_categories")
+}
+
+enum AttributeDataType {
+  TEXT
+  NUMBER
+  BOOLEAN
+  DATE
+  SELECT
+  MULTI_SELECT
+}
+
+/// What an attribute describes.
+enum AttributeScope {
+  /// The same for every unit of a product (make, model, capacity).
+  PRODUCT
+  /// Differs per physical item (plate number, mileage).
+  ASSET
+  /// Asked when a booking is made (driver name). Used from Phase 6.
+  BOOKING
+}
+
+/// [tenant] A field that products, assets, or bookings in a category carry.
+/// Values live in the `attributes` jsonb of the product, asset, or resource and
+/// are validated against these definitions by the API.
+model CategoryAttribute {
+  id         String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String            @map("tenant_id") @db.Uuid
+  categoryId String            @map("category_id") @db.Uuid
+  key        String
+  label      String
+  dataType   AttributeDataType @map("data_type")
+  scope      AttributeScope    @default(PRODUCT)
+  isRequired Boolean           @default(false) @map("is_required")
+  /// Choices for SELECT and MULTI_SELECT: string[].
+  options    Json              @default("[]")
+  /// { min?, max?, maxLength? }
+  validation Json              @default("{}")
+  unit       String            @default("")
+  helpText   String            @default("") @map("help_text")
+  sortOrder  Int               @default(0) @map("sort_order")
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category RentalCategory @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, categoryId, key])
+  @@unique([tenantId, id])
+  @@map("category_attributes")
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+/// [tenant] Something a business rents out. No category-specific columns:
+/// everything particular to a category is in `attributes`.
+model RentalProduct {
+  id               String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  categoryId       String         @map("category_id") @db.Uuid
+  slug             String
+  sku              String?
+  name             String
+  description      String         @default("")
+  /// Fixed once stock exists.
+  inventoryModel   InventoryModel @map("inventory_model")
+  attributes       Json           @default("{}")
+  replacementValue Decimal?       @map("replacement_value") @db.Decimal(12, 2)
+  status           ProductStatus  @default(DRAFT)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category     RentalCategory      @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  variants     ProductVariant[]
+  links        ProductLink[]       @relation("LinkOwner")
+  linkedBy     ProductLink[]       @relation("LinkTarget")
+  assets       Asset[]
+  balances     InventoryBalance[]
+  movements    InventoryMovement[]
+  resources    BookableResource[]
+  rates        RentalRate[]
+  pricingRules PricingRule[]
+  addOns       AddOn[]
+  ruleSets     RentalRuleSet[]
+  blackouts    BlackoutDate[]
+  bookingItems BookingItem[]
+  images       StoreImage[]
+
+  @@unique([tenantId, slug])
+  @@unique([tenantId, sku])
+  @@unique([tenantId, id])
+  @@index([tenantId, categoryId])
+  @@index([tenantId, status])
+  @@map("rental_products")
+}
+
+/// [tenant] A version of a product that is stocked separately (size M, red).
+model ProductVariant {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  name      String
+  sku       String?
+  barcode   String?
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product      RentalProduct       @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  assets       Asset[]
+  balances     InventoryBalance[]
+  movements    InventoryMovement[]
+  rates        RentalRate[]
+  bookingItems BookingItem[]
+
+  @@unique([tenantId, productId, name])
+  @@unique([tenantId, sku])
+  @@unique([tenantId, id])
+  /// Lets stock rows reference a variant together with its product.
+  @@unique([tenantId, productId, id])
+  @@map("product_variants")
+}
+
+enum ProductLinkType {
+  /// The owner is a bundle that includes the linked product.
+  BUNDLE_COMPONENT
+  /// Goes out with the owner (charger, helmet).
+  ACCESSORY
+  /// Offered alongside the owner at booking.
+  ADD_ON
+}
+
+/// [tenant] Bundles, accessories, and add-ons: a product pointing at another.
+model ProductLink {
+  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String          @map("tenant_id") @db.Uuid
+  productId       String          @map("product_id") @db.Uuid
+  linkedProductId String          @map("linked_product_id") @db.Uuid
+  type            ProductLinkType
+  quantity        Int             @default(1)
+  isRequired      Boolean         @default(false) @map("is_required")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  product       RentalProduct @relation("LinkOwner", fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  linkedProduct RentalProduct @relation("LinkTarget", fields: [tenantId, linkedProductId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, productId, linkedProductId, type])
+  @@index([tenantId, linkedProductId])
+  @@map("product_links")
+}
+
+// ===========================================================================
+// INVENTORY
+// ===========================================================================
+
+/// Physical condition. Says nothing about whether the item can be rented.
+enum AssetCondition {
+  NEW
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+/// Whether an item can be put to work. Being reserved or out on rent is not
+/// here: that is a booking allocation (Phase 6), a third and separate fact.
+enum AssetOperationalStatus {
+  AVAILABLE
+  MAINTENANCE
+  DAMAGED
+  LOST
+  RETIRED
+}
+
+/// [tenant] One individually tracked item of a SERIALIZED product.
+model Asset {
+  id                String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String                 @map("tenant_id") @db.Uuid
+  productId         String                 @map("product_id") @db.Uuid
+  variantId         String?                @map("variant_id") @db.Uuid
+  branchId          String                 @map("branch_id") @db.Uuid
+  /// The business's own label for the item; also what its QR code encodes.
+  assetTag          String                 @map("asset_tag")
+  serialNumber      String?                @map("serial_number")
+  barcode           String?
+  attributes        Json                   @default("{}")
+  condition         AssetCondition         @default(GOOD)
+  operationalStatus AssetOperationalStatus @default(AVAILABLE) @map("operational_status")
+  purchaseDate      DateTime?              @map("purchase_date") @db.Date
+  purchaseCost      Decimal?               @map("purchase_cost") @db.Decimal(12, 2)
+  /// Overrides the product's replacement value when set.
+  replacementValue  Decimal?               @map("replacement_value") @db.Decimal(12, 2)
+  notes             String                 @default("")
+  retiredAt         DateTime?              @map("retired_at") @db.Timestamptz(6)
+  retirementReason  String?                @map("retirement_reason")
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant               Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product              RentalProduct          @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  variant              ProductVariant?        @relation(fields: [tenantId, productId, variantId], references: [tenantId, productId, id], onDelete: Restrict)
+  branch               Branch                 @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  conditions           AssetConditionLog[]
+  movements            InventoryMovement[]
+  allocations          BookingAllocation[]
+  rentalItems          RentalItem[]
+  inspections          Inspection[]
+  damageReports        DamageReport[]
+  maintenanceRequests  MaintenanceRequest[]
+  workOrders           MaintenanceWorkOrder[]
+  maintenanceSchedules MaintenanceSchedule[]
+
+  @@unique([tenantId, assetTag])
+  @@unique([tenantId, id])
+  @@index([tenantId, productId])
+  @@index([tenantId, branchId, operationalStatus])
+  @@index([tenantId, serialNumber])
+  @@index([tenantId, barcode])
+  @@map("assets")
+}
+
+/// [tenant] History of an asset's physical condition. Append-only.
+model AssetConditionLog {
+  id           String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String         @map("tenant_id") @db.Uuid
+  assetId      String         @map("asset_id") @db.Uuid
+  condition    AssetCondition
+  notes        String         @default("")
+  recordedById String?        @map("recorded_by_id") @db.Uuid
+  recordedAt   DateTime       @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  asset Asset @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, assetId, recordedAt])
+  @@map("asset_conditions")
+}
+
+/// [tenant] How many units of a QUANTITY product a branch holds.
+/// Rentable units = quantity_total − quantity_unavailable − units allocated to
+/// bookings for the period in question (Phase 6).
+model InventoryBalance {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  productId           String   @map("product_id") @db.Uuid
+  variantId           String?  @map("variant_id") @db.Uuid
+  branchId            String   @map("branch_id") @db.Uuid
+  quantityTotal       Int      @default(0) @map("quantity_total")
+  /// Held back from renting: under repair, being cleaned, set aside.
+  quantityUnavailable Int      @default(0) @map("quantity_unavailable")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product            RentalProduct       @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  variant            ProductVariant?     @relation(fields: [tenantId, productId, variantId], references: [tenantId, productId, id], onDelete: Restrict)
+  branch             Branch              @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  bookingAllocations BookingAllocation[]
+  rentalItems        RentalItem[]
+
+  /// Created in SQL with NULLS NOT DISTINCT, so "no variant" is one row per branch.
+  @@unique([tenantId, productId, variantId, branchId], map: "inventory_balances_unique_stock")
+  @@unique([tenantId, id])
+  @@index([tenantId, branchId])
+  @@map("inventory_balances")
+}
+
+enum InventoryMovementType {
+  /// Stock added: a purchase or an opening count.
+  RECEIPT
+  /// A correction after counting.
+  ADJUSTMENT
+  /// Stock removed for good: lost, broken beyond repair, sold.
+  WRITE_OFF
+  TRANSFER_OUT
+  TRANSFER_IN
+  /// Units held back from renting.
+  MARK_UNAVAILABLE
+  /// Units returned to renting.
+  MARK_AVAILABLE
+  ASSET_REGISTERED
+  ASSET_STATUS_CHANGED
+  ASSET_RETIRED
+}
+
+/// [tenant] Every change to stock or to an asset's place and status. Append-only:
+/// a mistake is corrected by another movement, never by editing one.
+model InventoryMovement {
+  id               String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId         String                @map("tenant_id") @db.Uuid
+  type             InventoryMovementType
+  productId        String                @map("product_id") @db.Uuid
+  variantId        String?               @map("variant_id") @db.Uuid
+  assetId          String?               @map("asset_id") @db.Uuid
+  branchId         String                @map("branch_id") @db.Uuid
+  /// Change to the total held. Zero for movements that only change availability.
+  quantityDelta    Int                   @default(0) @map("quantity_delta")
+  /// Change to the units held back from renting.
+  unavailableDelta Int                   @default(0) @map("unavailable_delta")
+  /// Pairs the two halves of a transfer.
+  transferId       String?               @map("transfer_id") @db.Uuid
+  reason           String                @default("")
+  /// { from, to } for status changes; free-form context otherwise.
+  details          Json                  @default("{}")
+  performedById    String?               @map("performed_by_id") @db.Uuid
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  product RentalProduct   @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  variant ProductVariant? @relation(fields: [tenantId, productId, variantId], references: [tenantId, productId, id], onDelete: Restrict)
+  asset   Asset?          @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Restrict)
+  branch  Branch          @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, productId, createdAt])
+  @@index([tenantId, assetId, createdAt])
+  @@index([tenantId, branchId, createdAt])
+  @@map("inventory_movements")
+}
+
+// ===========================================================================
+// RESOURCES
+// ===========================================================================
+
+enum ResourceStatus {
+  ACTIVE
+  MAINTENANCE
+  INACTIVE
+}
+
+/// [tenant] A bookable place or thing of a RESOURCE product: Court 1, Hall A.
+model BookableResource {
+  id         String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  productId  String         @map("product_id") @db.Uuid
+  branchId   String         @map("branch_id") @db.Uuid
+  code       String
+  name       String
+  /// People it holds at once. Informational until Phase 6 capacity rules.
+  capacity   Int            @default(1)
+  attributes Json           @default("{}")
+  status     ResourceStatus @default(ACTIVE)
+  notes      String         @default("")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant               Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product              RentalProduct          @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  branch               Branch                 @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  schedules            ResourceSchedule[]
+  allocations          BookingAllocation[]
+  rentalItems          RentalItem[]
+  maintenanceRequests  MaintenanceRequest[]
+  workOrders           MaintenanceWorkOrder[]
+  maintenanceSchedules MaintenanceSchedule[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, id])
+  @@index([tenantId, productId])
+  @@index([tenantId, branchId])
+  @@map("bookable_resources")
+}
+
+/// [tenant] A weekly window in which a resource can be booked, in the
+/// branch's local time. A resource with no rows follows the business hours.
+model ResourceSchedule {
+  id           String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String @map("tenant_id") @db.Uuid
+  resourceId   String @map("resource_id") @db.Uuid
+  /// 0 = Monday … 6 = Sunday.
+  dayOfWeek    Int    @map("day_of_week") @db.SmallInt
+  /// Minutes after midnight.
+  opensMinute  Int    @map("opens_minute") @db.SmallInt
+  closesMinute Int    @map("closes_minute") @db.SmallInt
+  /// Length of one bookable slot.
+  slotMinutes  Int    @default(60) @map("slot_minutes") @db.SmallInt
+
+  resource BookableResource @relation(fields: [tenantId, resourceId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, resourceId, dayOfWeek])
+  @@map("resource_schedules")
+}
+
+// =============================================================================
+// Pricing and rental rules
+// =============================================================================
+
+/// What a rate is charged per. Exact lengths: DAY = 24 h, WEEK = 7 d, MONTH = 30 d.
+enum RateUnit {
+  HALF_HOUR
+  HOUR
+  DAY
+  WEEK
+  MONTH
+  FIXED
+}
+
+/// [tenant] The price of one unit of time for a product. The most specific row
+/// wins: variant + branch, then variant, then branch, then the product-wide rate.
+model RentalRate {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  variantId String?  @map("variant_id") @db.Uuid
+  branchId  String?  @map("branch_id") @db.Uuid
+  unit      RateUnit
+  amount    Decimal  @db.Decimal(12, 2)
+  /// [{ fromUnits: 3, amount: "450.00" }] sorted by fromUnits.
+  tiers     Json     @default("[]")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product RentalProduct   @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [tenantId, productId, variantId], references: [tenantId, productId, id], onDelete: Cascade)
+  branch  Branch?         @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Cascade)
+
+  /// Created in SQL with NULLS NOT DISTINCT.
+  @@unique([tenantId, productId, variantId, branchId, unit], map: "rental_rates_unique_scope")
+  @@index([tenantId, branchId])
+  @@map("rental_rates")
+}
+
+enum PricingRuleType {
+  PEAK
+  OFF_PEAK
+  WEEKEND
+  HOLIDAY
+  SEASONAL
+  CUSTOMER
+  LONG_TERM
+}
+
+/// [tenant] A percentage adjustment. Time rules price the part of a rental
+/// they cover; CUSTOMER and LONG_TERM discount the whole rental.
+model PricingRule {
+  id                String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String          @map("tenant_id") @db.Uuid
+  name              String
+  type              PricingRuleType
+  categoryId        String?         @map("category_id") @db.Uuid
+  productId         String?         @map("product_id") @db.Uuid
+  branchId          String?         @map("branch_id") @db.Uuid
+  conditions        Json            @default("{}")
+  /// Signed: 20 adds 20%, -10 takes 10% off.
+  adjustmentPercent Decimal         @map("adjustment_percent") @db.Decimal(6, 2)
+  priority          Int             @default(0)
+  isActive          Boolean         @default(true) @map("is_active")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category RentalCategory? @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Cascade)
+  product  RentalProduct?  @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  branch   Branch?         @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, isActive])
+  @@index([tenantId, productId])
+  @@index([tenantId, categoryId])
+  @@index([tenantId, branchId])
+  @@map("pricing_rules")
+}
+
+enum AddOnPricingType {
+  FLAT
+  PER_HOUR
+  PER_DAY
+  PERCENT
+}
+
+/// [tenant] An extra charge. Mandatory add-ons are service fees.
+model AddOn {
+  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  name        String
+  description String           @default("")
+  pricingType AddOnPricingType @map("pricing_type")
+  amount      Decimal          @db.Decimal(12, 2)
+  isMandatory Boolean          @default(false) @map("is_mandatory")
+  categoryId  String?          @map("category_id") @db.Uuid
+  productId   String?          @map("product_id") @db.Uuid
+  isActive    Boolean          @default(true) @map("is_active")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category RentalCategory? @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Cascade)
+  product  RentalProduct?  @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, name])
+  @@index([tenantId, productId])
+  @@index([tenantId, categoryId])
+  @@map("add_ons")
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+/// [tenant] A discount code. `usedCount` is raised when a booking is confirmed (Phase 6).
+model Discount {
+  id          String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  /// Upper case.
+  code        String
+  description String       @default("")
+  type        DiscountType
+  value       Decimal      @db.Decimal(12, 2)
+  minSubtotal Decimal?     @map("min_subtotal") @db.Decimal(12, 2)
+  maxUses     Int?         @map("max_uses")
+  usedCount   Int          @default(0) @map("used_count")
+  validFrom   DateTime?    @map("valid_from") @db.Timestamptz(6)
+  validTo     DateTime?    @map("valid_to") @db.Timestamptz(6)
+  isActive    Boolean      @default(true) @map("is_active")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
+  @@map("discounts")
+}
+
+enum DepositType {
+  NONE
+  FIXED
+  PERCENT
+}
+
+enum LateFeeUnit {
+  HOUR
+  DAY
+}
+
+/// [tenant] Rental rules for the business (no category, no product), a category,
+/// or a product. A NULL column inherits from the next more general rule set.
+model RentalRuleSet {
+  id                  String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId            String       @map("tenant_id") @db.Uuid
+  categoryId          String?      @map("category_id") @db.Uuid
+  productId           String?      @map("product_id") @db.Uuid
+  minDurationMinutes  Int?         @map("min_duration_minutes")
+  maxDurationMinutes  Int?         @map("max_duration_minutes")
+  durationStepMinutes Int?         @map("duration_step_minutes")
+  minLeadMinutes      Int?         @map("min_lead_minutes")
+  maxAdvanceDays      Int?         @map("max_advance_days")
+  preparationMinutes  Int?         @map("preparation_minutes")
+  cleaningMinutes     Int?         @map("cleaning_minutes")
+  returnBufferMinutes Int?         @map("return_buffer_minutes")
+  withinBusinessHours Boolean?     @map("within_business_hours")
+  depositType         DepositType? @map("deposit_type")
+  depositValue        Decimal?     @map("deposit_value") @db.Decimal(12, 2)
+  lateFeeGraceMinutes Int?         @map("late_fee_grace_minutes")
+  lateFeeUnit         LateFeeUnit? @map("late_fee_unit")
+  lateFeeAmount       Decimal?     @map("late_fee_amount") @db.Decimal(12, 2)
+  lateFeeCap          Decimal?     @map("late_fee_cap") @db.Decimal(12, 2)
+  /// [{ hoursBefore: 48, refundPercent: 100 }]
+  cancellationTiers   Json?        @map("cancellation_tiers")
+  extensionAllowed    Boolean?     @map("extension_allowed")
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category RentalCategory? @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Cascade)
+  product  RentalProduct?  @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+
+  /// Created in SQL with NULLS NOT DISTINCT.
+  @@unique([tenantId, categoryId, productId], map: "rental_rule_sets_unique_scope")
+  @@map("rental_rule_sets")
+}
+
+/// [tenant] Local dates on which nothing in scope can be rented.
+model BlackoutDate {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  startDate  DateTime @map("start_date") @db.Date
+  endDate    DateTime @map("end_date") @db.Date
+  reason     String   @default("")
+  categoryId String?  @map("category_id") @db.Uuid
+  productId  String?  @map("product_id") @db.Uuid
+  branchId   String?  @map("branch_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category RentalCategory? @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Cascade)
+  product  RentalProduct?  @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  branch   Branch?         @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, startDate, endDate])
+  @@map("blackout_dates")
+}
+
+// =============================================================================
+// Customers
+// =============================================================================
+
+enum CustomerType {
+  INDIVIDUAL
+  COMPANY
+}
+
+enum CustomerStatus {
+  ACTIVE
+  /// May not make new bookings.
+  BLOCKED
+  ARCHIVED
+}
+
+/// [tenant] Someone who rents. The portal login (user_id) arrives in Phase 9.
+model Customer {
+  id          String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String         @map("tenant_id") @db.Uuid
+  userId      String?        @map("user_id") @db.Uuid
+  type        CustomerType   @default(INDIVIDUAL)
+  firstName   String         @map("first_name")
+  lastName    String         @default("") @map("last_name")
+  companyName String         @default("") @map("company_name")
+  email       String?        @db.Citext
+  phone       String         @default("")
+  /// Matches the customer group of CUSTOMER pricing rules, such as "VIP".
+  groupTag    String?        @map("group_tag")
+  /// The customer's own choice about messages that are not needed to carry out a booking.
+  notifyEmail Boolean        @default(true) @map("notify_email")
+  notifySms   Boolean        @default(true) @map("notify_sms")
+  status      CustomerStatus @default(ACTIVE)
+  notes       String         @default("")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  bookings          Booking[]
+  documents         Document[]
+  customerDocuments CustomerDocument[]
+  rentals           Rental[]
+  payments          Payment[]
+  addresses         CustomerAddress[]
+  requests          CustomerRequest[]
+  user              User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  notifications     Notification[]
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, userId])
+  @@unique([tenantId, id])
+  @@index([tenantId, lastName, firstName])
+  @@index([tenantId, phone])
+  @@map("customers")
+}
+
+// =============================================================================
+// Bookings
+// =============================================================================
+
+enum BookingStatus {
+  DRAFT
+  /// Holds its units while it waits for confirmation or approval.
+  PENDING
+  CONFIRMED
+  CHECKED_OUT
+  COMPLETED
+  CANCELLED
+  REJECTED
+  /// A hold that ran out before it was confirmed.
+  EXPIRED
+  NO_SHOW
+}
+
+enum BookingChannel {
+  ONLINE
+  STAFF
+  WALK_IN
+  API
+}
+
+enum AllocationKind {
+  ASSET
+  RESOURCE
+  QUANTITY
+  /// Time an asset or resource is kept out of booking, with no booking behind it.
+  BLOCK
+}
+
+/// [tenant] A reservation of one or more products for one period.
+model Booking {
+  id                 String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId           String         @map("tenant_id") @db.Uuid
+  /// What staff and customers quote, such as BK-7F3K9Q.
+  reference          String
+  customerId         String         @map("customer_id") @db.Uuid
+  branchId           String         @map("branch_id") @db.Uuid
+  channel            BookingChannel
+  status             BookingStatus
+  startsAt           DateTime       @map("starts_at") @db.Timestamptz(6)
+  endsAt             DateTime       @map("ends_at") @db.Timestamptz(6)
+  currency           String         @db.Char(3)
+  /// Sums of the item snapshots, kept for lists and reports. The snapshots are the record.
+  rentalCharges      Decimal        @map("rental_charges") @db.Decimal(12, 2)
+  depositAmount      Decimal        @map("deposit_amount") @db.Decimal(12, 2)
+  totalAmount        Decimal        @map("total_amount") @db.Decimal(12, 2)
+  discountId         String?        @map("discount_id") @db.Uuid
+  discountCode       String?        @map("discount_code")
+  /// True once the code's use has been counted, so it is counted once.
+  discountCounted    Boolean        @default(false) @map("discount_counted")
+  /// A PENDING booking past this moment is expired and its units released.
+  holdExpiresAt      DateTime?      @map("hold_expires_at") @db.Timestamptz(6)
+  /// Shared by the bookings of one repeating series.
+  recurrenceId       String?        @map("recurrence_id") @db.Uuid
+  customerNote       String         @default("") @map("customer_note")
+  cancellationReason String         @default("") @map("cancellation_reason")
+  createdById        String?        @map("created_by_id") @db.Uuid
+  confirmedAt        DateTime?      @map("confirmed_at") @db.Timestamptz(6)
+  closedAt           DateTime?      @map("closed_at") @db.Timestamptz(6)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant           Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer         Customer               @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  branch           Branch                 @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  items            BookingItem[]
+  history          BookingStatusHistory[]
+  notes            BookingNote[]
+  documents        Document[]
+  customerRequests CustomerRequest[]
+  rental           Rental?
+  rentalContracts  RentalContract[]
+  payments         Payment[]
+  depositMovements DepositMovement[]
+  refunds          Refund[]
+
+  @@unique([tenantId, reference])
+  @@unique([tenantId, id])
+  @@index([tenantId, status, startsAt])
+  @@index([tenantId, branchId, startsAt])
+  @@index([tenantId, customerId, startsAt])
+  @@index([tenantId, recurrenceId])
+  @@index([status, holdExpiresAt])
+  @@map("bookings")
+}
+
+/// [tenant] One product on a booking, with the price it was promised at.
+model BookingItem {
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  bookingId       String   @map("booking_id") @db.Uuid
+  productId       String   @map("product_id") @db.Uuid
+  variantId       String?  @map("variant_id") @db.Uuid
+  quantity        Int
+  startsAt        DateTime @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime @map("ends_at") @db.Timestamptz(6)
+  rentalCharges   Decimal  @map("rental_charges") @db.Decimal(12, 2)
+  depositAmount   Decimal  @map("deposit_amount") @db.Decimal(12, 2)
+  totalAmount     Decimal  @map("total_amount") @db.Decimal(12, 2)
+  /// The full quote this item was booked at. Replaced only by a reschedule.
+  pricingSnapshot Json     @map("pricing_snapshot")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  booking     Booking             @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Cascade)
+  product     RentalProduct       @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  variant     ProductVariant?     @relation(fields: [tenantId, productId, variantId], references: [tenantId, productId, id], onDelete: Restrict)
+  allocations BookingAllocation[]
+  rentalItems RentalItem[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, bookingId])
+  @@index([tenantId, productId, startsAt])
+  @@map("booking_items")
+}
+
+/// [tenant] A unit taken out of availability for a stretch of time: by a
+/// booking item, or by a block. Exclusion constraints (in SQL) stop two active
+/// rows for the same asset or resource from overlapping.
+model BookingAllocation {
+  id            String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  bookingItemId String?        @map("booking_item_id") @db.Uuid
+  kind          AllocationKind
+  assetId       String?        @map("asset_id") @db.Uuid
+  resourceId    String?        @map("resource_id") @db.Uuid
+  balanceId     String?        @map("balance_id") @db.Uuid
+  quantity      Int            @default(1)
+  /// The rental period widened by preparation, cleaning, and return buffers.
+  startsAt      DateTime       @map("starts_at") @db.Timestamptz(6)
+  endsAt        DateTime       @map("ends_at") @db.Timestamptz(6)
+  /// False once released: cancelled, rejected, expired, or rescheduled away.
+  active        Boolean        @default(true)
+  reason        String         @default("")
+  createdById   String?        @map("created_by_id") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  releasedAt    DateTime?      @map("released_at") @db.Timestamptz(6)
+
+  item      BookingItem?          @relation(fields: [tenantId, bookingItemId], references: [tenantId, id], onDelete: Cascade)
+  asset     Asset?                @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Restrict)
+  resource  BookableResource?     @relation(fields: [tenantId, resourceId], references: [tenantId, id], onDelete: Restrict)
+  balance   InventoryBalance?     @relation(fields: [tenantId, balanceId], references: [tenantId, id], onDelete: Restrict)
+  workOrder MaintenanceWorkOrder?
+
+  @@index([tenantId, bookingItemId])
+  @@index([tenantId, assetId, startsAt])
+  @@index([tenantId, resourceId, startsAt])
+  @@index([tenantId, balanceId, startsAt])
+  @@map("booking_allocations")
+}
+
+/// [tenant] Every change of a booking's status, and each reschedule. Append-only.
+model BookingStatusHistory {
+  id         String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  bookingId  String         @map("booking_id") @db.Uuid
+  fromStatus BookingStatus? @map("from_status")
+  toStatus   BookingStatus  @map("to_status")
+  actorId    String?        @map("actor_id") @db.Uuid
+  reason     String         @default("")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  booking Booking @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, bookingId, createdAt])
+  @@map("booking_status_history")
+}
+
+/// [tenant] An internal note on a booking.
+model BookingNote {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  bookingId String   @map("booking_id") @db.Uuid
+  authorId  String?  @map("author_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  booking Booking @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, bookingId, createdAt])
+  @@map("booking_notes")
+}
+
+// ---------------------------------------------------------------------------
+// Documents (Phase 7)
+// ---------------------------------------------------------------------------
+
+enum DocumentKind {
+  CONTRACT
+  RECEIPT
+  INSPECTION_PHOTO
+  CUSTOMER_DOCUMENT
+  BOOKING_ATTACHMENT
+  MAINTENANCE_PHOTO
+}
+
+enum DocumentStatus {
+  /// A row and an upload link exist; the file has not been confirmed in storage.
+  PENDING
+  READY
+}
+
+/// [tenant] A private file in object storage. Never served directly: a
+/// short-lived signed link is issued per download and the download recorded.
+/// Belongs to exactly one booking or one customer, which decides who may open it.
+model Document {
+  id           String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String         @map("tenant_id") @db.Uuid
+  kind         DocumentKind
+  status       DocumentStatus @default(PENDING)
+  storageKey   String         @unique @map("storage_key")
+  fileName     String         @map("file_name")
+  mimeType     String         @map("mime_type")
+  sizeBytes    Int            @map("size_bytes")
+  /// SHA-256 of the content, hex. Set for files the server wrote itself.
+  checksum     String?
+  bookingId    String?        @map("booking_id") @db.Uuid
+  customerId   String?        @map("customer_id") @db.Uuid
+  workOrderId  String?        @map("work_order_id") @db.Uuid
+  uploadedById String?        @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  readyAt      DateTime?      @map("ready_at") @db.Timestamptz(6)
+
+  tenant    Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking   Booking?              @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict)
+  customer  Customer?             @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  workOrder MaintenanceWorkOrder? @relation(fields: [tenantId, workOrderId], references: [tenantId, id], onDelete: Restrict)
+
+  maintenancePhoto MaintenancePhoto?
+  downloads        DocumentDownload[]
+  customerDocument CustomerDocument?
+  contract         RentalContract?
+  inspectionPhoto  InspectionPhoto?
+  receipt          Receipt?
+
+  @@unique([tenantId, id])
+  @@index([tenantId, bookingId, kind])
+  @@index([tenantId, customerId])
+  @@index([status, createdAt])
+  @@map("documents")
+}
+
+/// [tenant] Who was given a link to a document, and when. Append-only.
+model DocumentDownload {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  documentId String   @map("document_id") @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  document Document @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, documentId, createdAt])
+  @@map("document_downloads")
+}
+
+enum DocumentTemplateType {
+  RENTAL_AGREEMENT
+}
+
+/// [tenant] The wording of a generated document. Saving creates a new version;
+/// a contract records the version it was made from.
+model DocumentTemplate {
+  id          String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String               @map("tenant_id") @db.Uuid
+  type        DocumentTemplateType
+  name        String
+  version     Int
+  body        String
+  isActive    Boolean              @default(true) @map("is_active")
+  createdById String?              @map("created_by_id") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  contracts RentalContract[]
+
+  @@unique([tenantId, type, version])
+  @@unique([tenantId, id])
+  @@map("document_templates")
+}
+
+enum CustomerDocumentType {
+  GOVERNMENT_ID
+  DRIVERS_LICENSE
+  PASSPORT
+  PROOF_OF_ADDRESS
+  OTHER
+}
+
+/// [tenant] A customer's identity or supporting document. The number itself
+/// is not stored, only an optional hint such as its last four characters.
+model CustomerDocument {
+  id            String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String               @map("tenant_id") @db.Uuid
+  customerId    String               @map("customer_id") @db.Uuid
+  documentId    String               @map("document_id") @db.Uuid
+  type          CustomerDocumentType
+  label         String               @default("")
+  referenceHint String               @default("") @map("reference_hint")
+  expiresOn     DateTime?            @map("expires_on") @db.Date
+  verifiedAt    DateTime?            @map("verified_at") @db.Timestamptz(6)
+  verifiedById  String?              @map("verified_by_id") @db.Uuid
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade)
+  document Document @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, documentId])
+  @@index([tenantId, customerId])
+  @@map("customer_documents")
+}
+
+// ---------------------------------------------------------------------------
+// Rentals, contracts and inspections (Phase 7)
+// ---------------------------------------------------------------------------
+
+enum RentalStatus {
+  /// Checked out and not yet returned. "Overdue" is ACTIVE past due_at.
+  ACTIVE
+  RETURNED
+}
+
+/// [tenant] The hand-over and return of one booking.
+model Rental {
+  id              String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String       @map("tenant_id") @db.Uuid
+  bookingId       String       @map("booking_id") @db.Uuid
+  branchId        String       @map("branch_id") @db.Uuid
+  customerId      String       @map("customer_id") @db.Uuid
+  status          RentalStatus @default(ACTIVE)
+  checkedOutAt    DateTime     @map("checked_out_at") @db.Timestamptz(6)
+  dueAt           DateTime     @map("due_at") @db.Timestamptz(6)
+  returnedAt      DateTime?    @map("returned_at") @db.Timestamptz(6)
+  checkedOutById  String?      @map("checked_out_by_id") @db.Uuid
+  checkedInById   String?      @map("checked_in_by_id") @db.Uuid
+  /// The hand-over went ahead with no acknowledged agreement, by a manager's decision.
+  withoutContract Boolean      @default(false) @map("without_contract")
+  checkOutNotes   String       @default("") @map("check_out_notes")
+  checkInNotes    String       @default("") @map("check_in_notes")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking  Booking  @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict)
+  branch   Branch   @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+
+  items       RentalItem[]
+  extensions  RentalExtension[]
+  charges     RentalCharge[]
+  inspections Inspection[]
+  damages     DamageReport[]
+
+  @@unique([tenantId, bookingId])
+  @@unique([tenantId, id])
+  @@index([tenantId, status, dueAt])
+  @@index([tenantId, branchId, status])
+  @@index([tenantId, customerId])
+  @@map("rental_transactions")
+}
+
+/// [tenant] One unit, or one quantity of counted stock, that went out.
+model RentalItem {
+  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String          @map("tenant_id") @db.Uuid
+  rentalId        String          @map("rental_id") @db.Uuid
+  bookingItemId   String          @map("booking_item_id") @db.Uuid
+  assetId         String?         @map("asset_id") @db.Uuid
+  resourceId      String?         @map("resource_id") @db.Uuid
+  balanceId       String?         @map("balance_id") @db.Uuid
+  quantity        Int             @default(1)
+  /// Counted stock only: how many came back unusable or not at all.
+  quantityDamaged Int             @default(0) @map("quantity_damaged")
+  quantityMissing Int             @default(0) @map("quantity_missing")
+  /// Mileage, fuel, accessories and the like at hand-over and at return.
+  outReadings     Json            @default("{}") @map("out_readings")
+  inReadings      Json?           @map("in_readings")
+  outCondition    AssetCondition? @map("out_condition")
+  inCondition     AssetCondition? @map("in_condition")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  rental      Rental            @relation(fields: [tenantId, rentalId], references: [tenantId, id], onDelete: Cascade)
+  bookingItem BookingItem       @relation(fields: [tenantId, bookingItemId], references: [tenantId, id], onDelete: Restrict)
+  asset       Asset?            @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Restrict)
+  resource    BookableResource? @relation(fields: [tenantId, resourceId], references: [tenantId, id], onDelete: Restrict)
+  balance     InventoryBalance? @relation(fields: [tenantId, balanceId], references: [tenantId, id], onDelete: Restrict)
+
+  inspections Inspection[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, rentalId])
+  @@index([tenantId, assetId])
+  @@map("rental_items")
+}
+
+/// [tenant] A later return time agreed during the rental. Append-only.
+model RentalExtension {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  rentalId      String   @map("rental_id") @db.Uuid
+  previousDueAt DateTime @map("previous_due_at") @db.Timestamptz(6)
+  newDueAt      DateTime @map("new_due_at") @db.Timestamptz(6)
+  priceDelta    Decimal  @map("price_delta") @db.Decimal(12, 2)
+  /// The quotes the difference was worked out from.
+  snapshot      Json
+  reason        String   @default("")
+  chargeId      String?  @map("charge_id") @db.Uuid
+  createdById   String?  @map("created_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rental Rental @relation(fields: [tenantId, rentalId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, rentalId, createdAt])
+  @@map("rental_extensions")
+}
+
+enum RentalChargeType {
+  EXTENSION
+  LATE_FEE
+  DAMAGE
+  MISSING_ITEM
+  SERVICE
+}
+
+enum RentalChargeStatus {
+  /// Owed. Collecting it is Phase 8.
+  PENDING
+  WAIVED
+}
+
+/// [tenant] Money owed on top of the booking's stored price.
+model RentalCharge {
+  id           String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String             @map("tenant_id") @db.Uuid
+  rentalId     String             @map("rental_id") @db.Uuid
+  type         RentalChargeType
+  description  String
+  amount       Decimal            @db.Decimal(12, 2)
+  status       RentalChargeStatus @default(PENDING)
+  waivedReason String             @default("") @map("waived_reason")
+  waivedById   String?            @map("waived_by_id") @db.Uuid
+  createdById  String?            @map("created_by_id") @db.Uuid
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  rental             Rental              @relation(fields: [tenantId, rentalId], references: [tenantId, id], onDelete: Cascade)
+  damage             DamageReport?
+  paymentAllocations PaymentAllocation[]
+  depositMovements   DepositMovement[]
+  refunds            Refund[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, rentalId])
+  @@map("rental_charges")
+}
+
+enum ContractStatus {
+  ISSUED
+  ACKNOWLEDGED
+  /// Replaced by a newer one before anyone acknowledged it.
+  VOID
+}
+
+/// [tenant] A rental agreement generated for a booking, as a stored PDF.
+model RentalContract {
+  id                String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String         @map("tenant_id") @db.Uuid
+  bookingId         String         @map("booking_id") @db.Uuid
+  number            String
+  templateId        String         @map("template_id") @db.Uuid
+  templateVersion   Int            @map("template_version")
+  documentId        String         @map("document_id") @db.Uuid
+  status            ContractStatus @default(ISSUED)
+  acknowledgedAt    DateTime?      @map("acknowledged_at") @db.Timestamptz(6)
+  /// Who acknowledged, how, recorded by whom, and the checksum of what they saw.
+  acknowledgment    Json?
+  signatureProvider String         @default("none") @map("signature_provider")
+  signatureRef      String?        @map("signature_ref")
+  createdById       String?        @map("created_by_id") @db.Uuid
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  booking  Booking          @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict)
+  template DocumentTemplate @relation(fields: [tenantId, templateId], references: [tenantId, id], onDelete: Restrict)
+  document Document         @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, documentId])
+  @@index([tenantId, bookingId, createdAt])
+  @@map("rental_contracts")
+}
+
+enum InspectionType {
+  CHECK_OUT
+  CHECK_IN
+}
+
+enum InspectionResult {
+  OK
+  ISSUE
+  NOT_APPLICABLE
+}
+
+/// [tenant] What was seen when a unit was handed over or taken back.
+model Inspection {
+  id            String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String          @map("tenant_id") @db.Uuid
+  rentalId      String          @map("rental_id") @db.Uuid
+  rentalItemId  String          @map("rental_item_id") @db.Uuid
+  assetId       String?         @map("asset_id") @db.Uuid
+  type          InspectionType
+  condition     AssetCondition?
+  notes         String          @default("")
+  performedById String?         @map("performed_by_id") @db.Uuid
+  performedAt   DateTime        @map("performed_at") @db.Timestamptz(6)
+
+  rental     Rental     @relation(fields: [tenantId, rentalId], references: [tenantId, id], onDelete: Cascade)
+  rentalItem RentalItem @relation(fields: [tenantId, rentalItemId], references: [tenantId, id], onDelete: Cascade)
+  asset      Asset?     @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Restrict)
+
+  items   InspectionItem[]
+  photos  InspectionPhoto[]
+  damages DamageReport[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, rentalId])
+  @@index([tenantId, assetId, performedAt])
+  @@map("inspections")
+}
+
+model InspectionItem {
+  id           String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String           @map("tenant_id") @db.Uuid
+  inspectionId String           @map("inspection_id") @db.Uuid
+  label        String
+  result       InspectionResult
+  notes        String           @default("")
+  sortOrder    Int              @default(0) @map("sort_order")
+
+  inspection Inspection @relation(fields: [tenantId, inspectionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, inspectionId])
+  @@map("inspection_items")
+}
+
+model InspectionPhoto {
+  id           String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String @map("tenant_id") @db.Uuid
+  inspectionId String @map("inspection_id") @db.Uuid
+  documentId   String @map("document_id") @db.Uuid
+
+  inspection Inspection @relation(fields: [tenantId, inspectionId], references: [tenantId, id], onDelete: Cascade)
+  document   Document   @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, documentId])
+  @@index([tenantId, inspectionId])
+  @@map("inspection_photos")
+}
+
+enum DamageSeverity {
+  MINOR
+  MODERATE
+  MAJOR
+  TOTAL_LOSS
+}
+
+enum DamageStatus {
+  REPORTED
+  RESOLVED
+}
+
+/// [tenant] Damage found at return. Repair work is Phase 10.
+model DamageReport {
+  id            String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  rentalId      String         @map("rental_id") @db.Uuid
+  inspectionId  String         @map("inspection_id") @db.Uuid
+  assetId       String?        @map("asset_id") @db.Uuid
+  severity      DamageSeverity
+  description   String
+  estimatedCost Decimal?       @map("estimated_cost") @db.Decimal(12, 2)
+  chargeId      String?        @map("charge_id") @db.Uuid
+  status        DamageStatus   @default(REPORTED)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rental              Rental               @relation(fields: [tenantId, rentalId], references: [tenantId, id], onDelete: Cascade)
+  inspection          Inspection           @relation(fields: [tenantId, inspectionId], references: [tenantId, id], onDelete: Cascade)
+  asset               Asset?               @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Restrict)
+  charge              RentalCharge?        @relation(fields: [tenantId, chargeId], references: [tenantId, id], onDelete: Restrict)
+  maintenanceRequests MaintenanceRequest[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, chargeId])
+  @@index([tenantId, rentalId])
+  @@index([tenantId, assetId, createdAt])
+  @@map("damage_reports")
+}
+
+// ---------------------------------------------------------------------------
+// Financial (Phase 8)
+// ---------------------------------------------------------------------------
+
+enum HandoverPayment {
+  /// Nothing has to be paid first.
+  NONE
+  /// The security deposit must be collected.
+  DEPOSIT
+  /// The rental charges and the security deposit must be paid.
+  FULL
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  E_WALLET
+  CARD_TERMINAL
+  ONLINE
+}
+
+enum PaymentStatus {
+  /// Recorded, but the money is not confirmed: a transfer to verify, or an online payment in progress.
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum PaymentTarget {
+  /// The rental charges of the booking.
+  BOOKING
+  /// The refundable security deposit.
+  DEPOSIT
+  /// One extra charge of the rental: late fee, damage, extension, and so on.
+  CHARGE
+}
+
+enum DepositMovementType {
+  COLLECTED
+  DEDUCTED
+  REFUNDED
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum LedgerAccountType {
+  ASSET
+  LIABILITY
+  REVENUE
+  EXPENSE
+}
+
+/// [tenant] Money received, or expected, for a booking. Never edited once it
+/// has succeeded: a mistake is corrected by a refund.
+model Payment {
+  id            String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String        @map("tenant_id") @db.Uuid
+  bookingId     String        @map("booking_id") @db.Uuid
+  customerId    String        @map("customer_id") @db.Uuid
+  branchId      String        @map("branch_id") @db.Uuid
+  method        PaymentMethod
+  /// "manual" for money taken by staff; otherwise the gateway adapter's key.
+  provider      String        @default("manual")
+  /// The gateway's own identifier for this payment.
+  providerRef   String?       @map("provider_ref")
+  checkoutUrl   String?       @map("checkout_url")
+  amount        Decimal       @db.Decimal(12, 2)
+  currency      String        @db.Char(3)
+  status        PaymentStatus
+  /// What staff typed: a transfer reference, a terminal slip number.
+  reference     String        @default("")
+  note          String        @default("")
+  failureReason String        @default("") @map("failure_reason")
+  receivedAt    DateTime?     @map("received_at") @db.Timestamptz(6)
+  recordedById  String?       @map("recorded_by_id") @db.Uuid
+  verifiedById  String?       @map("verified_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant           Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  booking          Booking             @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict)
+  customer         Customer            @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  branch           Branch              @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  allocations      PaymentAllocation[]
+  refunds          Refund[]
+  receipt          Receipt?
+  depositMovements DepositMovement[]
+
+  @@unique([tenantId, id])
+  @@unique([provider, providerRef])
+  @@index([tenantId, bookingId])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, branchId, receivedAt])
+  @@map("payments")
+}
+
+/// [tenant] What a payment is for. The parts of a payment add up to its amount.
+model PaymentAllocation {
+  id         String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String        @map("tenant_id") @db.Uuid
+  paymentId  String        @map("payment_id") @db.Uuid
+  targetType PaymentTarget @map("target_type")
+  chargeId   String?       @map("charge_id") @db.Uuid
+  amount     Decimal       @db.Decimal(12, 2)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  payment Payment       @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  charge  RentalCharge? @relation(fields: [tenantId, chargeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, paymentId])
+  @@index([tenantId, chargeId])
+  @@map("payment_allocations")
+}
+
+/// [tenant] Append-only history of a booking's security deposit. What is
+/// held is collected minus deducted minus refunded; it is never stored.
+model DepositMovement {
+  id          String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String              @map("tenant_id") @db.Uuid
+  bookingId   String              @map("booking_id") @db.Uuid
+  type        DepositMovementType
+  amount      Decimal             @db.Decimal(12, 2)
+  /// COLLECTED: the payment that brought it in.
+  paymentId   String?             @map("payment_id") @db.Uuid
+  /// DEDUCTED: the extra charge it paid. Null: the booking's rental charges.
+  chargeId    String?             @map("charge_id") @db.Uuid
+  /// REFUNDED: the refund that paid it out.
+  refundId    String?             @map("refund_id") @db.Uuid
+  reason      String              @default("")
+  createdById String?             @map("created_by_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  booking Booking       @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict)
+  charge  RentalCharge? @relation(fields: [tenantId, chargeId], references: [tenantId, id], onDelete: Restrict)
+  payment Payment?      @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  refund  Refund?       @relation(fields: [tenantId, refundId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, bookingId])
+  @@index([tenantId, type, createdAt])
+  @@map("deposit_movements")
+}
+
+/// [tenant] Money paid back to a customer: part of a payment, or the deposit.
+model Refund {
+  id            String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String        @map("tenant_id") @db.Uuid
+  bookingId     String        @map("booking_id") @db.Uuid
+  /// The payment being reversed. Optional only for a deposit paid back by hand.
+  paymentId     String?       @map("payment_id") @db.Uuid
+  targetType    PaymentTarget @map("target_type")
+  chargeId      String?       @map("charge_id") @db.Uuid
+  amount        Decimal       @db.Decimal(12, 2)
+  currency      String        @db.Char(3)
+  method        PaymentMethod
+  provider      String        @default("manual")
+  providerRef   String?       @map("provider_ref")
+  status        RefundStatus
+  reason        String
+  reference     String        @default("")
+  failureReason String        @default("") @map("failure_reason")
+  createdById   String?       @map("created_by_id") @db.Uuid
+  processedAt   DateTime?     @map("processed_at") @db.Timestamptz(6)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  booking          Booking           @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict)
+  payment          Payment?          @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  charge           RentalCharge?     @relation(fields: [tenantId, chargeId], references: [tenantId, id], onDelete: Restrict)
+  depositMovements DepositMovement[]
+
+  @@unique([tenantId, id])
+  @@unique([provider, providerRef])
+  @@index([tenantId, bookingId])
+  @@index([tenantId, paymentId])
+  @@index([tenantId, status, createdAt])
+  @@map("refunds")
+}
+
+/// [tenant] The chart of accounts. A fixed set is created for each business.
+model LedgerAccount {
+  id        String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String            @map("tenant_id") @db.Uuid
+  code      String
+  name      String
+  type      LedgerAccountType
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  lines  LedgerLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@map("ledger_accounts")
+}
+
+/// [tenant] One side of a double-entry posting. Lines that share `entryId`
+/// form one entry, whose debits equal its credits. Append-only.
+model LedgerLine {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  entryId     String   @map("entry_id") @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  debit       Decimal  @default(0) @db.Decimal(14, 2)
+  credit      Decimal  @default(0) @db.Decimal(14, 2)
+  currency    String   @db.Char(3)
+  /// What caused the posting: PAYMENT, REFUND, DEPOSIT_DEDUCTION.
+  sourceType  String   @map("source_type")
+  sourceId    String   @map("source_id") @db.Uuid
+  bookingId   String?  @map("booking_id") @db.Uuid
+  branchId    String?  @map("branch_id") @db.Uuid
+  description String
+  postedAt    DateTime @default(now()) @map("posted_at") @db.Timestamptz(6)
+
+  tenant  Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  account LedgerAccount @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, entryId])
+  @@index([tenantId, accountId, postedAt])
+  @@index([tenantId, postedAt])
+  @@index([tenantId, sourceType, sourceId])
+  @@map("financial_ledger")
+}
+
+/// [tenant] A numbered acknowledgment of one payment, with its PDF.
+model Receipt {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  paymentId  String   @map("payment_id") @db.Uuid
+  number     String
+  documentId String   @map("document_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  payment  Payment  @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  document Document @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, paymentId])
+  @@unique([tenantId, number])
+  @@unique([tenantId, documentId])
+  @@map("receipts")
+}
+
+/// [tenant] Gapless numbering per business, for receipts. The row is locked
+/// while a number is taken.
+model TenantCounter {
+  tenantId String @map("tenant_id") @db.Uuid
+  name     String
+  value    Int    @default(0)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, name])
+  @@map("tenant_counters")
+}
+
+/// [tenant] Remembers the answer to a money-moving request, so that sending
+/// it again does nothing new.
+model IdempotencyKey {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  key         String
+  /// The operation the key was used for.
+  scope       String
+  requestHash String   @map("request_hash")
+  response    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+/// [platform] Every gateway notification received, once. Reached only with
+/// the platform connection: a notification arrives before its tenant is known.
+model WebhookEvent {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  provider    String
+  eventId     String    @map("event_id")
+  type        String
+  tenantId    String?   @map("tenant_id") @db.Uuid
+  payload     Json
+  /// PROCESSED, IGNORED, or FAILED.
+  outcome     String    @default("RECEIVED")
+  detail      String    @default("")
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+
+  @@unique([provider, eventId])
+  @@index([receivedAt])
+  @@map("webhook_events")
+}
+
+// ---------------------------------------------------------------------------
+// Public site and customer portal (Phase 9)
+// ---------------------------------------------------------------------------
+
+enum StoreImageKind {
+  LOGO
+  BANNER
+  PRODUCT
+}
+
+/// A picture shown on the public site. Unlike a document, anyone may see it,
+/// but it is still served through a link the API signs.
+model StoreImage {
+  id           String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String         @map("tenant_id") @db.Uuid
+  kind         StoreImageKind
+  productId    String?        @map("product_id") @db.Uuid
+  status       DocumentStatus @default(PENDING)
+  storageKey   String         @unique @map("storage_key")
+  fileName     String         @map("file_name")
+  mimeType     String         @map("mime_type")
+  sizeBytes    Int            @map("size_bytes")
+  altText      String         @default("") @map("alt_text")
+  sortOrder    Int            @default(0) @map("sort_order")
+  uploadedById String?        @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  readyAt      DateTime?      @map("ready_at") @db.Timestamptz(6)
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product RentalProduct? @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, kind, productId, sortOrder])
+  @@index([status, createdAt])
+  @@map("store_images")
+}
+
+/// A domain of the business's own that shows its public site. It counts only
+/// once the business has proved control of it with a DNS record.
+model TenantDomain {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  domain            String    @unique @db.Citext
+  verificationToken String    @map("verification_token")
+  verifiedAt        DateTime? @map("verified_at") @db.Timestamptz(6)
+  lastCheckedAt     DateTime? @map("last_checked_at") @db.Timestamptz(6)
+  lastCheckError    String    @default("") @map("last_check_error")
+  createdById       String?   @map("created_by_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
+  @@map("tenant_domains")
+}
+
+model CustomerAddress {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  customerId  String   @map("customer_id") @db.Uuid
+  label       String   @default("")
+  addressLine String   @map("address_line")
+  city        String   @default("")
+  province    String   @default("")
+  postalCode  String   @default("") @map("postal_code")
+  country     String   @default("PH") @db.Char(2)
+  isDefault   Boolean  @default(false) @map("is_default")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, customerId])
+  @@map("customer_addresses")
+}
+
+enum CustomerRequestType {
+  CANCELLATION
+  RESCHEDULE
+  EXTENSION
+  SUPPORT
+}
+
+enum CustomerRequestStatus {
+  OPEN
+  RESOLVED
+  DECLINED
+  WITHDRAWN
+}
+
+/// Something a customer asked for through the portal. A request changes
+/// nothing by itself: staff carry it out with the usual tools and answer it.
+model CustomerRequest {
+  id                String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String                @map("tenant_id") @db.Uuid
+  customerId        String                @map("customer_id") @db.Uuid
+  bookingId         String?               @map("booking_id") @db.Uuid
+  type              CustomerRequestType
+  status            CustomerRequestStatus @default(OPEN)
+  message           String
+  requestedStartsAt DateTime?             @map("requested_starts_at") @db.Timestamptz(6)
+  requestedEndsAt   DateTime?             @map("requested_ends_at") @db.Timestamptz(6)
+  response          String                @default("")
+  handledById       String?               @map("handled_by_id") @db.Uuid
+  handledAt         DateTime?             @map("handled_at") @db.Timestamptz(6)
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade)
+  booking  Booking? @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, customerId, createdAt])
+  @@index([tenantId, bookingId])
+  @@map("customer_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Maintenance (Phase 10)
+// ---------------------------------------------------------------------------
+
+enum MaintenancePriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum MaintenanceRequestStatus {
+  OPEN
+  /// A work order has been raised for it.
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+enum MaintenanceSource {
+  MANUAL
+  DAMAGE_REPORT
+  SCHEDULE
+}
+
+/// [tenant] Something wrong with one asset or resource that somebody reported.
+/// Work is done on a work order, not here.
+model MaintenanceRequest {
+  id             String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String                   @map("tenant_id") @db.Uuid
+  number         String
+  branchId       String                   @map("branch_id") @db.Uuid
+  assetId        String?                  @map("asset_id") @db.Uuid
+  resourceId     String?                  @map("resource_id") @db.Uuid
+  source         MaintenanceSource        @default(MANUAL)
+  damageReportId String?                  @map("damage_report_id") @db.Uuid
+  title          String
+  description    String                   @default("")
+  priority       MaintenancePriority      @default(NORMAL)
+  status         MaintenanceRequestStatus @default(OPEN)
+  /// Why it was rejected, or what was done.
+  resolution     String                   @default("")
+  reportedById   String?                  @map("reported_by_id") @db.Uuid
+  closedById     String?                  @map("closed_by_id") @db.Uuid
+  closedAt       DateTime?                @map("closed_at") @db.Timestamptz(6)
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant       Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch       Branch                 @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  asset        Asset?                 @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Restrict)
+  resource     BookableResource?      @relation(fields: [tenantId, resourceId], references: [tenantId, id], onDelete: Restrict)
+  damageReport DamageReport?          @relation(fields: [tenantId, damageReportId], references: [tenantId, id], onDelete: Restrict)
+  workOrders   MaintenanceWorkOrder[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, branchId, status])
+  @@index([tenantId, assetId])
+  @@index([tenantId, resourceId])
+  @@index([tenantId, damageReportId])
+  @@map("maintenance_requests")
+}
+
+enum WorkOrderType {
+  REPAIR
+  PREVENTIVE
+  INSPECTION
+  CLEANING
+}
+
+enum WorkOrderStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum WorkOrderOutcome {
+  /// The unit can be booked again.
+  RETURNED_TO_SERVICE
+  /// Work is finished but the unit is still not fit to rent out.
+  STILL_OUT_OF_SERVICE
+  /// The asset was written off.
+  RETIRED
+}
+
+/// [tenant] A piece of maintenance work on one asset or resource. While it
+/// keeps the unit out of service the unit cannot be allocated: the planned
+/// window is held by a BLOCK allocation, and the unit's own status says so
+/// from the moment work starts.
+model MaintenanceWorkOrder {
+  id             String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String              @map("tenant_id") @db.Uuid
+  number         String
+  branchId       String              @map("branch_id") @db.Uuid
+  assetId        String?             @map("asset_id") @db.Uuid
+  resourceId     String?             @map("resource_id") @db.Uuid
+  requestId      String?             @map("request_id") @db.Uuid
+  scheduleId     String?             @map("schedule_id") @db.Uuid
+  type           WorkOrderType       @default(REPAIR)
+  status         WorkOrderStatus     @default(SCHEDULED)
+  priority       MaintenancePriority @default(NORMAL)
+  title          String
+  instructions   String              @default("")
+  /// False for work done without taking the unit off the floor.
+  outOfService   Boolean             @default(true) @map("out_of_service")
+  assignedToId   String?             @map("assigned_to_id") @db.Uuid
+  plannedStart   DateTime            @map("planned_start") @db.Timestamptz(6)
+  plannedEnd     DateTime            @map("planned_end") @db.Timestamptz(6)
+  /// The BLOCK allocation that keeps the planned window out of booking.
+  blockId        String?             @unique @map("block_id") @db.Uuid
+  startedAt      DateTime?           @map("started_at") @db.Timestamptz(6)
+  completedAt    DateTime?           @map("completed_at") @db.Timestamptz(6)
+  outcome        WorkOrderOutcome?
+  /// What the unit's status was before work started, to put it back.
+  statusBefore   String?             @map("status_before")
+  conditionAfter AssetCondition?     @map("condition_after")
+  workDone       String              @default("") @map("work_done")
+  cancelReason   String              @default("") @map("cancel_reason")
+  createdById    String?             @map("created_by_id") @db.Uuid
+  completedById  String?             @map("completed_by_id") @db.Uuid
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant    Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch               @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  asset     Asset?               @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Restrict)
+  resource  BookableResource?    @relation(fields: [tenantId, resourceId], references: [tenantId, id], onDelete: Restrict)
+  request   MaintenanceRequest?  @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Restrict)
+  schedule  MaintenanceSchedule? @relation(fields: [tenantId, scheduleId], references: [tenantId, id], onDelete: Restrict)
+  block     BookingAllocation?   @relation(fields: [blockId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "maintenance_work_orders_block_fkey")
+  costs     MaintenanceCost[]
+  photos    MaintenancePhoto[]
+  documents Document[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, status, plannedStart])
+  @@index([tenantId, branchId, status])
+  @@index([tenantId, assetId, createdAt])
+  @@index([tenantId, resourceId, createdAt])
+  @@index([tenantId, assignedToId, status])
+  @@index([tenantId, requestId])
+  @@index([tenantId, scheduleId])
+  @@map("maintenance_work_orders")
+}
+
+enum MaintenanceCostType {
+  LABOR
+  PARTS
+  EXTERNAL
+  OTHER
+}
+
+/// [tenant] One expense of a work order.
+model MaintenanceCost {
+  id          String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String              @map("tenant_id") @db.Uuid
+  workOrderId String              @map("work_order_id") @db.Uuid
+  type        MaintenanceCostType
+  description String
+  amount      Decimal             @db.Decimal(12, 2)
+  createdById String?             @map("created_by_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workOrder MaintenanceWorkOrder @relation(fields: [tenantId, workOrderId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, workOrderId])
+  @@map("maintenance_costs")
+}
+
+enum MaintenancePhotoStage {
+  BEFORE
+  AFTER
+}
+
+/// [tenant] A photograph taken before or after the work.
+model MaintenancePhoto {
+  id          String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String                @map("tenant_id") @db.Uuid
+  workOrderId String                @map("work_order_id") @db.Uuid
+  documentId  String                @map("document_id") @db.Uuid
+  stage       MaintenancePhotoStage
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workOrder MaintenanceWorkOrder @relation(fields: [tenantId, workOrderId], references: [tenantId, id], onDelete: Cascade)
+  document  Document             @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, documentId])
+  @@index([tenantId, workOrderId])
+  @@map("maintenance_photos")
+}
+
+/// [tenant] Preventive maintenance that comes round every so many days for
+/// one asset or resource. The worker raises a work order when it falls due.
+model MaintenanceSchedule {
+  id              String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String        @map("tenant_id") @db.Uuid
+  assetId         String?       @map("asset_id") @db.Uuid
+  resourceId      String?       @map("resource_id") @db.Uuid
+  title           String
+  instructions    String        @default("")
+  type            WorkOrderType @default(PREVENTIVE)
+  intervalDays    Int           @map("interval_days")
+  /// How long the work takes, to plan the window.
+  durationMinutes Int           @default(120) @map("duration_minutes")
+  outOfService    Boolean       @default(true) @map("out_of_service")
+  /// The work order is raised this many days before the due date.
+  leadDays        Int           @default(7) @map("lead_days")
+  nextDueOn       DateTime      @map("next_due_on") @db.Date
+  lastDoneOn      DateTime?     @map("last_done_on") @db.Date
+  active          Boolean       @default(true)
+  createdById     String?       @map("created_by_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  asset      Asset?                 @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Cascade)
+  resource   BookableResource?      @relation(fields: [tenantId, resourceId], references: [tenantId, id], onDelete: Cascade)
+  workOrders MaintenanceWorkOrder[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, active, nextDueOn])
+  @@index([tenantId, assetId])
+  @@index([tenantId, resourceId])
+  @@map("maintenance_schedules")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (Phase 10)
+// ---------------------------------------------------------------------------
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  IN_APP
+}
+
+enum NotificationStatus {
+  /// Waiting to be sent, or to be tried again.
+  PENDING
+  SENT
+  /// Given up after the last attempt.
+  FAILED
+  /// Not sent on purpose: the reason is in last_error.
+  SKIPPED
+}
+
+enum NotificationAudience {
+  /// Someone who works at the business.
+  STAFF
+  CUSTOMER
+}
+
+/// One message to one person through one channel. Written in the same
+/// transaction as the thing it reports, then delivered by the worker. A null
+/// tenant is a message from the platform itself.
+model Notification {
+  id            String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String?              @map("tenant_id") @db.Uuid
+  event         String
+  channel       NotificationChannel
+  audience      NotificationAudience
+  userId        String?              @map("user_id") @db.Uuid
+  customerId    String?              @map("customer_id") @db.Uuid
+  /// Email address or phone number. Empty for in-app messages.
+  recipient     String               @default("")
+  subject       String
+  body          String
+  /// A path inside the web application that the message is about.
+  link          String               @default("")
+  entityType    String               @default("") @map("entity_type")
+  entityId      String?              @map("entity_id") @db.Uuid
+  /// Stops the same message being written twice.
+  dedupeKey     String               @map("dedupe_key")
+  status        NotificationStatus   @default(PENDING)
+  attempts      Int                  @default(0)
+  nextAttemptAt DateTime             @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  lastError     String               @default("") @map("last_error")
+  sentAt        DateTime?            @map("sent_at") @db.Timestamptz(6)
+  readAt        DateTime?            @map("read_at") @db.Timestamptz(6)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  logs     NotificationLog[]
+  user     User?             @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "notifications_user_fkey")
+  customer Customer?         @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction, map: "notifications_customer_fkey")
+
+  @@unique([dedupeKey])
+  @@index([status, nextAttemptAt])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, userId, channel, readAt])
+  @@index([tenantId, customerId, channel, createdAt])
+  @@index([tenantId, entityType, entityId])
+  @@map("notifications")
+}
+
+/// One attempt to deliver a notification. Append-only.
+model NotificationLog {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String?  @map("tenant_id") @db.Uuid
+  notificationId String   @map("notification_id") @db.Uuid
+  attempt        Int
+  ok             Boolean
+  /// What the provider answered, or the error. Never the message itself.
+  detail         String   @default("")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([notificationId, attempt])
+  @@index([tenantId, createdAt])
+  @@map("notification_logs")
+}
+
+/// [tenant] A business's own wording for one event on one channel. Events
+/// without a row use the wording built into the application.
+model NotificationTemplate {
+  id          String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String              @map("tenant_id") @db.Uuid
+  event       String
+  channel     NotificationChannel
+  subject     String
+  body        String
+  updatedById String?             @map("updated_by_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, event, channel])
+  @@map("notification_templates")
+}
+
+/// [tenant] A switch for one event on one channel: for the whole business
+/// (no user), or one staff member's own choice.
+model NotificationPreference {
+  id        String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String              @map("tenant_id") @db.Uuid
+  userId    String?             @map("user_id") @db.Uuid
+  event     String
+  channel   NotificationChannel
+  enabled   Boolean
+  updatedAt DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "notification_preferences_user_fkey")
+
+  @@index([tenantId, userId])
+  @@map("notification_preferences")
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@rentflow/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../../infrastructure/scripts/dev-node-app.mjs",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@rentflow/config": "workspace:*",
+    "@rentflow/database": "workspace:*",
+    "@rentflow/types": "workspace:*",
+    "bullmq": "catalog:",
+    "nodemailer": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@types/nodemailer": "catalog:"
+  }
+}

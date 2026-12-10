@@ -1,0 +1,165 @@
+import { Injectable } from '@nestjs/common';
+import { planFeatures } from '@rentflow/database';
+import {
+  isPermissionKey,
+  type AuthContext,
+  type FeatureKey,
+  type PermissionKey,
+  type RoleSummary,
+} from '@rentflow/types';
+import { PlatformPrismaService } from '../database/platform-prisma.service.js';
+import type { Principal } from '../http/request-context.js';
+import { TokenService } from './token.service.js';
+
+export interface ResolvedSession {
+  principal: Principal;
+  context: AuthContext;
+}
+
+/**
+ * Turns a session ID into who the caller is and what they may do, reading the
+ * current state from the database. Nothing here is cached or taken from the
+ * token, so revocation, suspension, and role changes apply on the next request.
+ */
+@Injectable()
+export class PrincipalService {
+  constructor(
+    private readonly platform: PlatformPrismaService,
+    private readonly tokens: TokenService,
+  ) {}
+
+  /** Returns undefined when the session is unknown, revoked, expired, or its user is disabled. */
+  async resolve(sessionId: string): Promise<ResolvedSession | undefined> {
+    const db = this.platform.client;
+    const session = await db.session.findUnique({
+      where: { id: sessionId },
+      select: {
+        id: true,
+        tenantId: true,
+        revokedAt: true,
+        expiresAt: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            status: true,
+            isPlatformAdmin: true,
+            emailVerifiedAt: true,
+          },
+        },
+      },
+    });
+    if (!session || session.revokedAt || session.expiresAt <= new Date()) return undefined;
+    if (session.user.status !== 'ACTIVE') return undefined;
+
+    const memberships = await db.tenantMembership.findMany({
+      where: { userId: session.user.id, status: 'ACTIVE', tenant: { status: { not: 'ARCHIVED' } } },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        tenant: {
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            currency: true,
+            timezone: true,
+            status: true,
+            subscription: { select: { status: true, plan: { select: { features: true } } } },
+          },
+        },
+        branches: { select: { branchId: true } },
+      },
+    });
+
+    // The session's tenant counts only while the membership and the tenant are
+    // both active. Otherwise the session continues with no tenant at all. A
+    // business awaiting approval or suspended is still listed, so the app can
+    // say why there is nothing to work in.
+    const active = memberships.find(
+      (membership) =>
+        membership.tenant.id === session.tenantId && membership.tenant.status === 'ACTIVE',
+    );
+    const features: FeatureKey[] = active?.tenant.subscription
+      ? planFeatures(active.tenant.subscription.plan)
+      : [];
+    const subscriptionStatus = active?.tenant.subscription?.status ?? null;
+    const restricted = active?.branches.map((entry) => entry.branchId) ?? [];
+    const branchIds = active && restricted.length > 0 ? restricted : null;
+
+    let roles: RoleSummary[] = [];
+    let permissions: PermissionKey[] = [];
+    if (active) {
+      const assigned = await db.userRole.findMany({
+        where: { membershipId: active.id, tenantId: active.tenant.id },
+        select: {
+          role: {
+            select: {
+              id: true,
+              key: true,
+              name: true,
+              permissions: { select: { permission: { select: { key: true } } } },
+            },
+          },
+        },
+      });
+      roles = assigned.map(({ role }) => ({ id: role.id, key: role.key, name: role.name }));
+      permissions = [
+        ...new Set(
+          assigned.flatMap(({ role }) => role.permissions.map((entry) => entry.permission.key)),
+        ),
+      ].filter(isPermissionKey);
+    }
+
+    const principal: Principal = {
+      userId: session.user.id,
+      sessionId: session.id,
+      email: session.user.email,
+      emailVerified: session.user.emailVerifiedAt !== null,
+      isPlatformAdmin: session.user.isPlatformAdmin,
+      tenantId: active?.tenant.id ?? null,
+      membershipId: active?.id ?? null,
+      permissions: new Set(permissions),
+      subscriptionStatus,
+      features: new Set(features),
+      branchIds,
+    };
+
+    const context: AuthContext = {
+      sessionId: session.id,
+      user: {
+        id: session.user.id,
+        email: session.user.email,
+        firstName: session.user.firstName,
+        lastName: session.user.lastName,
+        emailVerified: principal.emailVerified,
+        isPlatformAdmin: principal.isPlatformAdmin,
+      },
+      tenant: active
+        ? {
+            id: active.tenant.id,
+            slug: active.tenant.slug,
+            name: active.tenant.name,
+            currency: active.tenant.currency,
+            timezone: active.tenant.timezone,
+          }
+        : null,
+      roles,
+      permissions: permissions.sort(),
+      memberships: memberships.map(({ tenant }) => ({
+        tenantId: tenant.id,
+        tenantSlug: tenant.slug,
+        tenantName: tenant.name,
+        tenantStatus: tenant.status,
+      })),
+      subscriptionStatus,
+      features,
+      branchIds,
+      csrfToken: this.tokens.csrfTokenFor(session.id),
+    };
+
+    return { principal, context };
+  }
+}

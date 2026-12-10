@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: ci-postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      # S3-compatible object storage, for the document and agreement tests.
+      storage:
+        image: rustfs/rustfs:latest
+        env:
+          RUSTFS_ACCESS_KEY: ci-storage
+          RUSTFS_SECRET_KEY: ci-only-storage-secret
+        ports:
+          - 9000:9000
+
+    # Throwaway credentials for the job's own service containers.
+    env:
+      NODE_ENV: test
+      LOG_LEVEL: silent
+      APP_URL: http://localhost:3000
+      CORS_ORIGINS: http://localhost:3000
+      NEXT_PUBLIC_API_URL: http://localhost:4100
+      DATABASE_URL: postgresql://rentflow_app:ci-app@localhost:5432/rentflow
+      DATABASE_PLATFORM_URL: postgresql://rentflow_platform:ci-platform@localhost:5432/rentflow
+      DATABASE_MIGRATION_URL: postgresql://rentflow_migrator:ci-migrator@localhost:5432/rentflow
+      REDIS_URL: redis://localhost:6379
+      # Throwaway values for the CI job only.
+      JWT_ACCESS_SECRET: ci-only-access-secret-0123456789abcdef0123
+      CSRF_SECRET: ci-only-csrf-secret-0123456789abcdef012345
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: rentflow-ci
+      S3_ACCESS_KEY_ID: ci-storage
+      S3_SECRET_ACCESS_KEY: ci-only-storage-secret
+      S3_FORCE_PATH_STYLE: 'true'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create database roles
+        env:
+          PGPASSWORD: ci-postgres
+          POSTGRES_USER: postgres
+          PGHOST: localhost
+          DB_MIGRATOR_PASSWORD: ci-migrator
+          DB_APP_PASSWORD: ci-app
+          DB_PLATFORM_PASSWORD: ci-platform
+        run: sh infrastructure/docker/postgres/init-roles.sh
+
+      - name: Apply migrations
+        run: pnpm db:deploy
+
+      - name: Seed reference data (permissions and system roles)
+        run: pnpm db:seed
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Integration tests
+        run: pnpm test:integration
+
+      - name: Build
+        run: pnpm build

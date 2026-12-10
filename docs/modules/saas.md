@@ -1,0 +1,97 @@
+# SaaS administration and subscriptions
+
+Phase 3. How RentFlow bills the businesses that use it, limits what each may use, and lets platform administrators manage them.
+
+## Who can do what
+
+| Actor                                              | Reaches                                                     | Guard                                                                            |
+| -------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Platform administrator (`users.is_platform_admin`) | `/api/v1/platform/*`, web `/admin`                          | `@PlatformAdminOnly()` on the controller class. Tenant permissions do not apply. |
+| Business member                                    | `/api/v1/business`, `/branches`, `/billing`, web `/app/...` | `@RequirePermissions(...)`: `settings.*`, `branches.*`, `billing.*`.             |
+
+There is no HTTP route that creates a platform administrator. The first one comes from the server:
+
+```
+PLATFORM_ADMIN_EMAIL=… PLATFORM_ADMIN_PASSWORD=… pnpm --filter @rentflow/api platform-admin
+```
+
+It creates the user, or promotes an existing user (no password needed in that case). Both write an audit entry.
+
+## Plans are data
+
+`subscription_plans` holds every plan: prices (monthly, annual; `NULL` means priced by agreement), trial days, limits (`NULL` means unlimited), and a list of feature keys. `pnpm db:seed` creates Starter ₱999, Basic ₱1,999, Professional ₱3,999, and Enterprise (custom) **only if they do not exist**; after that an administrator owns them and the seed never overwrites them.
+
+Nothing about a plan is written in the web application. It reads plans, limits, and usage from the API and displays them.
+
+Feature keys (`packages/types/src/saas.ts`): `custom_roles`, `audit_log`, `ai_assistant`, `advanced_reports`, `api_access`, `custom_domain`. Only the first two gate anything today; the others are reserved for the phases that build those features.
+
+## Enforcement (all in the API)
+
+| Rule                                      | Where                                                                                | Response                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------- |
+| User limit: members + pending invitations | `EntitlementsService.assertCanAddUser`, on invitation create                         | 409 `PLAN_LIMIT_REACHED`    |
+| Branch limit: active branches             | `assertCanAddBranch`, on create and reactivate                                       | 409 `PLAN_LIMIT_REACHED`    |
+| Feature not in plan                       | `@RequireFeature(key)` in `AuthGuard`                                                | 403 `FEATURE_NOT_IN_PLAN`   |
+| Subscription cancelled or expired         | `AuthGuard`, every state-changing tenant route unless `@AllowInactiveSubscription()` | 402 `SUBSCRIPTION_INACTIVE` |
+| Business pending, suspended, or archived  | `PrincipalService`: the session has no tenant                                        | 403 `NO_TENANT_CONTEXT`     |
+
+Limit checks take a transaction-scoped advisory lock per tenant (`lockEntitlements`), so simultaneous requests cannot both take the last slot. Plan changes take the same lock.
+
+A pending invitation holds a seat. Accepting it therefore never needs a new check.
+
+Storage and bookings-per-month limits are stored and shown but not enforced yet: nothing consumes them until Phases 6 and 7. `tenant_usage` is not a table; users and branches are counted from the records themselves.
+
+## Subscription lifecycle
+
+States: `TRIALING`, `ACTIVE`, `PAST_DUE` (still usable), `CANCELLED`, `EXPIRED` (read-only).
+
+Registration creates a trial on the platform's default plan, a default branch (`MAIN`), and a settings row, in the same transaction as the tenant. With "require approval" on, the tenant starts `PENDING` and its trial restarts when approved.
+
+`runBillingCycle` (`packages/database/src/saas/cycle.ts`) is the only thing that moves a subscription with time. The worker runs it hourly on the `billing` queue; an administrator can run it on demand. It is safe to repeat.
+
+1. Period ended: if cancellation was requested → `CANCELLED`. Otherwise start the next period, apply a pending downgrade (only if usage still fits), and issue an invoice due in `invoiceDueDays`.
+2. An open invoice past its due date → `PAST_DUE`.
+3. Past due longer than `gracePeriodDays` → `EXPIRED`.
+
+Owners are emailed when an invoice is issued, and when the subscription becomes past due, expires, or is cancelled.
+
+Recording a payment that leaves no overdue invoice returns `PAST_DUE` or `EXPIRED` to `ACTIVE`.
+
+### Plan changes by the business
+
+| Situation                                   | Result                                                                                                                                                            |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| In trial                                    | Switches now; the trial continues; no invoice                                                                                                                     |
+| Dearer plan, or same price moving to annual | Applies now: new period from today, invoice issued, unused share of what was **paid** for the old period credited; an unpaid invoice for the old period is voided |
+| Cheaper plan                                | Scheduled for the period end; can be withdrawn                                                                                                                    |
+| Subscription ended                          | Starts a new period now with an invoice                                                                                                                           |
+
+Usage must fit the target plan. Hidden, inactive, and by-agreement plans are refused; an administrator sets those directly (`PUT /platform/tenants/:id/subscription`), which issues no invoice.
+
+## Invoices and payments
+
+- Amounts are `NUMERIC(12,2)`, computed once with `Prisma.Decimal`, rounded half-up. The API sends them as strings.
+- A database trigger makes invoice amounts, number, and period immutable. `total = subtotal + tax` is a CHECK constraint.
+- `subscription_payments` is append-only (trigger). The paid amount is always the sum of payments; it is not stored on the invoice.
+- Payments are recorded by an administrator (cash or bank transfer). Each carries a client-generated `idempotencyKey` with a unique index: a retry records nothing. The invoice row is locked, so concurrent payments cannot exceed the balance. Partial payments are allowed; overpayment is refused.
+- An invoice can be voided only while open and unpaid.
+- Invoice numbers come from a sequence the tenant database role cannot use: `INV-<year>-<6 digits>`. Gaps are possible (a rolled-back transaction); numbers are never reused.
+
+## Database access
+
+Tenant code reads its own subscription, invoices, and payments through row-level security, and **cannot write** them: `rentflow_app` has no INSERT/UPDATE/DELETE on `subscription_plans`, `subscriptions`, `invoices`, `invoice_lines`, `subscription_payments`, and no access at all to `platform_settings`. On `tenants` it may update only `name`, `currency`, `timezone`.
+
+The few changes a business makes to its own subscription (change plan, cancel, resume) run on the platform connection for the tenant of the authenticated session.
+
+## Branches and branch restriction
+
+A business has one default branch, which cannot be deactivated. Branch codes are unique per business. `membership_branches` restricts a member to listed branches; no rows means every branch. The restriction is in the session (`branchIds`) and already limits which branches the member sees; later phases apply it to bookings, inventory, and payments.
+
+## Not built in this phase
+
+- Online payment of subscription invoices (gateway adapters are Phase 8).
+- Charging for extra users, branches, or storage: an administrator can grant extras, but they are not priced or invoiced.
+- Credit carried forward when a proration credit exceeds the new invoice (the invoice is floored at zero).
+- BIR-compliant invoice format. These invoices are internal billing records.
+- Support tickets, custom domains, logo and branding upload, notification preferences, MFA.
+- Multi-currency platform totals: the dashboard sums only invoices and plans in `DEFAULT_CURRENCY`.
