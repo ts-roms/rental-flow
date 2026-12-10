@@ -545,6 +545,14 @@ describe('SaaS administration and subscriptions', () => {
       const offered: PlanInfo[] = (await owner.get('/billing/plans').expect(200)).body.data;
       expect(offered.map((p) => p.key)).not.toContain(hidden.key);
 
+      // The pricing page needs no session and shows the same public plans, never a hidden one.
+      const listed: PlanInfo[] = (await new Browser(t).get('/public/plans').expect(200)).body.data;
+      expect(listed.map((p) => p.key)).toEqual(
+        expect.arrayContaining(['STARTER', 'BASIC', 'PROFESSIONAL']),
+      );
+      expect(listed.map((p) => p.key)).not.toContain(hidden.key);
+      expect(listed.every((p) => p.isPublic && p.isActive)).toBe(true);
+
       const sneaky = await owner.post('/billing/change-plan', {
         planId: hidden.id,
         interval: 'MONTHLY',

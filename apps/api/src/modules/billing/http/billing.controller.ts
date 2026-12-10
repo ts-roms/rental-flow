@@ -7,12 +7,29 @@ import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
 import {
   AllowInactiveSubscription,
   CurrentPrincipal,
+  Public,
   RateLimit,
   RequirePermissions,
 } from '../../../common/security/decorators.js';
 import { BillingService } from '../application/billing.service.js';
 
 const CHANGES = { name: 'billing-change', by: 'user', limit: 20, windowSeconds: 3600 } as const;
+
+const PRICING = { name: 'public-plans', by: 'ip', limit: 120, windowSeconds: 60 } as const;
+
+@ApiTags('Public site')
+@Controller('public/plans')
+export class PublicPlansController {
+  constructor(private readonly billing: BillingService) {}
+
+  @Get()
+  @Public()
+  @RateLimit(PRICING)
+  @ApiOperation({ summary: 'The plans offered to new businesses, for the pricing page.' })
+  list(): Promise<PlanInfo[]> {
+    return this.billing.publicPlans();
+  }
+}
 
 @ApiTags('Billing')
 @Controller('billing')
