@@ -35,14 +35,21 @@ import { useSignedInPortal } from './account-shell';
 import { ContactInstead, QuotePanel } from './booking-panel';
 import { bookingBlocker, JoinForm, VerifyEmailPrompt } from './portal-session';
 import { useStore } from './store-context';
+import { StoreImage } from './store-image';
+import { PageHeading, toneOf } from './store-ui';
 import { useStoreQuote, type OfferRequest } from './use-offer';
 
 function Loading() {
   return (
-    <div role="status" aria-label="Loading checkout" className="flex flex-col gap-4">
-      <Skeleton className="h-8 w-48" />
-      <Skeleton className="h-40 w-full" />
-      <Skeleton className="h-40 w-full" />
+    <div role="status" aria-label="Loading checkout" className="flex flex-col gap-6">
+      <Skeleton className="h-9 w-48" />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8">
+        <div className="flex flex-col gap-6">
+          <Skeleton className="h-56 w-full rounded-2xl" />
+          <Skeleton className="h-56 w-full rounded-2xl" />
+        </div>
+        <Skeleton className="order-first h-80 w-full rounded-2xl lg:order-none" />
+      </div>
     </div>
   );
 }
@@ -55,15 +62,15 @@ function Policies() {
     { title: 'Cancellation policy', text: info.cancellationPolicy },
   ];
   return (
-    <Card>
+    <Card className="rounded-2xl">
       <CardHeader>
-        <CardTitle>Policies</CardTitle>
+        <CardTitle className="text-lg font-bold">Policies</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {policies.map((policy) => (
           <section key={policy.title} aria-label={policy.title} className="flex flex-col gap-1">
-            <h3 className="text-sm font-medium">{policy.title}</h3>
-            <p className="max-h-40 overflow-y-auto whitespace-pre-line break-words text-sm text-muted-foreground">
+            <h3 className="text-sm font-semibold">{policy.title}</h3>
+            <p className="max-h-40 overflow-y-auto whitespace-pre-line break-words rounded-lg bg-muted/50 px-3 py-2 text-sm leading-relaxed text-muted-foreground">
               {policy.text || `${info.name} has not written one.`}
             </p>
           </section>
@@ -149,38 +156,10 @@ function BookingForm({
   const priced = quote.data !== undefined && quote.data.issues.length === 0;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Your booking</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <DetailList>
-              <Detail label="Product">
-                {selection.quantity > 1 ? `${selection.quantity.toLocaleString()} × ` : ''}
-                {product.name}
-                {variant ? ` (${variant.name})` : ''}
-              </Detail>
-              <Detail label="Branch">{branch?.name ?? '—'}</Detail>
-              <Detail label="When">
-                {formatPeriod(selection.startsAt, selection.endsAt, timezone)}
-              </Detail>
-            </DetailList>
-            <TimezoneNote timezone={timezone} className="mt-2" />
-            <p className="mt-3 text-sm">
-              <Link
-                href={changeHref}
-                className="rounded font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Change this
-              </Link>
-            </p>
-          </CardContent>
-        </Card>
-
         {blocker === 'join' ? (
-          <Card>
+          <Card className="rounded-2xl">
             <CardContent className="pt-5">
               <JoinForm />
             </CardContent>
@@ -199,9 +178,9 @@ function BookingForm({
           <>
             <Policies />
             <form onSubmit={onSubmit} noValidate>
-              <Card>
+              <Card className="rounded-2xl">
                 <CardHeader>
-                  <CardTitle>Confirm</CardTitle>
+                  <CardTitle className="text-lg font-bold">Confirm</CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
                   {errors.root?.message && <Alert variant="danger">{errors.root.message}</Alert>}
@@ -246,6 +225,7 @@ function BookingForm({
                   <div>
                     <SubmitButton
                       size="lg"
+                      className="h-11 w-full text-base sm:w-auto"
                       pending={isSubmitting || isSubmitSuccessful}
                       disabled={!priced}
                     >
@@ -259,12 +239,52 @@ function BookingForm({
         )}
       </div>
 
-      <Card className="min-w-0 lg:sticky lg:top-4">
-        <CardHeader>
-          <CardTitle>Price</CardTitle>
+      {/* What is being booked: first on a phone, alongside on a wide screen. */}
+      <Card className="order-first min-w-0 rounded-2xl shadow-raised lg:sticky lg:top-24 lg:order-none lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto scrollbar-thin">
+        <CardHeader className="border-b border-border">
+          <CardTitle className="text-lg font-bold">Your booking</CardTitle>
         </CardHeader>
-        <CardContent>
-          <QuotePanel state={quote} />
+        <CardContent className="flex flex-col gap-5 pt-5">
+          <div className="flex items-start gap-4">
+            <StoreImage
+              path={product.imagePath}
+              alt=""
+              ratio="aspect-square"
+              tone={toneOf(product.category.id)}
+              className="w-20 shrink-0 rounded-xl"
+            />
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                {product.category.name}
+              </p>
+              <p className="break-words font-semibold leading-snug">
+                {selection.quantity > 1 ? `${selection.quantity.toLocaleString()} × ` : ''}
+                {product.name}
+                {variant ? ` (${variant.name})` : ''}
+              </p>
+            </div>
+          </div>
+          <div>
+            <DetailList>
+              <Detail label="Branch">{branch?.name ?? '—'}</Detail>
+              <Detail label="When">
+                {formatPeriod(selection.startsAt, selection.endsAt, timezone)}
+              </Detail>
+            </DetailList>
+            <TimezoneNote timezone={timezone} className="mt-2" />
+            <p className="mt-3 text-sm">
+              <Link
+                href={changeHref}
+                className="rounded font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Change this
+              </Link>
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 border-t border-border pt-4">
+            <h3 className="text-sm font-semibold">Price</h3>
+            <QuotePanel state={quote} />
+          </div>
         </CardContent>
       </Card>
     </div>
@@ -290,7 +310,12 @@ export function Checkout() {
     enabled: selection !== null,
   });
 
-  const heading = <h1 className="text-2xl font-semibold tracking-tight">Checkout</h1>;
+  const heading = (
+    <PageHeading
+      title="Checkout"
+      description="Check your booking, read the policies, and send it to the business."
+    />
+  );
   const nothing = (
     <>
       {heading}

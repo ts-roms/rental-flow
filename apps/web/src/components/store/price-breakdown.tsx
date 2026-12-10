@@ -163,9 +163,11 @@ export function PriceBreakdownList({
         />
       </div>
 
-      <div className="flex items-baseline justify-between gap-4 pt-3">
-        <dt className="text-base font-semibold">{totalLabel}</dt>
-        <dd className="text-xl font-semibold tabular-nums">{money(b.totalPayable)}</dd>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-4">
+        <dt className="text-base font-bold">{totalLabel}</dt>
+        <dd className="text-2xl font-bold tracking-tight tabular-nums text-primary">
+          {money(b.totalPayable)}
+        </dd>
       </div>
     </dl>
   );

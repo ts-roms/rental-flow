@@ -3,6 +3,13 @@
 import { ApiError } from '@rentflow/sdk';
 import type { PortalProfile, PortalSession } from '@rentflow/types';
 import { Alert, Button, Card, CardContent, Skeleton } from '@rentflow/ui';
+import {
+  Bell,
+  CalendarDays,
+  LayoutDashboard,
+  MessageCircleQuestion,
+  UserRound,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
@@ -16,6 +23,7 @@ import {
   VerifyEmailPrompt,
 } from './portal-session';
 import { useStore } from './store-context';
+import { initialsOf } from './store-ui';
 
 /**
  * Sends a signed-out visitor to the store's sign-in page, to come back to the
@@ -68,11 +76,11 @@ export function usePortal(): PortalValue {
 const NOTIFICATIONS_PATH = '/account/notifications';
 
 const NAV = [
-  { path: '/account', label: 'Overview', exact: true },
-  { path: '/account/bookings', label: 'Bookings', exact: false },
-  { path: '/account/requests', label: 'Requests', exact: false },
-  { path: NOTIFICATIONS_PATH, label: 'Notifications', exact: false },
-  { path: '/account/profile', label: 'Profile', exact: false },
+  { path: '/account', label: 'Overview', exact: true, icon: LayoutDashboard },
+  { path: '/account/bookings', label: 'Bookings', exact: false, icon: CalendarDays },
+  { path: '/account/requests', label: 'Requests', exact: false, icon: MessageCircleQuestion },
+  { path: NOTIFICATIONS_PATH, label: 'Notifications', exact: false, icon: Bell },
+  { path: '/account/profile', label: 'Profile', exact: false, icon: UserRound },
 ] as const;
 
 function AccountNav() {
@@ -80,25 +88,30 @@ function AccountNav() {
   const current = inner(usePathname());
   const unread = usePortalUnread().data?.unread ?? 0;
   return (
-    // Scrolls sideways on a narrow phone instead of wrapping or overflowing the page.
-    <nav aria-label="Account" className="-mx-4 overflow-x-auto border-b border-border px-4">
-      <ul className="flex min-w-max gap-1">
+    // A row that scrolls within itself on a phone; a column beside the page on a wide screen.
+    <nav
+      aria-label="Account"
+      className="-mx-4 min-w-0 overflow-x-auto px-4 pb-1 scrollbar-thin sm:-mx-6 sm:px-6 lg:sticky lg:top-24 lg:mx-0 lg:overflow-visible lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-3 lg:shadow-card"
+    >
+      <ul className="flex min-w-max gap-1.5 lg:min-w-0 lg:flex-col lg:gap-0.5">
         {NAV.map((item) => {
           const active = item.exact
             ? current === item.path
             : current === item.path || current.startsWith(`${item.path}/`);
+          const Icon = item.icon;
           return (
             <li key={item.path}>
               <Link
                 href={href(item.path)}
                 aria-current={active ? 'page' : undefined}
-                className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                className={`flex items-center gap-2.5 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:rounded-lg lg:border-transparent lg:px-3 lg:py-2.5 ${
                   active
-                    ? 'border-primary text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                    ? 'border-transparent bg-secondary font-semibold text-secondary-foreground'
+                    : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground lg:bg-transparent'
                 }`}
               >
-                {item.label}
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                <span className="lg:flex-1">{item.label}</span>
                 {item.path === NOTIFICATIONS_PATH && unread > 0 && (
                   <span className="rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold leading-none text-primary-foreground tabular-nums">
                     {unread > 99 ? '99+' : unread}
@@ -110,16 +123,24 @@ function AccountNav() {
           );
         })}
       </ul>
+      <div className="mt-3 hidden border-t border-border px-1 pt-3 lg:block">
+        <StoreSignOutButton />
+      </div>
     </nav>
   );
 }
 
 function AccountSkeleton() {
   return (
-    <div role="status" aria-label="Loading your account" className="flex flex-col gap-4">
-      <Skeleton className="h-8 w-56" />
-      <Skeleton className="h-10 w-full" />
-      <Skeleton className="h-40 w-full" />
+    <div role="status" aria-label="Loading your account" className="flex flex-col gap-6">
+      <Skeleton className="h-20 w-full rounded-2xl" />
+      <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
+        <Skeleton className="h-10 w-full rounded-2xl lg:h-64" />
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-9 w-56" />
+          <Skeleton className="h-40 w-full rounded-2xl" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -159,10 +180,19 @@ export function AccountShell({ children }: { children: ReactNode }) {
   }
 
   const session = portal.data;
+  const who = session.customer
+    ? `${session.customer.firstName} ${session.customer.lastName}`
+    : session.user.email;
   const heading = (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className="text-2xl font-semibold tracking-tight">Your account</p>
+    <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5">
+      <span
+        aria-hidden="true"
+        className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-base font-bold text-secondary-foreground"
+      >
+        {initialsOf(who)}
+      </span>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <p className="text-xl font-bold tracking-tight">Your account</p>
         <p className="text-sm text-muted-foreground">
           With {info.name}, signed in as <span className="break-all">{session.user.email}</span>
         </p>
@@ -174,7 +204,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
     return (
       <>
         {heading}
-        <Card>
+        <Card className="rounded-2xl">
           <CardContent className="flex flex-col gap-4 pt-5">
             {session.join === 'VERIFY_EMAIL' ? (
               <VerifyEmailPrompt session={session} />
@@ -193,14 +223,18 @@ export function AccountShell({ children }: { children: ReactNode }) {
   return (
     <PortalContext.Provider value={{ session, customer: session.customer }}>
       {heading}
-      <AccountNav />
-      {!session.user.emailVerified && <VerifyEmailPrompt session={session} />}
-      {session.customer.blocked && (
-        <Alert variant="danger" title="This account cannot make new bookings">
-          {session.cannotBookReason ?? `Contact ${info.name} for help.`}
-        </Alert>
-      )}
-      {children}
+      <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
+        <AccountNav />
+        <div className="flex min-w-0 flex-col gap-6">
+          {!session.user.emailVerified && <VerifyEmailPrompt session={session} />}
+          {session.customer.blocked && (
+            <Alert variant="danger" title="This account cannot make new bookings">
+              {session.cannotBookReason ?? `Contact ${info.name} for help.`}
+            </Alert>
+          )}
+          {children}
+        </div>
+      </div>
     </PortalContext.Provider>
   );
 }

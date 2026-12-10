@@ -15,6 +15,7 @@ import { safeStorePath } from '@/lib/store';
 import { portalKeys } from '@/lib/store-keys';
 import { parsePage } from '@/lib/url-state';
 import { useStore } from './store-context';
+import { PageHeading } from './store-ui';
 
 const PAGE_SIZE = 10;
 
@@ -79,26 +80,28 @@ export function AccountNotifications() {
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight">Your notifications</h1>
-          <p className="text-sm text-muted-foreground">
+      <PageHeading
+        title="Your notifications"
+        description={
+          <>
             Messages from {info.name} about your bookings, payments and rentals. You can choose
             which reminders you get on your{' '}
             <TextLink href={href('/account/profile')}>profile</TextLink>.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          disabled={!unread || readAll.isPending}
-          onClick={() => readAll.mutate()}
-        >
-          {readAll.isPending && <Spinner />}
-          Mark all as read
-        </Button>
-      </div>
+          </>
+        }
+        action={
+          <Button
+            variant="outline"
+            disabled={!unread || readAll.isPending}
+            onClick={() => readAll.mutate()}
+          >
+            {readAll.isPending && <Spinner />}
+            Mark all as read
+          </Button>
+        }
+      />
 
-      <Card>
+      <Card className="overflow-hidden rounded-2xl">
         <PagedList
           query={messages}
           subject="your notifications"

@@ -80,10 +80,10 @@ export function AvailabilityCalendar({
   const statusOf = new Map(calendar.data?.days.map((day) => [day.date, day.status]));
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
       <div className="flex items-center justify-between gap-2">
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label="Previous month"
           disabled={first <= thisMonth}
@@ -91,11 +91,11 @@ export function AvailabilityCalendar({
         >
           <ChevronLeft aria-hidden="true" />
         </Button>
-        <p className="text-sm font-semibold" aria-live="polite">
+        <p className="text-sm font-bold tracking-tight" aria-live="polite">
           {formatMonth(first)}
         </p>
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label="Next month"
           disabled={first >= lastMonth}
@@ -129,7 +129,7 @@ export function AvailabilityCalendar({
             <span
               key={day}
               aria-hidden="true"
-              className="pb-1 text-center text-xs font-medium text-muted-foreground"
+              className="pb-1 text-center text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground"
             >
               {day}
             </span>
@@ -148,9 +148,9 @@ export function AvailabilityCalendar({
                 aria-pressed={chosen}
                 aria-label={`${formatLongDate(dateKey)}: ${STATUS_LABELS[status]}`}
                 onClick={() => onPick(dateKey)}
-                className={`flex aspect-square items-center justify-center rounded-md border text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed ${
+                className={`flex aspect-square items-center justify-center rounded-lg border text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed ${
                   chosen
-                    ? 'border-primary bg-primary text-primary-foreground'
+                    ? 'border-primary bg-primary font-bold text-primary-foreground shadow-sm'
                     : STATUS_CLASSES[status]
                 }`}
               >
@@ -161,12 +161,15 @@ export function AvailabilityCalendar({
         </div>
       )}
 
-      <ul aria-label="Legend" className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs">
+      <ul
+        aria-label="Legend"
+        className="flex flex-wrap gap-x-3 gap-y-1.5 border-t border-border pt-3 text-xs"
+      >
         {LEGEND.map((status) => (
           <li key={status} className="flex items-center gap-1.5 text-muted-foreground">
             <span
               aria-hidden="true"
-              className={`inline-block size-3 rounded-sm border ${STATUS_CLASSES[status].replace(/hover:\S+/g, '')}`}
+              className={`inline-block size-3 rounded border ${STATUS_CLASSES[status].replace(/hover:\S+/g, '')}`}
             />
             {STATUS_LABELS[status]}
           </li>

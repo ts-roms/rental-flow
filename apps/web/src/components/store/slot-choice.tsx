@@ -66,7 +66,7 @@ export function SlotChoice({ slug, productId, branchId, date, value, onChange }:
     return (
       <div role="status" aria-label="Loading the slots" className="grid grid-cols-2 gap-2">
         {Array.from({ length: 6 }, (_, index) => (
-          <Skeleton key={index} className="h-9 w-full" />
+          <Skeleton key={index} className="h-10 w-full rounded-lg" />
         ))}
       </div>
     );
@@ -90,7 +90,7 @@ export function SlotChoice({ slug, productId, branchId, date, value, onChange }:
   const { slots, timezone, closedReason } = day.data;
   if (closedReason || slots.length === 0) {
     return (
-      <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
+      <p className="rounded-lg border border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">
         {closedReason ?? 'Nothing can be booked on this day.'}
       </p>
     );
@@ -116,11 +116,11 @@ export function SlotChoice({ slug, productId, branchId, date, value, onChange }:
                 aria-pressed={chosen}
                 aria-label={`${time}${free ? '' : ', taken'}`}
                 onClick={() => onChange(nextRange(slots, index, value))}
-                className={`w-full rounded-md border px-2 py-2 text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`w-full rounded-lg border px-2 py-2.5 text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background ${
                   chosen
-                    ? 'border-primary bg-primary text-primary-foreground'
+                    ? 'border-primary bg-primary text-primary-foreground shadow-sm'
                     : free
-                      ? 'border-border bg-background hover:bg-muted'
+                      ? 'border-border bg-card hover:border-primary/40 hover:bg-secondary'
                       : 'cursor-not-allowed border-border bg-muted text-muted-foreground line-through opacity-60'
                 }`}
               >

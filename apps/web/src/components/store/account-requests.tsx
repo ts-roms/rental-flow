@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { portalKeys } from '@/lib/store-keys';
 import { RequestDialog, RequestList } from './requests';
 import { useStore } from './store-context';
+import { PageHeading } from './store-ui';
 
 export function AccountRequests() {
   const { slug, info } = useStore();
@@ -21,18 +22,13 @@ export function AccountRequests() {
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight">Your requests</h1>
-          <p className="text-sm text-muted-foreground">
-            Questions and requests you sent to {info.name}, with their answers. To change or cancel
-            a booking, open the booking.
-          </p>
-        </div>
-        {ask}
-      </div>
+      <PageHeading
+        title="Your requests"
+        description={`Questions and requests you sent to ${info.name}, with their answers. To change or cancel a booking, open the booking.`}
+        action={ask}
+      />
 
-      <Card>
+      <Card className="overflow-hidden rounded-2xl">
         {requests.isPending ? (
           <RowsSkeleton label="Loading your requests" />
         ) : requests.isError ? (

@@ -1,35 +1,51 @@
 'use client';
 
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState } from '@rentflow/ui';
+import { Card, EmptyState } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { PackageOpen } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarCheck,
+  Clock,
+  type LucideIcon,
+  Mail,
+  MapPin,
+  PackageOpen,
+  Phone,
+  ScrollText,
+  Tag,
+} from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ErrorState } from '@/components/data-state';
 import { api } from '@/lib/api';
-import { addressLine, openingHours } from '@/lib/store';
+import { addressLine, openingHours, storeImageUrl } from '@/lib/store';
 import { storeKeys } from '@/lib/store-keys';
 import { PRODUCT_GRID, ProductCard, ProductGridSkeleton } from './product-card';
 import { useStore } from './store-context';
-import { StoreImage } from './store-image';
+import { FOCUS_RING, IconTile, StoreMark, TEXT_LINK, toneOf } from './store-ui';
 
 const HOME_PRODUCTS = { pageSize: 8, sort: 'newest' as const };
 
 function Section({
   title,
+  lead,
   id,
   action,
   children,
 }: {
   title: string;
+  lead?: string;
   id?: string;
   action?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-label={title} className="flex scroll-mt-6 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+    <section id={id} aria-label={title} className="flex scroll-mt-24 flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+          {lead && <p className="text-sm text-muted-foreground sm:text-base">{lead}</p>}
+        </div>
         {action}
       </div>
       {children}
@@ -37,23 +53,43 @@ function Section({
   );
 }
 
-function Policy({ title, text }: { title: string; text: string }) {
-  if (!text) return null;
+function InfoCard({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  children: ReactNode;
+}) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="whitespace-pre-line break-words text-sm text-muted-foreground">{text}</p>
-      </CardContent>
+    <Card className="flex min-w-0 flex-col gap-4 rounded-2xl p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <IconTile>
+          <Icon />
+        </IconTile>
+        <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+      </div>
+      {children}
     </Card>
   );
 }
 
+function Policy({ title, text }: { title: string; text: string }) {
+  if (!text) return null;
+  return (
+    <InfoCard icon={ScrollText} title={title}>
+      <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
+        {text}
+      </p>
+    </InfoCard>
+  );
+}
+
 const phoneHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
-const textLink =
-  'rounded font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+const plural = (count: number, one: string) =>
+  `${count.toLocaleString()} ${one}${count === 1 ? '' : 's'}`;
 
 export function StoreHome() {
   const { slug, info, href } = useStore();
@@ -67,50 +103,122 @@ export function StoreHome() {
   const address = addressLine([info.addressLine, info.city, info.province]);
   const hasPolicies = Boolean(info.bookingPolicy || info.rentalPolicy || info.cancellationPolicy);
   const hasContact = Boolean(address || info.contactPhone || info.contactEmail);
+  const heroFocus =
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar';
 
   return (
     <>
-      <section aria-label={info.name} className="flex flex-col gap-5">
-        {info.bannerPath && (
-          <StoreImage
-            path={info.bannerPath}
-            alt=""
-            ratio="aspect-[16/9] sm:aspect-[3/1]"
-            eager
-            className="rounded-lg"
-          />
+      {/* Dark in both themes: over the business's banner when it has one, over the brand colours when not. */}
+      <section
+        aria-label={info.name}
+        className="relative isolate overflow-hidden rounded-3xl bg-sidebar text-sidebar-foreground shadow-raised"
+      >
+        {info.bannerPath ? (
+          <>
+            {/* The banner is decoration behind the name; a missing one leaves the plain background. */}
+            <img
+              src={storeImageUrl(info.bannerPath)}
+              alt=""
+              decoding="async"
+              className="absolute inset-0 -z-20 size-full object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 -z-10 bg-linear-to-t from-black/85 via-black/55 to-black/30"
+            />
+          </>
+        ) : (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-24 -top-32 -z-10 size-96 rounded-full bg-sidebar-marker/30 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-40 -left-24 -z-10 size-96 rounded-full bg-sidebar-accent/70 blur-3xl"
+            />
+          </>
         )}
-        <div className="flex flex-col gap-3">
-          <h1 className="text-3xl font-semibold tracking-tight">{info.name}</h1>
-          {info.tagline && <p className="text-lg text-muted-foreground">{info.tagline}</p>}
-          <div>
-            <Button asChild size="lg">
-              <Link href={href('/products')}>
-                {info.onlineBooking ? 'Browse and book' : 'Browse products'}
-              </Link>
-            </Button>
+        <div className="flex flex-col items-start gap-6 px-6 py-12 sm:px-10 sm:py-16 lg:px-14 lg:py-20">
+          <StoreMark
+            name={info.name}
+            logoPath={info.logoPath}
+            className="size-14 rounded-2xl text-xl"
+          />
+          <div className="flex max-w-2xl flex-col gap-3">
+            <h1 className="break-words text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+              {info.name}
+            </h1>
+            {info.tagline && (
+              <p className="text-lg text-white/80 text-pretty sm:text-xl">{info.tagline}</p>
+            )}
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href={href('/products')}
+              className={`inline-flex h-11 items-center gap-2 rounded-lg bg-white px-6 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-white/90 ${heroFocus}`}
+            >
+              {info.onlineBooking ? 'Browse and book' : 'Browse products'}
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+            <a
+              href="#contact"
+              className={`inline-flex h-11 items-center rounded-lg px-5 text-sm font-semibold text-white ring-1 ring-inset ring-white/30 transition-colors hover:bg-white/10 ${heroFocus}`}
+            >
+              Contact and locations
+            </a>
+          </div>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/80">
+            <li className="flex items-center gap-2">
+              <CalendarCheck aria-hidden="true" className="size-4 shrink-0" />
+              {info.onlineBooking
+                ? 'Check availability and book online'
+                : 'Check availability and prices online'}
+            </li>
+            {info.branches.length > 0 && (
+              <li className="flex items-center gap-2">
+                <MapPin aria-hidden="true" className="size-4 shrink-0" />
+                {info.branches.length === 1
+                  ? (info.branches[0]?.name ?? '1 branch')
+                  : `${info.branches.length.toLocaleString()} branches`}
+              </li>
+            )}
+          </ul>
         </div>
       </section>
 
-      {info.about && (
-        <Section title="About us">
-          <p className="max-w-3xl whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
-            {info.about}
-          </p>
-        </Section>
-      )}
-
       {categories.length > 0 && (
-        <Section title="Categories">
-          <ul className="flex flex-wrap gap-2">
+        <Section title="Categories" lead="Choose what you are looking for.">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((category) => (
-              <li key={category.id}>
+              <li key={category.id} className="min-w-0">
                 <Link
                   href={href(`/products?category=${encodeURIComponent(category.slug)}`)}
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className={`group flex h-full items-center gap-4 rounded-2xl border border-border bg-card p-4 shadow-card transition hover:border-primary/40 hover:shadow-raised ${FOCUS_RING}`}
                 >
-                  {category.name}
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${toneOf(category.id)}`}
+                  >
+                    <Tag className="size-5" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="break-words font-semibold">{category.name}</span>
+                    {category.description && (
+                      <span className="line-clamp-2 text-sm text-muted-foreground">
+                        {category.description}
+                      </span>
+                    )}
+                    {category.productCount > 0 && (
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {plural(category.productCount, 'product')}
+                      </span>
+                    )}
+                  </span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                  />
                 </Link>
               </li>
             ))}
@@ -120,9 +228,14 @@ export function StoreHome() {
 
       <Section
         title="Products"
+        lead="The latest additions."
         action={
-          <Link href={href('/products')} className={`${textLink} text-sm`}>
+          <Link
+            href={href('/products')}
+            className={`${TEXT_LINK} inline-flex items-center gap-1 text-sm`}
+          >
             See all products
+            <ArrowRight aria-hidden="true" className="size-3.5" />
           </Link>
         }
       >
@@ -159,87 +272,107 @@ export function StoreHome() {
         )}
       </Section>
 
-      <Section title="Visit us">
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>{info.branches.length === 1 ? 'Location' : 'Locations'}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {info.branches.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {address || 'This business has not listed a location.'}
-                </p>
-              ) : (
-                <ul className="flex flex-col divide-y divide-border">
-                  {info.branches.map((branch) => {
-                    const where = addressLine([branch.addressLine, branch.city, branch.province]);
-                    return (
-                      <li
-                        key={branch.id}
-                        className="flex flex-col gap-0.5 py-3 text-sm first:pt-0 last:pb-0"
-                      >
-                        <span className="font-medium">{branch.name}</span>
-                        {where && <span className="text-muted-foreground">{where}</span>}
-                        {branch.phone && (
-                          <a href={phoneHref(branch.phone)} className={`${textLink} self-start`}>
-                            {branch.phone}
-                          </a>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Opening hours</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <dl className="flex flex-col gap-1.5 text-sm">
-                {openingHours(info.businessHours).map((row) => (
-                  <div key={row.day} className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">{row.day}</dt>
-                    <dd className="text-right font-medium tabular-nums">{row.hours}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-3 text-xs text-muted-foreground">
-                Times are in {info.timezone} time.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </Section>
-
-      {hasContact && (
-        <Section title="Contact" id="contact">
-          <Card>
-            <CardContent className="flex flex-col gap-1.5 pt-5 text-sm">
-              {address && <p>{address}</p>}
-              {info.contactPhone && (
-                <p>
-                  <a href={phoneHref(info.contactPhone)} className={textLink}>
-                    {info.contactPhone}
-                  </a>
-                </p>
-              )}
-              {info.contactEmail && (
-                <p className="break-all">
-                  <a href={`mailto:${info.contactEmail}`} className={textLink}>
-                    {info.contactEmail}
-                  </a>
-                </p>
-              )}
-            </CardContent>
+      {info.about && (
+        <Section title="About us">
+          <Card className="rounded-2xl p-6 sm:p-8">
+            <p className="max-w-3xl whitespace-pre-line break-words leading-relaxed text-muted-foreground">
+              {info.about}
+            </p>
           </Card>
         </Section>
       )}
 
+      <Section title="Visit us" id="contact">
+        <div className={`grid gap-4 md:grid-cols-2 ${hasContact ? 'lg:grid-cols-3' : ''}`}>
+          <InfoCard icon={MapPin} title={info.branches.length === 1 ? 'Location' : 'Locations'}>
+            {info.branches.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {address || 'This business has not listed a location.'}
+              </p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-border">
+                {info.branches.map((branch) => {
+                  const where = addressLine([branch.addressLine, branch.city, branch.province]);
+                  return (
+                    <li
+                      key={branch.id}
+                      className="flex flex-col gap-0.5 py-3 text-sm first:pt-0 last:pb-0"
+                    >
+                      <span className="font-medium">{branch.name}</span>
+                      {where && <span className="break-words text-muted-foreground">{where}</span>}
+                      {branch.phone && (
+                        <a href={phoneHref(branch.phone)} className={`${TEXT_LINK} self-start`}>
+                          {branch.phone}
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </InfoCard>
+
+          <InfoCard icon={Clock} title="Opening hours">
+            <dl className="flex flex-col gap-1.5 text-sm">
+              {openingHours(info.businessHours).map((row) => (
+                <div key={row.day} className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">{row.day}</dt>
+                  <dd className="text-right font-medium tabular-nums">{row.hours}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-xs text-muted-foreground">Times are in {info.timezone} time.</p>
+          </InfoCard>
+
+          {hasContact && (
+            <InfoCard icon={Phone} title="Contact">
+              <ul className="flex flex-col gap-3 text-sm">
+                {address && (
+                  <li className="flex items-start gap-2.5">
+                    <MapPin
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    />
+                    <span className="min-w-0 break-words">{address}</span>
+                  </li>
+                )}
+                {info.contactPhone && (
+                  <li className="flex items-start gap-2.5">
+                    <Phone
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    />
+                    <a href={phoneHref(info.contactPhone)} className={TEXT_LINK}>
+                      {info.contactPhone}
+                    </a>
+                  </li>
+                )}
+                {info.contactEmail && (
+                  <li className="flex items-start gap-2.5">
+                    <Mail
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    />
+                    <a
+                      href={`mailto:${info.contactEmail}`}
+                      className={`${TEXT_LINK} min-w-0 break-all`}
+                    >
+                      {info.contactEmail}
+                    </a>
+                  </li>
+                )}
+              </ul>
+            </InfoCard>
+          )}
+        </div>
+      </Section>
+
       {hasPolicies && (
-        <Section title="Policies" id="policies">
+        <Section
+          title="Policies"
+          id="policies"
+          lead={info.onlineBooking ? 'You are asked to accept these when you book.' : undefined}
+        >
           <div className="grid gap-4 lg:grid-cols-3">
             <Policy title="Booking" text={info.bookingPolicy} />
             <Policy title="Rental" text={info.rentalPolicy} />

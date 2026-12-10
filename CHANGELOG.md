@@ -4,6 +4,11 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — Public booking site redesign (2026-12-11)
+
+- The customer-facing site of each business (`/<slug>` and custom domains) has a new look that matches the staff dashboard and the landing page: a sticky header with a real menu on phones, a footer with contact details, opening hours and branches, a hero that uses the business's banner when it has one, category tiles, new product cards, a category column and removable filter chips in the catalogue, a sticky booking panel on the product page, a two-column checkout, sign-in and register pages branded for the business, and a customer portal with side navigation. A business without a logo gets a tile with its initials; a product without a picture gets a tinted placeholder.
+- No change to routes, queries, validation, permissions or the API. The browser end-to-end tests are unchanged.
+
 ### Added — Demo data for local development (2026-12-11)
 
 - `pnpm demo:seed` creates one demo business, "Demo Rentals", in the running development stack by calling the API: staff across the roles, customers, a catalogue for all three inventory models, about 70 bookings over the last three months and the next one, rentals out and overdue, payments, deposits, refunds, maintenance work and a published public site. Development only: it refuses production and any API that is not on a local host. See `docs/deployment/local-development.md`.
