@@ -4,6 +4,11 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Loading screens and motion (2026-12-11)
+
+- Each area (staff app, platform admin, public site, sign-in pages) has a route loading screen shaped like the page that is coming, and every `Suspense` boundary has the same placeholder as its fallback (`components/page-skeleton.tsx`).
+- Placeholders shimmer instead of pulsing. Pages ease in when the address changes, dialogs, menus, the search results and the notifications panel pop in, and toasts slide up. The styles are in `globals.css`; people who ask their device for less motion get none of it except the spinner.
+
 ### Changed — The public site is an Enterprise feature (2026-12-11)
 
 - New plan feature `public_site`. Without it a business's site address (and any custom domain) answers as if nothing were there, the customer portal with it, and the business cannot change the site's settings or pictures (`403 FEATURE_NOT_IN_PLAN`). The Public site page and menu entry say so.

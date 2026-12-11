@@ -100,7 +100,7 @@ export function NotificationBell() {
         <section
           id={panelId}
           aria-label="Latest notifications"
-          className="fixed inset-x-3 top-16 z-40 flex max-h-[min(32rem,calc(100dvh-5rem))] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-raised sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
+          className="fixed inset-x-3 top-16 z-40 flex max-h-[min(32rem,calc(100dvh-5rem))] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-raised animate-pop sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
         >
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
             <h2 className="text-sm font-semibold">Notifications</h2>

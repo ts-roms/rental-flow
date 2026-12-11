@@ -273,7 +273,7 @@ export function GlobalSearch({ className }: { className?: string }) {
           id={listId}
           role="listbox"
           aria-label="Search results"
-          className="absolute inset-x-0 top-full z-40 mt-2 max-h-[min(28rem,calc(100dvh-6rem))] overflow-y-auto rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-raised"
+          className="absolute inset-x-0 top-full z-40 mt-2 max-h-[min(28rem,calc(100dvh-6rem))] overflow-y-auto rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-raised animate-pop"
         >
           {groups.map((group) => (
             <div key={group.key} role="group" aria-label={group.label} className="py-1">

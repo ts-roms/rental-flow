@@ -91,7 +91,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={item.id}
             className={cn(
-              'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border bg-card px-4 py-3 text-sm text-card-foreground shadow-lg',
+              'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border bg-card px-4 py-3 text-sm text-card-foreground shadow-lg animate-toast',
               VARIANT_CLASSES[item.variant],
             )}
           >

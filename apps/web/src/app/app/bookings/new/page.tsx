@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
 import { NewBooking } from './new-booking';
+import { PageSkeleton } from '@/components/page-skeleton';
 
 export const metadata: Metadata = { title: 'New booking' };
 
@@ -16,7 +17,7 @@ export default function NewBookingPage() {
       />
       <RequirePermission permission="bookings.create">
         {/* The customer, branch, product, unit, and period can be prefilled through the query string. */}
-        <Suspense>
+        <Suspense fallback={<PageSkeleton />}>
           <NewBooking />
         </Suspense>
       </RequirePermission>
