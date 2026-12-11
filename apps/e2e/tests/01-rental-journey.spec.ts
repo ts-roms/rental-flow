@@ -583,6 +583,22 @@ test('19 checks out the rental', async () => {
   await owner.getByLabel('Condition', { exact: true }).selectOption({ label: 'Good' });
   await owner.getByLabel('Accessories (optional)').fill('Battery, Charger, Strap');
   await owner.getByLabel('Notes on the hand-over (optional)').fill('Checked with the customer.');
+
+  // A photograph of the item as it leaves. "Take photo" opens the camera on a
+  // phone; here the picture is handed to the same control directly.
+  await expect(owner.getByRole('button', { name: 'Take photo' })).toBeVisible();
+  await expect(owner.getByRole('button', { name: 'Upload photos' })).toBeVisible();
+  await owner.getByLabel(/^Take a photograph of /).setInputFiles({
+    name: 'handover.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await expect(owner.getByRole('img', { name: /handover\.png$/ })).toBeVisible();
+  await expect(main(owner)).toContainText('1 of 20 added');
+
   await owner.getByRole('button', { name: 'Hand over' }).click();
   const dialog = await openDialog(owner, `Hand over ${onlineReference}?`);
   await dialog.getByRole('button', { name: 'Hand over' }).click();
@@ -592,6 +608,8 @@ test('19 checks out the rental', async () => {
   await expect(owner.getByRole('heading', { name: onlineReference, level: 1 })).toBeVisible();
   await expect(main(owner)).toContainText('Out');
   await expect(main(owner)).toContainText('Condition: Good. With Battery, Charger, Strap');
+  // The photograph is kept with the hand-over.
+  await expect(main(owner)).toContainText('handover.png');
   await expect(owner.getByRole('link', { name: 'Take back' })).toBeVisible();
 
   await owner.goto('/app/rentals');

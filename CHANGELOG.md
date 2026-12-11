@@ -4,6 +4,10 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — Photographs at hand-over and return (2026-12-11)
+
+- The photograph control on each item at hand-over and at return has two buttons: **Take photo**, which opens the camera on a phone or tablet, and **Upload photos**, which picks existing pictures. Pictures added on the screen show as thumbnails before the hand-over or return is saved. Limits are unchanged (JPEG, PNG or WebP, 10 MB each, 20 per item).
+
 ### Added — Unpaid trials are removed for good after 30 days archived (2026-12-11)
 
 - A business archived after an unpaid trial is **deleted permanently** once it has stayed archived for **Remove archived unpaid trials after (days)** (Admin → Settings, default 30): every record, its stored files, and the sign-ins of people who belonged to nothing else, so the same email can register again. A business that ever paid a subscription invoice is never removed.
