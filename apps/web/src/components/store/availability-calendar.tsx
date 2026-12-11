@@ -38,6 +38,9 @@ const STATUS_CLASSES: Record<DayStatus, string> = {
 /** The chosen day keeps its status colour and gains a ring, so its status stays readable. */
 const CHOSEN_CLASSES = 'font-bold ring-2 ring-primary ring-offset-1 ring-offset-card';
 
+const LEGEND_BUTTON =
+  'flex items-center gap-1.5 rounded-md px-1.5 py-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50';
+
 const LEGEND: readonly DayStatus[] = ['FREE', 'LIMITED', 'FULL', 'CLOSED', 'PAST'];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** How far ahead the calendar can be turned. */
@@ -70,6 +73,8 @@ export function AvailabilityCalendar({
 }: AvailabilityCalendarProps) {
   const thisMonth = `${dateKeyOf(new Date(), timezone).slice(0, 7)}-01`;
   const [shown, setShown] = useState(selected ? `${selected.from.slice(0, 7)}-01` : thisMonth);
+  /** A status picked in the legend: days of any other status are dimmed. */
+  const [highlighted, setHighlighted] = useState<DayStatus | null>(null);
   const first = shown < thisMonth ? thisMonth : shown;
   const month = first.slice(0, 7);
   const lastMonth = addMonths(thisMonth, MONTHS_AHEAD);
@@ -151,7 +156,7 @@ export function AvailabilityCalendar({
                 aria-pressed={chosen}
                 aria-label={`${formatLongDate(dateKey)}: ${STATUS_LABELS[status]}`}
                 onClick={() => onPick(dateKey)}
-                className={`flex aspect-square items-center justify-center rounded-lg border text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed ${STATUS_CLASSES[status]} ${chosen ? CHOSEN_CLASSES : ''}`}
+                className={`flex aspect-square items-center justify-center rounded-lg border text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed ${STATUS_CLASSES[status]} ${chosen ? CHOSEN_CLASSES : ''} ${highlighted !== null && highlighted !== status && !chosen ? 'opacity-25' : ''}`}
               >
                 {Number(dateKey.slice(8))}
               </button>
@@ -162,23 +167,44 @@ export function AvailabilityCalendar({
 
       <ul
         aria-label="Legend"
-        className="flex flex-wrap gap-x-3 gap-y-1.5 border-t border-border pt-3 text-xs"
+        className="flex flex-wrap gap-x-1 gap-y-1 border-t border-border pt-3 text-xs"
       >
         {LEGEND.map((status) => (
-          <li key={status} className="flex items-center gap-1.5 text-muted-foreground">
-            <span
-              aria-hidden="true"
-              className={`inline-block size-3 rounded border ${STATUS_CLASSES[status].replace(/hover:\S+/g, '')}`}
-            />
-            {STATUS_LABELS[status]}
+          <li key={status}>
+            <button
+              type="button"
+              aria-pressed={highlighted === status}
+              title={`Show only days that are: ${STATUS_LABELS[status]}`}
+              onClick={() => setHighlighted(highlighted === status ? null : status)}
+              className={`${LEGEND_BUTTON} ${
+                highlighted === status ? 'bg-muted font-semibold text-foreground' : ''
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block size-3 rounded border ${STATUS_CLASSES[status].replace(/hover:\S+/g, '')}`}
+              />
+              {STATUS_LABELS[status]}
+            </button>
           </li>
         ))}
-        <li className="flex items-center gap-1.5 text-muted-foreground">
-          <span
-            aria-hidden="true"
-            className="inline-block size-3 rounded border border-border ring-2 ring-primary ring-offset-1 ring-offset-card"
-          />
-          Your choice
+        <li>
+          <button
+            type="button"
+            disabled={selected === null}
+            title="Go to the day you chose"
+            onClick={() => {
+              if (selected) setShown(`${selected.from.slice(0, 7)}-01`);
+              setHighlighted(null);
+            }}
+            className={LEGEND_BUTTON}
+          >
+            <span
+              aria-hidden="true"
+              className="inline-block size-3 rounded border border-border ring-2 ring-primary ring-offset-1 ring-offset-card"
+            />
+            Your choice
+          </button>
         </li>
       </ul>
     </div>
