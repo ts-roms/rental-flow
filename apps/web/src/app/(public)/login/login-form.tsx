@@ -10,6 +10,7 @@ import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { reportFormError } from '@/lib/errors';
+import { PasswordInput } from '@/components/password-input';
 
 export function LoginForm() {
   const { setSession } = useAuth();
@@ -48,12 +49,7 @@ export function LoginForm() {
         </Field>
         <Field label="Password" error={errors.password?.message}>
           {(control) => (
-            <Input
-              type="password"
-              autoComplete="current-password"
-              {...control}
-              {...register('password')}
-            />
+            <PasswordInput autoComplete="current-password" {...control} {...register('password')} />
           )}
         </Field>
         <SubmitButton pending={isSubmitting}>Sign in</SubmitButton>

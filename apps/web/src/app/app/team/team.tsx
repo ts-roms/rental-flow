@@ -12,7 +12,7 @@ export function Team() {
   return (
     <>
       <PageHeader title="Team" description="The people who work in this business." />
-      <RequirePermission permission="members.read">
+      <RequirePermission permission="members.update">
         <MembersTable />
         {can('members.invite') && <InviteForm />}
         <InvitationsTable />

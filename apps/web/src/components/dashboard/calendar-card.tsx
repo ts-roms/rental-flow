@@ -18,13 +18,13 @@ import {
   dateKeyOf,
   formatLongDate,
   formatMonth,
+  CALENDAR_DAY_NAMES,
   monthGrid,
-  weekdayOf,
+  weekStart,
   zonedInstant,
 } from '@/components/bookings/time';
 import { DayActions, DayAddButton } from '@/components/bookings/day-actions';
 import { ErrorState } from '@/components/data-state';
-import { DAY_NAMES } from '@/components/pricing/labels';
 import { api } from '@/lib/api';
 import { useAuth, useTimezone } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
@@ -63,8 +63,8 @@ const SHAPES: Record<
   },
   week: {
     days: (anchor) => {
-      const monday = addDays(anchor, -weekdayOf(anchor));
-      return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+      const sunday = weekStart(anchor);
+      return Array.from({ length: 7 }, (_, index) => addDays(sunday, index));
     },
     label: (days) => formatRange({ from: days[0] ?? '', to: days[days.length - 1] ?? '' }),
     step: (anchor, direction) => addDays(anchor, 7 * direction),
@@ -264,7 +264,7 @@ export function CalendarCard({ className }: { className?: string }) {
                 style={{ gridTemplateRows: `auto repeat(${weeks}, minmax(0, 1fr))` }}
               >
                 <div role="row" className="contents">
-                  {DAY_NAMES.map((name) => (
+                  {CALENDAR_DAY_NAMES.map((name) => (
                     <div
                       key={name}
                       role="columnheader"

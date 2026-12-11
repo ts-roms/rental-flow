@@ -200,7 +200,7 @@ export function RentalRules() {
         title="Rental rules"
         description="How long things can be rented, how far ahead, the time kept free around a rental, deposits, late fees, and refunds."
       />
-      <RequirePermission permission="pricing.read">
+      <RequirePermission permission="pricing.manage">
         <RuleSets canManage={canManage} />
         <BlackoutsCard canManage={canManage} />
       </RequirePermission>

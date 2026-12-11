@@ -51,8 +51,16 @@ export function applyPreference(preference: ThemePreference): void {
   window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
 }
 
-/** Keeps the page in step with the device while no theme has been chosen. */
+/** Restores the theme after load, and keeps the page in step with the device while none is chosen. */
 export function followDeviceTheme(): () => void {
+  // When React draws the whole document in the browser (not-found and error
+  // pages) the class the head script set is lost; put it back.
+  const preference = currentPreference();
+  const theme = preference === 'system' ? deviceTheme() : preference;
+  if (currentTheme() !== theme) {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+  }
   const query = window.matchMedia('(prefers-color-scheme: dark)');
   const onChange = () => {
     if (currentPreference() === 'system') applyPreference('system');

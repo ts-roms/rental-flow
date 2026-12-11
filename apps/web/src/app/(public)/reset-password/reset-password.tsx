@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AuthErrorCodes } from '@rentflow/types';
-import { Alert, Button, Field, Input } from '@rentflow/ui';
+import { Alert, Button, Field } from '@rentflow/ui';
 import { opaqueTokenSchema, passwordSchema } from '@rentflow/validation';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -16,6 +16,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { hasErrorCode, reportFormError } from '@/lib/errors';
+import { PasswordInput } from '@/components/password-input';
 
 const formSchema = z
   .object({
@@ -77,18 +78,12 @@ export function ResetPassword() {
         {errors.root?.message && <Alert variant="danger">{errors.root.message}</Alert>}
         <Field label="New password" hint={<PasswordRules />} error={errors.password?.message}>
           {(control) => (
-            <Input
-              type="password"
-              autoComplete="new-password"
-              {...control}
-              {...register('password')}
-            />
+            <PasswordInput autoComplete="new-password" {...control} {...register('password')} />
           )}
         </Field>
         <Field label="Confirm new password" error={errors.confirmPassword?.message}>
           {(control) => (
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               {...control}
               {...register('confirmPassword')}

@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth';
 import { reportFormError } from '@/lib/errors';
 import { useStore } from './store-context';
 import { StoreAuthFrame, StoreGuestOnly, useStoreNext } from './store-login-form';
+import { PasswordInput } from '@/components/password-input';
 
 const FIELDS = ['firstName', 'lastName', 'email', 'phone', 'password', 'acceptTerms'] as const;
 
@@ -113,12 +114,7 @@ export function StoreRegisterForm() {
           </Field>
           <Field label="Password" hint={<PasswordRules />} error={errors.password?.message}>
             {(control) => (
-              <Input
-                type="password"
-                autoComplete="new-password"
-                {...control}
-                {...register('password')}
-              />
+              <PasswordInput autoComplete="new-password" {...control} {...register('password')} />
             )}
           </Field>
           <div className="flex flex-col gap-1.5">

@@ -104,7 +104,7 @@ export function Roles() {
           )
         }
       />
-      <RequirePermission permission="roles.read">
+      <RequirePermission permission="roles.manage">
         {!inPlan && (
           <Alert variant="info">
             Custom roles are not included in your plan. You can still change what the built-in roles

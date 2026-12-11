@@ -101,7 +101,7 @@ export function Storefront() {
         title="Public site"
         description="The website where customers see what you rent out, book, and follow their bookings."
       />
-      <RequirePermission permission="settings.read">
+      <RequirePermission permission="settings.manage">
         <StorefrontView />
       </RequirePermission>
     </>

@@ -37,7 +37,7 @@ export function Pricing() {
         title="Pricing"
         description="Work out what a rental costs, and set the rules, extras, and discount codes that shape the price. Rates are set on each product."
       />
-      <RequirePermission permission="pricing.read">
+      <RequirePermission permission="pricing.manage">
         <Card>
           <div role="tablist" aria-label="Pricing views" className={`${tabListClasses} px-4 pt-3`}>
             {tabs.map((value) => (

@@ -100,7 +100,7 @@ export function NotificationSettingsScreen() {
         title="Notification settings"
         description="Which emails, text messages and in-app messages the business sends to customers and to your team, what they say, and what was sent."
       />
-      <RequirePermission permission="notifications.read">
+      <RequirePermission permission="notifications.manage">
         <SettingsView />
       </RequirePermission>
     </>

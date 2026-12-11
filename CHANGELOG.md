@@ -4,6 +4,13 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — Setup and Business pages, password fields, calendar key (2026-12-11)
+
+- The Setup and Business pages (Pricing, Rental rules, Agreement wording, Public site, Notification settings, Settings, Branches, Team, Roles) now open only for people who can change what they show, which by default is Owner and Administrator. Day-to-day roles keep the read permissions the rest of the app needs. Branch manager and Rental manager no longer hold `contracts.manage` by default; `pnpm db:seed` applies that to built-in roles a business has not changed.
+- Every password field has a button that shows or hides what was typed.
+- The month calendar's status key moved to the top and filters: picking Pending, Confirmed or Checked out shows only those bookings.
+- Fixed the "Encountered a script tag" console error from the theme script on not-found pages, and the saved theme being lost on those pages.
+
 ### Added — Editable built-in roles and more plan features (2026-12-11)
 
 - An owner or administrator (anyone holding `roles.manage`) can change what a built-in role may do: `PUT /roles/:id/permissions`, and `POST /roles/:id/reset` to put it back. Open on every plan. Owner, Administrator and Customer cannot be changed (`409 SYSTEM_ROLE`), managing owners can never be put into another role, and nobody can grant or take away more than they hold. A changed role is marked (`roles.customized_at`) and the catalogue sync on deploy leaves it alone, so it does not pick up permissions added to the template later. Renaming or deleting a built-in role is still refused; creating custom roles is still the `custom_roles` plan feature.

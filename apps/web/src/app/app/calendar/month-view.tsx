@@ -1,6 +1,6 @@
 'use client';
 
-import { BOOKING_STATUS_LABELS, type BookingSummary } from '@rentflow/types';
+import { BOOKING_STATUS_LABELS, type BookingStatus, type BookingSummary } from '@rentflow/types';
 import { Alert, Button, Checkbox, Dialog, Skeleton } from '@rentflow/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -21,12 +21,12 @@ import {
   formatLongDate,
   formatMonth,
   formatTime,
+  CALENDAR_DAY_NAMES,
   monthGrid,
   zonedInstant,
 } from '@/components/bookings/time';
 import { DayActions, DayAddButton } from '@/components/bookings/day-actions';
 import { ErrorState } from '@/components/data-state';
-import { DAY_NAMES } from '@/components/pricing/labels';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -44,16 +44,34 @@ interface ViewProps {
   go: (patch: Partial<CalendarState>) => void;
 }
 
-function Legend() {
+/** The colour key, which also filters: picking a status shows only its bookings. */
+function StatusFilter({
+  only,
+  onPick,
+}: {
+  only: BookingStatus | null;
+  onPick: (status: BookingStatus | null) => void;
+}) {
   return (
-    <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+    <ul aria-label="Show only one status" className="flex flex-wrap items-center gap-1 text-xs">
       {STATUS_LEGEND.map((status) => (
-        <li key={status} className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className={`size-3 rounded-sm border ${bookingBarClasses(status)}`}
-          />
-          {BOOKING_STATUS_LABELS[status]}
+        <li key={status}>
+          <button
+            type="button"
+            aria-pressed={only === status}
+            onClick={() => onPick(only === status ? null : status)}
+            className={`flex items-center gap-1.5 rounded-md border px-2 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              only === status
+                ? 'border-border bg-muted font-semibold text-foreground'
+                : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`size-3 rounded-sm border ${bookingBarClasses(status)}`}
+            />
+            {BOOKING_STATUS_LABELS[status]}
+          </button>
         </li>
       ))}
     </ul>
@@ -67,6 +85,8 @@ export function MonthView({ state, timezone, go }: ViewProps) {
   const canAdd = can('bookings.manage');
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [addOn, setAddOn] = useState<string | null>(null);
+  /** A status picked in the colour key: only its bookings are shown. */
+  const [only, setOnly] = useState<BookingStatus | null>(null);
   const days = monthGrid(state.date);
   const starts = [...days, addDays(days[days.length - 1] ?? state.date, 1)].map((day) =>
     zonedInstant(day, 0, timezone).getTime(),
@@ -90,9 +110,10 @@ export function MonthView({ state, timezone, go }: ViewProps) {
     placeholderData: keepPreviousData,
   });
 
-  const shown = (bookings.data?.items ?? []).filter(
+  const open = (bookings.data?.items ?? []).filter(
     (booking) => state.closed || !isClosedStatus(booking.status),
   );
+  const shown = only ? open.filter((booking) => booking.status === only) : open;
   const byDay = new Map<string, BookingSummary[]>(days.map((day) => [day, []]));
   for (const booking of shown) {
     const from = Date.parse(booking.startsAt);
@@ -104,7 +125,7 @@ export function MonthView({ state, timezone, go }: ViewProps) {
   }
   const today = dateKeyOf(new Date(), timezone);
   const month = state.date.slice(0, 7);
-  const hidden = (bookings.data?.items.length ?? 0) - shown.length;
+  const hidden = (bookings.data?.items.length ?? 0) - open.length;
   const dayList = openDay ? (byDay.get(openDay) ?? []) : [];
 
   /** The time a booking starts on this day, or a mark that it began earlier. */
@@ -140,15 +161,18 @@ export function MonthView({ state, timezone, go }: ViewProps) {
             {formatMonth(`${month}-01`)}
           </h2>
         </div>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id={closedId}
-            checked={state.closed}
-            onChange={(event) => go({ closed: event.target.checked })}
-          />
-          <label htmlFor={closedId} className="text-sm">
-            Show cancelled
-          </label>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <StatusFilter only={only} onPick={setOnly} />
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={closedId}
+              checked={state.closed}
+              onChange={(event) => go({ closed: event.target.checked })}
+            />
+            <label htmlFor={closedId} className="text-sm">
+              Show cancelled
+            </label>
+          </div>
         </div>
       </div>
 
@@ -178,7 +202,7 @@ export function MonthView({ state, timezone, go }: ViewProps) {
               }`}
             >
               <div role="row" className="contents">
-                {DAY_NAMES.map((name) => (
+                {CALENDAR_DAY_NAMES.map((name) => (
                   <div
                     key={name}
                     role="columnheader"
@@ -256,12 +280,11 @@ export function MonthView({ state, timezone, go }: ViewProps) {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-            <Legend />
             <p className="text-xs text-muted-foreground" aria-live="polite">
               {bookings.data &&
                 (shown.length === 0
-                  ? 'No bookings in these weeks.'
-                  : `${shown.length.toLocaleString()} booking${shown.length === 1 ? '' : 's'} in these weeks.`)}
+                  ? `No ${only ? `${BOOKING_STATUS_LABELS[only].toLowerCase()} ` : ''}bookings in these weeks.`
+                  : `${shown.length.toLocaleString()} ${only ? `${BOOKING_STATUS_LABELS[only].toLowerCase()} ` : ''}booking${shown.length === 1 ? '' : 's'} in these weeks.`)}
               {hidden > 0 &&
                 ` ${hidden.toLocaleString()} cancelled, rejected, expired, or no-show ${hidden === 1 ? 'one is' : 'ones are'} hidden.`}
             </p>

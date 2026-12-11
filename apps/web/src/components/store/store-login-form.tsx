@@ -16,6 +16,7 @@ import { reportFormError } from '@/lib/errors';
 import { safeStorePath } from '@/lib/store';
 import { useStore } from './store-context';
 import { StoreMark } from './store-ui';
+import { PasswordInput } from '@/components/password-input';
 
 /** Where a store's sign-in pages continue to: the `next` path when it is inside this store. */
 export function useStoreNext(): { next: string | null; target: string } {
@@ -170,8 +171,7 @@ export function StoreLoginForm() {
           </Field>
           <Field label="Password" error={errors.password?.message}>
             {(control) => (
-              <Input
-                type="password"
+              <PasswordInput
                 autoComplete="current-password"
                 {...control}
                 {...register('password')}

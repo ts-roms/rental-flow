@@ -12,6 +12,7 @@ import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { reportFormError } from '@/lib/errors';
+import { PasswordInput } from '@/components/password-input';
 
 const FIELDS = ['businessName', 'firstName', 'lastName', 'email', 'password'] as const;
 
@@ -75,12 +76,7 @@ export function RegisterForm() {
         </Field>
         <Field label="Password" hint={<PasswordRules />} error={errors.password?.message}>
           {(control) => (
-            <Input
-              type="password"
-              autoComplete="new-password"
-              {...control}
-              {...register('password')}
-            />
+            <PasswordInput autoComplete="new-password" {...control} {...register('password')} />
           )}
         </Field>
         <SubmitButton pending={isSubmitting}>Create account</SubmitButton>

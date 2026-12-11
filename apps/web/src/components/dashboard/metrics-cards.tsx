@@ -38,7 +38,7 @@ export function BranchesCard({
       title="Branches"
       icon={<Building2 />}
       description="This calendar month, and rentals out right now"
-      action={can('branches.read') && <CardLink href="/app/branches">View branches</CardLink>}
+      action={can('branches.manage') && <CardLink href="/app/branches">View branches</CardLink>}
     >
       <Table>
         <TableHeader>
