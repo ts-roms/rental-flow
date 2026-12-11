@@ -27,6 +27,7 @@ The specification requires the documents below. Each one is written in the phase
 | `deployment/staging.md`               | **Written** | [deployment/staging.md](deployment/staging.md)                     |
 | `deployment/production.md`            | **Written** | [deployment/production.md](deployment/production.md)               |
 | `deployment/on-premises.md`           | **Written** | [deployment/on-premises.md](deployment/on-premises.md)             |
+| `deployment/railway.md`               | **Written** | [deployment/railway.md](deployment/railway.md)                     |
 | `modules/licensing.md`                | **Written** | [modules/licensing.md](modules/licensing.md)                       |
 | `deployment/backup-recovery.md`       | **Written** | [deployment/backup-recovery.md](deployment/backup-recovery.md)     |
 | `testing/testing-strategy.md`         | **Written** | [testing/testing-strategy.md](testing/testing-strategy.md)         |

@@ -1,5 +1,11 @@
-/** The address RentFlow itself is served at, without a trailing slash. */
-export const APP_URL = (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+/**
+ * The address RentFlow itself is served at, without a trailing slash. A
+ * function, called while a request is served: an image is built once and runs
+ * at whatever address APP_URL names where it is deployed.
+ */
+export function appUrl(): string {
+  return (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+}
 
 export const SITE_NAME = 'RentFlow';
 export const SITE_TITLE = 'RentFlow · Rental management for every kind of rental business';

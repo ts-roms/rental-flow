@@ -1,0 +1,39 @@
+# Routes one public address to the two private services:
+#
+#   /api/*, /health/*  -> api   (API_UPSTREAM)
+#   everything else    -> web   (WEB_UPSTREAM), custom domains of businesses included
+#
+# Railway ends TLS and forwards plain HTTP to {$PORT}.
+
+{
+	auto_https off
+	admin off
+
+	servers {
+		# Only Railway's own proxy can reach this service, so the address it
+		# reports for the visitor is kept and passed on. The API is told to
+		# trust two hops (TRUST_PROXY=2): Railway's proxy and this one.
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
+}
+
+:{$PORT} {
+	header -Server
+
+	# Railway's health check. Answered here so a slow start of web or api
+	# does not take the address down.
+	handle /edge-health {
+		respond 200
+	}
+
+	@api path /api/* /health/*
+	handle @api {
+		encode zstd gzip
+		reverse_proxy {$API_UPSTREAM}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy {$WEB_UPSTREAM}
+	}
+}

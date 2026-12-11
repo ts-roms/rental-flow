@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { cache } from 'react';
 import { apiRequestUrl } from '@/lib/api';
-import { APP_URL } from '@/lib/site';
+import { appUrl as siteUrl } from '@/lib/site';
 import { storeHref, storeImageUrl } from '@/lib/store';
 import { STORE_DOMAIN_HEADER } from '@/lib/store-domain';
 
@@ -93,7 +93,7 @@ export async function getStoreProductSlugs(slug: string): Promise<string[] | nul
 /** How this request reached the store, as the proxy reported it. */
 export async function storeRequest(): Promise<StoreRequest> {
   const list = await headers();
-  const appUrl = APP_URL;
+  const appUrl = siteUrl();
   const host = list.get('host');
   const customDomain = list.get(STORE_DOMAIN_HEADER) === '1' && Boolean(host);
   return { customDomain, appUrl, origin: customDomain ? `https://${host}` : appUrl };

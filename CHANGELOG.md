@@ -4,6 +4,17 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Railway deployment, prepared (2026-12-11)
+
+- `.railway/railway.ts` describes the whole project for `railway config plan` / `apply`: `edge` (Caddy, the one public address), `web`, `api`, `worker`, PostgreSQL, Redis and a file bucket. No secret is in the file; Railway generates the database role passwords and signing secrets.
+- `infrastructure/railway/`: a Dockerfile that builds the three services (chosen by `RENTFLOW_SERVICE`), the api's pre-deploy step (`predeploy.sh`: create the database roles on a managed PostgreSQL, migrate, seed reference data) and the edge proxy. Guide: `docs/deployment/railway.md`. Nothing has been deployed.
+- `railway` added as a root dev dependency (the SDK the project file imports).
+
+### Fixed — Web images and the site address (2026-12-11)
+
+- The web image now includes `apps/web/public` (icons, share image, manifest), which a standalone build leaves out.
+- The site address used in canonical links, share images, `robots.txt` and the sitemap is read from `APP_URL` when a request is served, not when the image is built, so one image is correct at any address.
+
 ### Added — On-premises deployment and licensing (2026-12-11)
 
 - `DEPLOYMENT_MODE` (`cloud`, the default, or `onprem`). On-premises is one business on its own server: registering a business, plans, invoices, trials and plan changes answer `404 NOT_AVAILABLE_ON_PREMISES`, the billing job is not scheduled, `/` and `/register` lead to sign-in. With the setting left out nothing changes.

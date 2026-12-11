@@ -29,7 +29,7 @@ import { AccountLinks } from '@/components/landing/account-links';
 import { Pricing } from '@/components/landing/pricing';
 import { JsonLd } from '@/components/json-ld';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { APP_URL, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/site';
+import { appUrl, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
@@ -39,34 +39,37 @@ export const metadata: Metadata = {
 };
 
 /** What RentFlow is, for search engines. Prices are left out: plans are data and change. */
-const STRUCTURED_DATA = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'Organization',
-      '@id': `${APP_URL}/#organization`,
-      name: SITE_NAME,
-      url: APP_URL,
-      logo: `${APP_URL}/icons/icon-512.png`,
-    },
-    {
-      '@type': 'WebSite',
-      '@id': `${APP_URL}/#website`,
-      name: SITE_NAME,
-      url: APP_URL,
-      publisher: { '@id': `${APP_URL}/#organization` },
-    },
-    {
-      '@type': 'SoftwareApplication',
-      name: SITE_NAME,
-      url: APP_URL,
-      description: SITE_DESCRIPTION,
-      applicationCategory: 'BusinessApplication',
-      operatingSystem: 'Web',
-      publisher: { '@id': `${APP_URL}/#organization` },
-    },
-  ],
-};
+function structuredData() {
+  const APP_URL = appUrl();
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${APP_URL}/#organization`,
+        name: SITE_NAME,
+        url: APP_URL,
+        logo: `${APP_URL}/icons/icon-512.png`,
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${APP_URL}/#website`,
+        name: SITE_NAME,
+        url: APP_URL,
+        publisher: { '@id': `${APP_URL}/#organization` },
+      },
+      {
+        '@type': 'SoftwareApplication',
+        name: SITE_NAME,
+        url: APP_URL,
+        description: SITE_DESCRIPTION,
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+        publisher: { '@id': `${APP_URL}/#organization` },
+      },
+    ],
+  };
+}
 
 const NAV = [
   { href: '#rentals', label: 'Who it’s for' },
@@ -193,7 +196,7 @@ function Section({
 export default function LandingPage() {
   return (
     <div className="flex min-h-dvh flex-col">
-      <JsonLd data={STRUCTURED_DATA} />
+      <JsonLd data={structuredData()} />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2 focus:shadow-raised"

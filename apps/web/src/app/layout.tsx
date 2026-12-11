@@ -1,12 +1,22 @@
 import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import { ThemeScript } from '@/components/theme-script';
-import { APP_URL, SHARE_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/site';
+import { appUrl, SHARE_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/site';
 import './globals.css';
 import { Providers } from './providers';
 
-export const metadata: Metadata = {
-  metadataBase: new URL(APP_URL),
+/**
+ * Read for each request, not when the image is built: one image serves any
+ * address (APP_URL is set where it runs), and the canonical and share-image
+ * addresses must be that address.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  return { ...METADATA, metadataBase: new URL(appUrl()) };
+}
+
+const METADATA: Metadata = {
   applicationName: SITE_NAME,
   title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
