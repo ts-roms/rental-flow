@@ -76,7 +76,7 @@ export class Platform {
   }
 
   /** Puts the business on a plan, as an administrator would from /admin. */
-  async usePlan(tenantId: string, planKey: 'PROFESSIONAL'): Promise<void> {
+  async usePlan(tenantId: string, planKey: 'PROFESSIONAL' | 'ENTERPRISE'): Promise<void> {
     const plan = await this.db.subscriptionPlan.findFirstOrThrow({ where: { key: planKey } });
     await this.db.subscription.update({ where: { tenantId }, data: { planId: plan.id } });
   }

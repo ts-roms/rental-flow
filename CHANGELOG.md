@@ -4,6 +4,12 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — The public site is an Enterprise feature (2026-12-11)
+
+- New plan feature `public_site`. Without it a business's site address (and any custom domain) answers as if nothing were there, the customer portal with it, and the business cannot change the site's settings or pictures (`403 FEATURE_NOT_IN_PLAN`). The Public site page and menu entry say so.
+- Migration `20261211130000_public_site_feature` adds the key to the existing Enterprise plan only. **Businesses on every other plan lose their public site**, including those in a trial, which starts on Professional by default. `online_booking` on Basic and Professional has no effect until a plan also lists `public_site`. The platform administrator can add the feature to any plan.
+- The demo seed now puts Demo Rentals on Enterprise.
+
 ### Changed — Setup and Business pages, password fields, calendar key (2026-12-11)
 
 - The Setup and Business pages (Pricing, Rental rules, Agreement wording, Public site, Notification settings, Settings, Branches, Team, Roles) now open only for people who can change what they show, which by default is Owner and Administrator. Day-to-day roles keep the read permissions the rest of the app needs. Branch manager and Rental manager no longer hold `contracts.manage` by default; `pnpm db:seed` applies that to built-in roles a business has not changed.

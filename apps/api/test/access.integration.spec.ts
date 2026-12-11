@@ -522,7 +522,8 @@ describe('roles, members, and invitations', () => {
       expect(actions).toEqual(
         expect.arrayContaining(['role.permissions_changed', 'role.permissions_reset']),
       );
-    });
+      // The catalogue sync visits every business in the test database.
+    }, 120_000);
 
     it('keeps Owner, Administrator and Customer as they are', async () => {
       for (const key of ['TENANT_OWNER', 'TENANT_ADMIN', 'CUSTOMER']) {

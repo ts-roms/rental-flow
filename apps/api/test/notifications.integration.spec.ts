@@ -76,6 +76,14 @@ describe('Notifications', () => {
     const branches: BranchInfo[] = (await owner.get('/branches').expect(200)).body.data;
     const main = branches.find((branch) => branch.isDefault)!;
     const profile: BusinessProfile = (await owner.get('/business').expect(200)).body.data;
+    // The public site, which these tests book through, is an Enterprise feature.
+    const enterprise = await t.platform.subscriptionPlan.findFirstOrThrow({
+      where: { key: 'ENTERPRISE' },
+    });
+    await t.platform.subscription.update({
+      where: { tenantId: owner.context!.tenant!.id },
+      data: { planId: enterprise.id },
+    });
     await owner
       .put('/business', { ...profile, taxRate: '0', taxInclusive: false, handoverPayment: 'NONE' })
       .expect(200);

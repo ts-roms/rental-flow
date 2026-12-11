@@ -129,6 +129,7 @@ export class StorefrontAdminController {
   }
 
   @Put('settings')
+  @RequireFeature('public_site')
   @RequirePermissions('settings.manage')
   @ApiOperation({ summary: 'Switch the public site on or off and change its wording.' })
   updateSettings(
@@ -138,6 +139,7 @@ export class StorefrontAdminController {
   }
 
   @Post('images')
+  @RequireFeature('public_site')
   @RequirePermissions('tenant.read')
   @ApiOperation({
     summary:

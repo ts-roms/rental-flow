@@ -23,6 +23,7 @@ export const FEATURES = {
   api_access: 'API access',
   custom_domain: 'Custom domain',
   maintenance: 'Maintenance',
+  public_site: 'Public site',
   online_booking: 'Online booking',
   pricing_rules: 'Pricing rules and discount codes',
   notification_templates: 'Notification wording',

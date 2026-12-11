@@ -85,6 +85,9 @@ export class StoreAccess {
     const status = tenant.subscription?.status ?? null;
     const usable = status !== null && USABLE_SUBSCRIPTION_STATUSES.includes(status);
     const features = tenant.subscription ? planFeatures(tenant.subscription.plan) : [];
+    // The site is a plan feature. Without it the address answers as if nothing
+    // were there, exactly as when the business switches the site off.
+    if (!features.includes('public_site')) throw storeNotFound();
     return {
       id: tenant.id,
       slug: tenant.slug,
@@ -126,6 +129,7 @@ export class StoreAccess {
     if (!row.tenant.businessSettings?.storefrontEnabled) return null;
     // A plan change takes the domain away without deleting the record.
     const features = row.tenant.subscription ? planFeatures(row.tenant.subscription.plan) : [];
+    if (!features.includes('public_site')) return null;
     return features.includes('custom_domain') ? row.tenant.slug : null;
   }
 

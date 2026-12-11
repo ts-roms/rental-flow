@@ -123,13 +123,11 @@ test('01 registers a tenant', async () => {
 
   // Setup without a screen: the plan a new business starts on is a platform
   // setting. The journey needs several branches, custom roles, the assistant,
-  // and analytics, so the business is put on Professional the way a platform
+  // analytics, and the public site, so the business is put on Enterprise the way a platform
   // administrator would from /admin (which needs a password tests may not read).
-  await usePlan(slug, 'PROFESSIONAL');
+  await usePlan(slug, 'ENTERPRISE');
   await owner.goto('/app/billing');
-  await expect(
-    main(owner).getByRole('definition').filter({ hasText: 'Professional' }),
-  ).toBeVisible();
+  await expect(main(owner).getByRole('definition').filter({ hasText: 'Enterprise' })).toBeVisible();
 });
 
 test('02 completes onboarding: verifies the email address and fills in the business profile', async () => {

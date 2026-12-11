@@ -242,6 +242,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     href: '/app/storefront',
     label: 'Public site',
+    feature: 'public_site',
     icon: Globe,
     permission: 'settings.manage',
     section: 'Setup',
