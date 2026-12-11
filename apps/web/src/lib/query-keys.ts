@@ -70,6 +70,7 @@ export const queryKeys = {
   branches: [SESSION_SCOPE, 'branches'],
   /** The plans on the public pricing page; the same for everyone, signed in or not. */
   publicPlans: ['public-plans'],
+  businessTypes: ['business-types'],
   billing: {
     /** Every billing query of the current business. */
     all: BILLING,

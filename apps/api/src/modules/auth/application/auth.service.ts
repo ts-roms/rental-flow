@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { AuthErrorCodes } from '@rentflow/types';
+import { AuthErrorCodes, ErrorCodes } from '@rentflow/types';
 import {
   slugify,
   tenantSlugSchema,
@@ -12,6 +12,8 @@ import { AppException } from '../../../common/http/app.exception.js';
 import { currentRequestContext, type Principal } from '../../../common/http/request-context.js';
 import { PasswordService } from '../../../common/security/password.service.js';
 import { AuditService } from '../../audit/application/audit.service.js';
+import { findCategoryTemplate } from '../../catalog/application/apply-category-template.js';
+import type { CategoryTemplate } from '../../catalog/application/category-templates.js';
 import { IdentityRepository, isUniqueViolation } from '../infrastructure/identity.repository.js';
 import { AccountService } from './account.service.js';
 import { SessionService, type IssuedSession } from './session.service.js';
@@ -41,6 +43,7 @@ export class AuthService {
   async register(input: RegisterInput): Promise<IssuedSession> {
     if (await this.identity.findUserByEmail(input.email)) throw this.emailTaken();
 
+    const categoryTemplates = this.chosenTemplates(input.businessTypes ?? []);
     const passwordHash = await this.passwords.hash(input.password);
     const request = currentRequestContext();
     const base = this.baseSlug(input.businessName);
@@ -58,6 +61,7 @@ export class AuthService {
             firstName: input.firstName,
             lastName: input.lastName,
             passwordHash,
+            categoryTemplates,
           },
           { ip: request?.ip, requestId: request?.requestId },
         );
@@ -143,6 +147,19 @@ export class AuthService {
       );
     }
     return this.sessions.switchTenant(principal.userId, principal.sessionId, tenantId);
+  }
+
+  /** The templates for the business types chosen at sign-up, each once, in the order given. */
+  private chosenTemplates(keys: string[]): CategoryTemplate[] {
+    return [...new Set(keys)].map((key) => {
+      const template = findCategoryTemplate(key);
+      if (!template) {
+        throw new AppException(422, ErrorCodes.VALIDATION_FAILED, 'The request is invalid.', [
+          { path: 'businessTypes', message: 'Choose from the business types offered' },
+        ]);
+      }
+      return template;
+    });
   }
 
   private emailTaken(): AppException {

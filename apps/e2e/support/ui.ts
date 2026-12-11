@@ -19,6 +19,8 @@ export interface NewBusiness {
   lastName: string;
   email: string;
   password: string;
+  /** Names of the business types to tick on the sign-up form. */
+  businessTypes?: string[];
 }
 
 /** Registers a business through the sign-up page and waits for its dashboard. */
@@ -29,6 +31,9 @@ export async function registerBusiness(page: Page, business: NewBusiness): Promi
   await page.getByLabel('Last name').fill(business.lastName);
   await page.getByLabel('Email').fill(business.email);
   await page.getByLabel('Password').fill(business.password);
+  for (const type of business.businessTypes ?? []) {
+    await page.getByRole('checkbox', { name: type, exact: true }).check();
+  }
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
 }

@@ -159,6 +159,12 @@ export const registerSchema = z
     lastName: personName,
     email: emailSchema,
     password: passwordSchema,
+    /**
+     * What the business rents out: keys from the public list of business types.
+     * Each one sets up a ready-made category. None is fine: categories can be
+     * added later, from the same list or from scratch.
+     */
+    businessTypes: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
   })
   .superRefine((data, ctx) => refinePasswordAgainstEmail(data, ctx, 'password'));
 export type RegisterInput = z.infer<typeof registerSchema>;

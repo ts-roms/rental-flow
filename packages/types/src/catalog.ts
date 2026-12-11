@@ -101,6 +101,13 @@ export interface CategoryTemplateInfo {
   attributes: { label: string; dataType: AttributeDataType; scope: AttributeScope }[];
 }
 
+/** A kind of rental business a new business can pick at sign-up; each sets up one category. */
+export interface BusinessTypeInfo {
+  key: string;
+  name: string;
+  description: string;
+}
+
 // --- Products ---------------------------------------------------------------------
 
 export interface VariantInfo {

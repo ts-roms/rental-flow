@@ -20,6 +20,8 @@ const PUBLIC = [
   /^\/api\/v1\/webhooks\/payments\/:provider$/,
   /^\/api\/v1\/store-domains\/resolve$/,
   /^\/api\/v1\/public\/plans$/,
+  // The kinds of rental business the sign-up form offers: names and descriptions only.
+  /^\/api\/v1\/public\/business-types$/,
   // Says only whether this is the hosted service or a self-hosted installation.
   /^\/api\/v1\/deployment$/,
   /^\/api\/v1\/store\/:slug(\/.*)?$/,

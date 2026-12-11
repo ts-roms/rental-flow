@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  BusinessTypeInfo,
   CategoryDetail,
   CategoryInfo,
   CategorySettings,
@@ -24,6 +25,7 @@ import {
   notFound,
   uniqueSlug,
 } from './catalog.support.js';
+import { createCategoryFromTemplate, findCategoryTemplate } from './apply-category-template.js';
 import { CATEGORY_TEMPLATES } from './category-templates.js';
 
 const MAX_ATTRIBUTES_PER_CATEGORY = 60;
@@ -131,41 +133,16 @@ export class CategoriesService {
     });
   }
 
+  /** What a new business can pick at sign-up: the templates, without their detail. */
+  businessTypes(): BusinessTypeInfo[] {
+    return CATEGORY_TEMPLATES.map(({ key, name, description }) => ({ key, name, description }));
+  }
+
   createFromTemplate(input: CategoryFromTemplateInput): Promise<CategoryDetail> {
-    const template = CATEGORY_TEMPLATES.find((candidate) => candidate.key === input.templateKey);
+    const template = findCategoryTemplate(input.templateKey);
     if (!template) throw invalid('templateKey', 'That template does not exist');
     return this.tenantDb.run(async (tx, tenantId) => {
-      const row = await tx.rentalCategory.create({
-        data: {
-          tenantId,
-          slug: await this.freeSlug(tx, tenantId, template.name),
-          name: template.name,
-          description: template.description,
-          inventoryModel: template.inventoryModel,
-          settings: asJson({
-            inspectionRequired: template.inspectionRequired,
-            requiredDocuments: template.requiredDocuments,
-          } satisfies CategorySettings),
-        },
-      });
-      await tx.categoryAttribute.createMany({
-        data: template.attributes.map((attribute, index) => ({
-          tenantId,
-          categoryId: row.id,
-          key: attributeKeyFromLabel(attribute.label),
-          label: attribute.label,
-          dataType: attribute.dataType,
-          scope: attribute.scope,
-          isRequired: attribute.isRequired ?? false,
-          options: asJson(attribute.options ?? []),
-          validation: asJson({
-            ...(attribute.min !== undefined ? { min: attribute.min } : {}),
-            ...(attribute.max !== undefined ? { max: attribute.max } : {}),
-          }),
-          unit: attribute.unit ?? '',
-          sortOrder: index * 10,
-        })),
-      });
+      const row = await createCategoryFromTemplate(tx, tenantId, template);
       await this.audit.record(tx, {
         action: 'category.created',
         entityType: 'category',

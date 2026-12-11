@@ -4,6 +4,11 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Business types at sign-up (2026-12-11)
+
+- The sign-up form asks what the business rents out. Each type chosen sets up that ready-made category and its details; nothing else is created, so a boutique does not start with vehicle or court categories. Choosing none is allowed, and more can be added later from Categories → Add from template.
+- `GET /public/business-types` (no session, hosted service only) lists the choices; `POST /auth/register` accepts an optional `businessTypes` list and refuses a key that is not offered. The categories are created in the same transaction as the business.
+
 ### Fixed — Web health check on Railway (2026-12-11)
 
 - The web service answers `/healthz` for any host name. Railway's health check arrives as `healthcheck.railway.app`, which the custom-domain lookup answered with 404, so the first web deploy never became healthy. `.railway/railway.ts` now checks `/healthz`.

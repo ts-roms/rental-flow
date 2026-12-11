@@ -13,6 +13,7 @@ import type {
   AvailabilityInfo,
   BillingCycleResult,
   BillingOverview,
+  BusinessTypeInfo,
   BlackoutInfo,
   BlockInfo,
   BookingDetail,
@@ -558,6 +559,10 @@ export function createApiClient(options: ApiClientOptions) {
 
     /** Hosted service or self-hosted installation. Needs no session. */
     deployment: (init?: Signal) => data<{ mode: DeploymentMode }>('GET', `${V1}/deployment`, init),
+
+    /** The kinds of rental business the sign-up form offers. Needs no session. */
+    businessTypes: (init?: Signal) =>
+      data<BusinessTypeInfo[]>('GET', `${V1}/public/business-types`, init),
 
     /** The plans offered to new businesses. Needs no session. */
     publicPlans: (init?: Signal) => data<PlanInfo[]>('GET', `${V1}/public/plans`, init),

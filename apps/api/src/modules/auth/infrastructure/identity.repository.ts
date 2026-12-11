@@ -6,6 +6,8 @@ import {
   provisionTenantDefaults,
 } from '@rentflow/database';
 import { PlatformPrismaService } from '../../../common/database/platform-prisma.service.js';
+import { createCategoryFromTemplate } from '../../catalog/application/apply-category-template.js';
+import type { CategoryTemplate } from '../../catalog/application/category-templates.js';
 
 export const MAX_FAILED_LOGINS = 5;
 export const LOCKOUT_MINUTES = 15;
@@ -26,6 +28,8 @@ export interface NewTenantOwner {
   firstName: string;
   lastName: string;
   passwordHash: string;
+  /** Ready-made categories for what the business said it rents out. Left out: none. */
+  categoryTemplates?: CategoryTemplate[];
 }
 
 /** True when `error` is a unique-constraint violation, optionally on a given column. */
@@ -63,7 +67,8 @@ export class IdentityRepository {
 
   /**
    * Creates a business with everything it needs to operate — system roles, its
-   * owner, a subscription, a default branch, and settings — in one transaction.
+   * owner, a subscription, a default branch, settings, and a category for each
+   * kind of rental it chose — in one transaction.
    * When the platform requires approval the business starts PENDING.
    */
   registerTenantOwner(input: NewTenantOwner, stamp: AuditStamp) {
@@ -100,6 +105,21 @@ export class IdentityRepository {
       await tx.userRole.create({
         data: { tenantId: tenant.id, membershipId: membership.id, roleId: roleIds.TENANT_OWNER },
       });
+      for (const template of input.categoryTemplates ?? []) {
+        const category = await createCategoryFromTemplate(tx, tenant.id, template);
+        await tx.auditLog.create({
+          data: {
+            tenantId: tenant.id,
+            actorUserId: user.id,
+            action: 'category.created',
+            entityType: 'category',
+            entityId: category.id,
+            metadata: { name: category.name, template: template.key, atSignUp: true },
+            ip: stamp.ip ?? null,
+            requestId: stamp.requestId ?? null,
+          },
+        });
+      }
       await tx.auditLog.create({
         data: {
           tenantId: tenant.id,

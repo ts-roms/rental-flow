@@ -49,6 +49,65 @@ describe('authentication', () => {
       expect(me.body.data.sessionId).toBe(context.sessionId);
     });
 
+    it('offers the business types without a session: names and descriptions only', async () => {
+      const response = await request(t.app.getHttpServer()).get('/api/v1/public/business-types');
+      expect(response.status).toBe(200);
+      const keys = response.body.data.map((type: { key: string }) => type.key);
+      expect(keys).toEqual(expect.arrayContaining(['dress', 'car', 'sports-court']));
+      expect(Object.keys(response.body.data[0]).sort()).toEqual(['description', 'key', 'name']);
+    });
+
+    it('sets up only the categories for the business types chosen at sign-up', async () => {
+      const browser = new Browser(t);
+      const response = await browser.post('/auth/register', {
+        businessName: 'Chosen Types Boutique',
+        firstName: 'Bea',
+        lastName: 'Boutique',
+        email: uniqueEmail('boutique'),
+        password: PASSWORD,
+        // Chosen twice: still one category.
+        businessTypes: ['dress', 'event-equipment', 'dress'],
+      });
+      expect(response.status).toBe(201);
+
+      const categories = await browser.get('/categories');
+      expect(categories.status).toBe(200);
+      expect(categories.body.data.map((row: { name: string }) => row.name).sort()).toEqual([
+        'Dress and fashion',
+        'Party and event equipment',
+      ]);
+      const dress = categories.body.data.find(
+        (row: { name: string }) => row.name === 'Dress and fashion',
+      );
+      const detail = await browser.get(`/categories/${dress.id}`);
+      expect(detail.body.data.attributes.length).toBeGreaterThan(0);
+    });
+
+    it('starts a business with no categories when none is chosen', async () => {
+      const browser = new Browser(t);
+      await browser.register();
+      const categories = await browser.get('/categories');
+      expect(categories.status).toBe(200);
+      expect(categories.body.data).toEqual([]);
+    });
+
+    it('refuses a business type that is not offered, and creates nothing', async () => {
+      const email = uniqueEmail('unknown-type');
+      const response = await new Browser(t).post('/auth/register', {
+        businessName: 'Unknown Type Co',
+        firstName: 'A',
+        lastName: 'B',
+        email,
+        password: PASSWORD,
+        businessTypes: ['dress', 'spaceships'],
+      });
+      expect(response.status).toBe(422);
+      expect(response.body.error.details[0].path).toBe('businessTypes');
+
+      const login = await new Browser(t).post('/auth/login', { email, password: PASSWORD });
+      expect(login.status).toBe(401);
+    });
+
     it('sets session cookies that scripts cannot read, with the refresh cookie scoped to auth', async () => {
       const browser = new Browser(t);
       const response = await browser.post('/auth/register', {
