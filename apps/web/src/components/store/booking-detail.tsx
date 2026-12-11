@@ -42,6 +42,7 @@ import { PageNotFound } from './page-not-found';
 import { PriceBreakdownList } from './price-breakdown';
 import { RequestDialog, RequestList, usePortalChanged } from './requests';
 import { useStore } from './store-context';
+import { PageHeading } from './store-ui';
 
 const REQUEST_ACTIONS: readonly {
   action: PortalBookingAction;
@@ -139,7 +140,7 @@ function Actions({ booking }: { booking: PortalBookingDetail }) {
   if (!canCancel && requests.length === 0) return null;
 
   return (
-    <Card>
+    <Card className="rounded-2xl">
       <CardHeader>
         <CardTitle>Need to change something?</CardTitle>
         {requests.length > 0 && (
@@ -232,7 +233,7 @@ export function BookingDetail({ id }: { id: string }) {
       );
     }
     return (
-      <Card>
+      <Card className="rounded-2xl">
         <ErrorState
           subject="this booking"
           error={booking.error}
@@ -266,10 +267,12 @@ export function BookingDetail({ id }: { id: string }) {
             </li>
           </ol>
         </nav>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-semibold tracking-tight">Booking {b.reference}</h1>
+        <PageHeading
+          title={`Booking ${b.reference}`}
+          description={`${formatPeriod(b.startsAt, b.endsAt, tz)} · ${b.branch.name}`}
+        >
           <BookingStatusBadge status={b.status} />
-        </div>
+        </PageHeading>
       </div>
 
       {justBooked && waiting && (
@@ -294,8 +297,8 @@ export function BookingDetail({ id }: { id: string }) {
         </Alert>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card>
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle>Details</CardTitle>
           </CardHeader>
@@ -310,7 +313,7 @@ export function BookingDetail({ id }: { id: string }) {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle>Status history</CardTitle>
           </CardHeader>
@@ -318,14 +321,17 @@ export function BookingDetail({ id }: { id: string }) {
             {b.history.length === 0 ? (
               <p className="text-sm text-muted-foreground">No changes yet.</p>
             ) : (
-              <ol className="flex flex-col gap-2 text-sm">
+              <ol className="flex flex-col gap-4 text-sm">
                 {b.history.map((entry, index) => (
-                  <li
-                    key={`${entry.status}-${entry.at}-${index}`}
-                    className="flex flex-wrap justify-between gap-x-4"
-                  >
-                    <span className="font-medium">{BOOKING_STATUS_LABELS[entry.status]}</span>
-                    <span className="text-muted-foreground">{formatDateTime(entry.at, tz)}</span>
+                  <li key={`${entry.status}-${entry.at}-${index}`} className="flex gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="mt-1.5 size-2.5 shrink-0 rounded-full bg-primary ring-4 ring-primary/15"
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="font-medium">{BOOKING_STATUS_LABELS[entry.status]}</span>
+                      <span className="text-muted-foreground">{formatDateTime(entry.at, tz)}</span>
+                    </span>
                   </li>
                 ))}
               </ol>
@@ -337,7 +343,7 @@ export function BookingDetail({ id }: { id: string }) {
       <Actions booking={b} />
 
       {b.rental && (
-        <Card>
+        <Card className="rounded-2xl">
           <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle>Rental</CardTitle>
             <RentalStatusBadge status={b.rental.status} overdue={b.rental.overdue} />
@@ -375,7 +381,7 @@ export function BookingDetail({ id }: { id: string }) {
         </Card>
       )}
 
-      <Card>
+      <Card className="rounded-2xl">
         <CardHeader>
           <CardTitle>Items and price</CardTitle>
         </CardHeader>
@@ -403,7 +409,7 @@ export function BookingDetail({ id }: { id: string }) {
 
       <BookingMoney booking={b} />
 
-      <Card>
+      <Card className="rounded-2xl">
         <CardHeader>
           <CardTitle>Rental agreements</CardTitle>
         </CardHeader>
@@ -445,7 +451,7 @@ export function BookingDetail({ id }: { id: string }) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="rounded-2xl">
         <CardHeader>
           <CardTitle>Your requests about this booking</CardTitle>
         </CardHeader>

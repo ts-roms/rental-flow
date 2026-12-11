@@ -1,12 +1,11 @@
 'use client';
 
 import type { AuthContext } from '@rentflow/types';
-import { Button, cn, Spinner } from '@rentflow/ui';
-import { LogOut, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { Button, cn } from '@rentflow/ui';
+import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Brand, BrandMark } from '@/components/brand';
-import { useSignOut } from '@/components/sign-out-button';
 import { setSidebarCollapsed, sidebarCollapsed, subscribeToSidebar } from '@/lib/sidebar';
 import { AccountMenu, type AccountLink } from './account-menu';
 import type { NavItem } from './nav-items';
@@ -36,27 +35,6 @@ interface ShellFrameProps {
   switchBusiness?: boolean;
   children: ReactNode;
 }
-
-/** Ends the session from the foot of the navigation column. */
-function LogoutRow({ collapsed }: { collapsed: boolean }) {
-  const logout = useSignOut();
-  return (
-    <button
-      type="button"
-      title={collapsed ? 'Logout' : undefined}
-      onClick={() => logout.mutate()}
-      disabled={logout.isPending || logout.isSuccess}
-      className={cn(
-        'flex w-full items-center gap-3 rounded-lg py-2 text-left text-sm font-medium text-sidebar-muted transition-colors hover:bg-white/5 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-foreground/70 disabled:pointer-events-none disabled:opacity-60',
-        collapsed ? 'justify-center' : 'px-3',
-      )}
-    >
-      {logout.isPending ? <Spinner /> : <LogOut aria-hidden="true" className="size-5 shrink-0" />}
-      <span className={collapsed ? 'sr-only' : undefined}>Logout</span>
-    </button>
-  );
-}
-
 /** The navigation column: drawn in the sidebar on wide screens and in the menu on narrow ones. */
 function NavColumn({
   area,
@@ -113,9 +91,6 @@ function NavColumn({
           {actions}
         </div>
       )}
-      <div className="shrink-0 border-t border-sidebar-border px-3 py-2.5">
-        <LogoutRow collapsed={collapsed} />
-      </div>
     </div>
   );
 }

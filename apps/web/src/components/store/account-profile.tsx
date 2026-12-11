@@ -37,6 +37,7 @@ import { portalKeys } from '@/lib/store-keys';
 import { usePortal } from './account-shell';
 import { StoreSignOutButton } from './portal-session';
 import { useStore } from './store-context';
+import { PageHeading } from './store-ui';
 
 /** Puts a changed profile into the cached session, so every page shows it at once. */
 function useProfileSaved(): (profile: PortalProfile) => void {
@@ -239,7 +240,7 @@ function Addresses({ customer }: { customer: PortalProfile }) {
   });
 
   return (
-    <Card>
+    <Card className="rounded-2xl">
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <CardTitle>Addresses</CardTitle>
@@ -357,7 +358,7 @@ function Reminders({ customer }: { customer: PortalProfile }) {
   const pending = save.isPending ? save.variables : undefined;
 
   return (
-    <Card>
+    <Card className="rounded-2xl">
       <CardHeader>
         <CardTitle>Reminders</CardTitle>
         <CardDescription>
@@ -414,9 +415,9 @@ export function AccountProfile() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold tracking-tight">Your profile</h1>
+      <PageHeading title="Your profile" />
 
-      <Card>
+      <Card className="rounded-2xl">
         <CardHeader>
           <CardTitle>Your details</CardTitle>
           <CardDescription>What {info.name} knows you by.</CardDescription>
@@ -427,7 +428,7 @@ export function AccountProfile() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="rounded-2xl">
         <CardHeader>
           <CardTitle>Email</CardTitle>
           <CardDescription>
@@ -454,7 +455,7 @@ export function AccountProfile() {
 
       <Addresses customer={customer} />
 
-      <Card>
+      <Card className="rounded-2xl">
         <CardHeader>
           <CardTitle>Sign out</CardTitle>
           <CardDescription>Ends your session on this device.</CardDescription>

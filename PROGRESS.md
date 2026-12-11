@@ -733,6 +733,10 @@ See "Open weaknesses", "Not verified" and "Before production" in the audit repor
 
 - [x] `pnpm demo:seed` (`apps/demo-seed`): one demo business created through the API, for development only. Run against the local stack on 2026-12-11: 71 bookings, 41 rentals, 61 payments, 27 refunds; trial balance balanced; dashboard and finance figures agree. Payments, refunds, deposit movements and ledger entries are dated on the day of the seed, not in the past; see `docs/deployment/local-development.md`.
 
+## Public booking site redesign (2026-12-11)
+
+- [x] The store and customer portal (`apps/web/src/components/store/*`) restyled to match the dashboard and landing page: shell, home, catalogue, product page, checkout, sign-in and register, portal. Visual and structural only; no route, query, validation or API change. Checked in the browser against the demo business in light and dark at 1440px and 375px.
+
 ## Next
 
 There is no Phase 13 in the plan. What remains is the "Before production" list in the audit report, and the deferred items in the tables above.

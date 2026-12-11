@@ -15,7 +15,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { reportFormError } from '@/lib/errors';
 import { useStore } from './store-context';
-import { StoreGuestOnly, useStoreNext } from './store-login-form';
+import { StoreAuthFrame, StoreGuestOnly, useStoreNext } from './store-login-form';
 
 const FIELDS = ['firstName', 'lastName', 'email', 'phone', 'password', 'acceptTerms'] as const;
 
@@ -52,7 +52,7 @@ export function StoreRegisterForm() {
 
   if (sentTo) {
     return (
-      <div className="mx-auto w-full max-w-md py-4">
+      <StoreAuthFrame>
         <AuthCard title="Check your email">
           <Alert variant="success" title="Your account is ready">
             We sent a confirmation link to <span className="break-all font-medium">{sentTo}</span>.
@@ -66,7 +66,7 @@ export function StoreRegisterForm() {
             <Link href={target}>Continue</Link>
           </Button>
         </AuthCard>
-      </div>
+      </StoreAuthFrame>
     );
   }
 

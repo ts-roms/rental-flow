@@ -149,7 +149,7 @@ export function BookingMoney({ booking }: { booking: PortalBookingDetail }) {
   const hasDeposit = isOwed(m.deposit.required) || m.depositHistory.length > 0;
 
   return (
-    <Card>
+    <Card className="rounded-2xl">
       <CardHeader>
         <CardTitle>Payments</CardTitle>
         <CardDescription>

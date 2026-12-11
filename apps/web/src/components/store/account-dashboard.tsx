@@ -1,9 +1,15 @@
 'use client';
 
 import type { PortalBookingSummary } from '@rentflow/types';
-import { Button, Card, CardHeader, CardTitle, EmptyState, Skeleton, StatCard } from '@rentflow/ui';
+import { Button, Card, EmptyState, Skeleton, StatCard } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarPlus } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarPlus,
+  MessageCircleQuestion,
+  PackageCheck,
+  Wallet,
+} from 'lucide-react';
 import Link from 'next/link';
 import { ErrorState } from '@/components/data-state';
 import { TextLink } from '@/components/text-link';
@@ -13,6 +19,7 @@ import { portalKeys } from '@/lib/store-keys';
 import { usePortal } from './account-shell';
 import { BookingCards } from './booking-cards';
 import { useStore } from './store-context';
+import { PageHeading } from './store-ui';
 
 export function AccountDashboard() {
   const { slug, info, href } = useStore();
@@ -25,11 +32,21 @@ export function AccountDashboard() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold tracking-tight">Welcome, {customer.firstName}</h1>
+      <PageHeading
+        title={`Welcome, ${customer.firstName}`}
+        description={`Your bookings with ${info.name} at a glance.`}
+        action={
+          <Button asChild>
+            <Link href={href('/products')}>
+              {info.onlineBooking ? 'Book something' : 'Browse products'}
+            </Link>
+          </Button>
+        }
+      />
 
       {dashboard.isPending ? (
         <div role="status" aria-label="Loading your overview" className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 min-[28rem]:grid-cols-2 xl:grid-cols-4">
             {Array.from({ length: 4 }, (_, index) => (
               <Skeleton key={index} className="h-24 w-full" />
             ))}
@@ -47,11 +64,22 @@ export function AccountDashboard() {
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Upcoming" value={dashboard.data.upcoming.length.toLocaleString()} />
-            <StatCard label="Out now" value={dashboard.data.active.length.toLocaleString()} />
+          <div className="grid grid-cols-1 gap-3 min-[28rem]:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Upcoming"
+              icon={<CalendarClock />}
+              value={dashboard.data.upcoming.length.toLocaleString()}
+            />
+            <StatCard
+              label="Out now"
+              icon={<PackageCheck />}
+              tone="success"
+              value={dashboard.data.active.length.toLocaleString()}
+            />
             <StatCard
               label="To pay"
+              icon={<Wallet />}
+              tone="warning"
               value={
                 <span className="break-all text-xl sm:text-2xl">
                   {formatMoney(dashboard.data.totalOutstanding, dashboard.data.currency)}
@@ -61,6 +89,8 @@ export function AccountDashboard() {
             />
             <StatCard
               label="Open requests"
+              icon={<MessageCircleQuestion />}
+              tone="accent"
               value={dashboard.data.openRequests.toLocaleString()}
               detail={
                 dashboard.data.openRequests > 0 ? (
@@ -71,40 +101,44 @@ export function AccountDashboard() {
           </div>
 
           {dashboard.data.active.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Out now</CardTitle>
-              </CardHeader>
-              <BookingCards bookings={dashboard.data.active} hrefOf={hrefOf} />
-            </Card>
+            <section aria-label="Out now" className="flex flex-col gap-3">
+              <h2 className="text-lg font-bold tracking-tight">Out now</h2>
+              <Card className="overflow-hidden rounded-2xl">
+                <BookingCards bookings={dashboard.data.active} hrefOf={hrefOf} />
+              </Card>
+            </section>
           )}
 
-          <Card>
-            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
-              <CardTitle>Upcoming</CardTitle>
+          <section aria-label="Upcoming" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold tracking-tight">Upcoming</h2>
               <TextLink href={href('/account/bookings')} className="text-sm">
                 All bookings
               </TextLink>
-            </CardHeader>
+            </div>
             {dashboard.data.upcoming.length === 0 ? (
-              <EmptyState
-                icon={<CalendarPlus />}
-                title="Nothing coming up"
-                description={
-                  info.onlineBooking
-                    ? 'When you book something, it shows here.'
-                    : `Bookings ${info.name} makes for you show here.`
-                }
-                action={
-                  <Button asChild>
-                    <Link href={href('/products')}>Browse products</Link>
-                  </Button>
-                }
-              />
+              <Card className="rounded-2xl">
+                <EmptyState
+                  icon={<CalendarPlus />}
+                  title="Nothing coming up"
+                  description={
+                    info.onlineBooking
+                      ? 'When you book something, it shows here.'
+                      : `Bookings ${info.name} makes for you show here.`
+                  }
+                  action={
+                    <Button asChild>
+                      <Link href={href('/products')}>Browse products</Link>
+                    </Button>
+                  }
+                />
+              </Card>
             ) : (
-              <BookingCards bookings={dashboard.data.upcoming} hrefOf={hrefOf} />
+              <Card className="overflow-hidden rounded-2xl">
+                <BookingCards bookings={dashboard.data.upcoming} hrefOf={hrefOf} />
+              </Card>
             )}
-          </Card>
+          </section>
         </>
       )}
     </>

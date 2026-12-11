@@ -5,7 +5,7 @@ import { Store } from 'lucide-react';
 export function StoreNotFound() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-4 py-10">
-      <Card>
+      <Card className="rounded-2xl shadow-raised">
         <EmptyState
           icon={<Store />}
           title="There is no site at this address"

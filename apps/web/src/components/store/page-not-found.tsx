@@ -15,7 +15,7 @@ export function PageNotFound({
 }) {
   const { href } = useStoreLinks();
   return (
-    <Card>
+    <Card className="rounded-2xl">
       <EmptyState
         icon={<SearchX />}
         title={title}

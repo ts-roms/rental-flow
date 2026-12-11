@@ -6,22 +6,12 @@ import type {
   StoreProductDetail,
   StoreQuote,
 } from '@rentflow/types';
-import {
-  Alert,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Checkbox,
-  Field,
-  Input,
-  Select,
-  Skeleton,
-} from '@rentflow/ui';
+import { RATE_UNIT_LABELS } from '@rentflow/types';
+import { Alert, Button, Card, Checkbox, Field, Input, Select, Skeleton } from '@rentflow/ui';
+import { CircleAlert, CircleCheck, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { formatPeriod, TimezoneNote } from '@/components/bookings/labels';
 import {
   addDays,
@@ -33,6 +23,7 @@ import {
 import { addOnPrice } from '@/components/pricing/labels';
 import { toZonedInputValue, zonedInputToIso } from '@/components/rentals/time';
 import { errorMessage } from '@/lib/errors';
+import { formatMoney } from '@/lib/format';
 import { openingMinute, parseSelection, selectionQuery } from '@/lib/store';
 import { AvailabilityCalendar } from './availability-calendar';
 import { PriceBreakdownList } from './price-breakdown';
@@ -71,7 +62,11 @@ function AvailabilityLine({ state }: { state: OfferState<StoreAvailability> }) {
   const { data, checking, error } = state;
   if (error) {
     return (
-      <p role="alert" className="text-sm font-medium text-destructive">
+      <p
+        role="alert"
+        className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
+      >
+        <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         {errorMessage(error, 'We could not check availability.')}
       </p>
     );
@@ -85,14 +80,24 @@ function AvailabilityLine({ state }: { state: OfferState<StoreAvailability> }) {
   }
   if (data.canBook) {
     return (
-      <p role="status" className="text-sm font-medium text-success">
+      <p
+        role="status"
+        className="flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2 text-sm font-medium text-success"
+      >
+        <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
         Available for this time.
       </p>
     );
   }
   return (
-    <div role="status" className="text-sm font-medium text-destructive">
-      <p>Not available for this time.</p>
+    <div
+      role="status"
+      className="flex flex-col gap-1 rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
+    >
+      <p className="flex items-center gap-2">
+        <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+        Not available for this time.
+      </p>
       {data.reasons.length > 0 ? (
         <ul className="list-disc pl-5 font-normal">
           {data.reasons.map((reason) => (
@@ -171,7 +176,7 @@ function AddOnPicker({
   if (addOns.length === 0) return null;
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="mb-2 text-sm font-medium">Extras</legend>
+      <legend className="mb-2 text-sm font-semibold">Extras</legend>
       {optional.map((addOn) => {
         const id = `${baseId}-${addOn.id}`;
         const quantity = chosen[addOn.id];
@@ -256,6 +261,27 @@ export function ContactInstead({ title }: { title: string }) {
         )}
       </ul>
     </Alert>
+  );
+}
+
+/** The frame of the panel: its heading, the price to expect, and the choices under it. */
+function PanelCard({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="rounded-2xl shadow-raised">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border px-5 py-4 sm:px-6">
+        <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+        {aside}
+      </div>
+      <div className="flex flex-col gap-5 p-5 sm:p-6">{children}</div>
+    </Card>
   );
 }
 
@@ -427,29 +453,32 @@ export function BookingPanel({ product }: { product: StoreProductDetail }) {
 
   if (product.branches.length === 0 || !product.fromPrice) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Booking</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ContactInstead
-            title={
-              product.fromPrice
-                ? 'This product is not available at any branch right now.'
-                : 'This product has no price online.'
-            }
-          />
-        </CardContent>
-      </Card>
+      <PanelCard title="Booking">
+        <ContactInstead
+          title={
+            product.fromPrice
+              ? 'This product is not available at any branch right now.'
+              : 'This product has no price online.'
+          }
+        />
+      </PanelCard>
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{info.onlineBooking ? 'Book this' : 'Availability and price'}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-5">
+    <PanelCard
+      title={info.onlineBooking ? 'Book this' : 'Availability and price'}
+      aside={
+        <p className="text-sm text-muted-foreground">
+          From{' '}
+          <span className="font-semibold text-foreground tabular-nums">
+            {formatMoney(product.fromPrice.amount, info.currency)}
+          </span>{' '}
+          per {RATE_UNIT_LABELS[product.fromPrice.unit]}
+        </p>
+      }
+    >
+      <>
         {product.branches.length > 1 ? (
           <Field label="Branch">
             {(control) => (
@@ -471,9 +500,12 @@ export function BookingPanel({ product }: { product: StoreProductDetail }) {
           </Field>
         ) : (
           branch && (
-            <p className="text-sm">
-              <span className="text-muted-foreground">At </span>
-              <span className="font-medium">{branch.name}</span>
+            <p className="flex items-center gap-2 text-sm">
+              <MapPin aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <span>
+                <span className="text-muted-foreground">At </span>
+                <span className="font-medium">{branch.name}</span>
+              </span>
             </p>
           )
         )}
@@ -516,7 +548,7 @@ export function BookingPanel({ product }: { product: StoreProductDetail }) {
         )}
 
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium">
+          <p className="text-sm font-semibold">
             {isResource ? 'Choose a day' : 'Availability. Choose a day to start on'}
           </p>
           <AvailabilityCalendar
@@ -534,7 +566,7 @@ export function BookingPanel({ product }: { product: StoreProductDetail }) {
 
         {isResource ? (
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium">Slots on {formatLongDate(period.date)}</p>
+            <p className="text-sm font-semibold">Slots on {formatLongDate(period.date)}</p>
             <SlotChoice
               slug={slug}
               productId={product.id}
@@ -545,7 +577,7 @@ export function BookingPanel({ product }: { product: StoreProductDetail }) {
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
             <Field label="Starts">
               {(control) => (
                 <Input
@@ -604,9 +636,9 @@ export function BookingPanel({ product }: { product: StoreProductDetail }) {
           </Button>
         </form>
 
-        <div className="flex flex-col gap-3 border-t border-border pt-4">
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-4">
           {hasPeriod && startsAt && endsAt && (
-            <p className="text-sm font-medium">{formatPeriod(startsAt, endsAt, timezone)}</p>
+            <p className="text-sm font-semibold">{formatPeriod(startsAt, endsAt, timezone)}</p>
           )}
           {missing && <p className="text-sm text-muted-foreground">{missing}</p>}
           <AvailabilityLine state={availability} />
@@ -617,23 +649,23 @@ export function BookingPanel({ product }: { product: StoreProductDetail }) {
           <ContactInstead title="This business does not take bookings online." />
         ) : ready && request ? (
           <div className="flex flex-col gap-2">
-            <Button asChild size="lg">
+            <Button asChild size="lg" className="h-11 w-full text-base">
               <Link
                 href={href(`/book?${selectionQuery({ ...request, productSlug: product.slug })}`)}
               >
                 Book now
               </Link>
             </Button>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-center text-xs text-muted-foreground">
               Nothing is reserved yet. You confirm the booking on the next page.
             </p>
           </div>
         ) : (
-          <Button size="lg" disabled>
+          <Button size="lg" className="h-11 w-full text-base" disabled>
             {waiting ? 'Checking…' : 'Book now'}
           </Button>
         )}
-      </CardContent>
-    </Card>
+      </>
+    </PanelCard>
   );
 }

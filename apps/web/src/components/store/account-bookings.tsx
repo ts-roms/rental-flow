@@ -12,6 +12,7 @@ import { portalKeys } from '@/lib/store-keys';
 import { parseChoice, parsePage } from '@/lib/url-state';
 import { BookingCards } from './booking-cards';
 import { useStore } from './store-context';
+import { PageHeading } from './store-ui';
 
 const PAGE_SIZE = 10;
 const VIEWS = ['all', 'upcoming', 'active', 'past'] as const;
@@ -48,7 +49,7 @@ export function AccountBookings() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold tracking-tight">Your bookings</h1>
+      <PageHeading title="Your bookings" />
       <RadioGroup
         legend="Which bookings to show"
         layout="segmented"
@@ -56,7 +57,7 @@ export function AccountBookings() {
         value={view}
         onChange={(next) => show({ view: urlView(next) })}
       />
-      <Card>
+      <Card className="overflow-hidden rounded-2xl">
         <PagedList
           query={bookings}
           subject="your bookings"

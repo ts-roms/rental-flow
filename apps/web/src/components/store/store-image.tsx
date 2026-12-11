@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@rentflow/ui';
-import { ImageOff } from 'lucide-react';
+import { Package } from 'lucide-react';
 import { useState } from 'react';
 import { storeImageUrl } from '@/lib/store';
 
@@ -15,6 +15,8 @@ interface StoreImageProps {
   fit?: 'cover' | 'contain';
   /** Load at once: for the picture at the top of a page. */
   eager?: boolean;
+  /** Colours of the box shown when there is no picture. */
+  tone?: string;
   className?: string;
 }
 
@@ -29,6 +31,7 @@ export function StoreImage({
   ratio = 'aspect-[4/3]',
   fit = 'cover',
   eager = false,
+  tone = 'bg-muted text-muted-foreground',
   className,
 }: StoreImageProps) {
   const [failedPath, setFailedPath] = useState<string | null>(null);
@@ -48,9 +51,9 @@ export function StoreImage({
         <div
           role={alt ? 'img' : undefined}
           aria-label={alt || undefined}
-          className="flex size-full items-center justify-center text-muted-foreground"
+          className={cn('flex size-full items-center justify-center', tone)}
         >
-          <ImageOff aria-hidden="true" className="size-6" />
+          <Package aria-hidden="true" strokeWidth={1.5} className="size-2/5 max-h-12 max-w-12" />
         </div>
       )}
     </div>
