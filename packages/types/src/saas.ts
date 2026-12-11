@@ -22,6 +22,10 @@ export const FEATURES = {
   advanced_reports: 'Advanced reports',
   api_access: 'API access',
   custom_domain: 'Custom domain',
+  maintenance: 'Maintenance',
+  online_booking: 'Online booking',
+  pricing_rules: 'Pricing rules and discount codes',
+  notification_templates: 'Notification wording',
 } as const;
 
 export type FeatureKey = keyof typeof FEATURES;

@@ -8,12 +8,24 @@ import { groupByModule } from './permission-groups';
 
 interface RoleDetailsProps {
   role: RoleInfo;
-  canManage: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+  /** Offered for a built-in role whose permissions were changed. */
+  canReset: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  onReset: () => void;
 }
 
-export function RoleDetails({ role, canManage, onEdit, onDelete }: RoleDetailsProps) {
+export function RoleDetails({
+  role,
+  canEdit,
+  canDelete,
+  canReset,
+  onEdit,
+  onDelete,
+  onReset,
+}: RoleDetailsProps) {
   const permissions = usePermissions();
 
   if (permissions.isPending) return <RowsSkeleton label="Loading permissions" />;
@@ -38,7 +50,18 @@ export function RoleDetails({ role, canManage, onEdit, onDelete }: RoleDetailsPr
         <span>
           {role.memberCount} {role.memberCount === 1 ? 'member' : 'members'}
         </span>
-        {role.isSystem && <span>· System roles are built in and cannot be changed.</span>}
+        {role.isCustomized && <Badge variant="warning">Changed</Badge>}
+        {role.isSystem && !role.isEditable && (
+          <span>· This role is built in and cannot be changed.</span>
+        )}
+        {role.isSystem && role.isEditable && (
+          <span>
+            · Built in.{' '}
+            {role.isCustomized
+              ? 'Its permissions were changed by your business.'
+              : 'Its permissions can be changed.'}
+          </span>
+        )}
       </div>
 
       {groups.length === 0 ? (
@@ -59,14 +82,23 @@ export function RoleDetails({ role, canManage, onEdit, onDelete }: RoleDetailsPr
         ))
       )}
 
-      {canManage && !role.isSystem && (
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" className="text-destructive" onClick={onDelete}>
-            Delete
-          </Button>
-          <Button variant="outline" onClick={onEdit}>
-            Edit role
-          </Button>
+      {(canEdit || canDelete || canReset) && (
+        <div className="flex flex-wrap justify-end gap-2">
+          {canDelete && (
+            <Button variant="outline" className="text-destructive" onClick={onDelete}>
+              Delete
+            </Button>
+          )}
+          {canReset && (
+            <Button variant="outline" onClick={onReset}>
+              Reset to default
+            </Button>
+          )}
+          {canEdit && (
+            <Button variant="outline" onClick={onEdit}>
+              {role.isSystem ? 'Edit permissions' : 'Edit role'}
+            </Button>
+          )}
         </div>
       )}
     </div>

@@ -46,6 +46,7 @@ import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
 import {
   CurrentPrincipal,
   RateLimit,
+  RequireFeature,
   RequirePermissions,
 } from '../../../common/security/decorators.js';
 import { MaintenancePhotosService } from '../application/maintenance-photos.service.js';
@@ -57,6 +58,7 @@ const HOUR = 60 * 60;
 
 @ApiTags('Maintenance')
 @Controller('maintenance')
+@RequireFeature('maintenance')
 export class MaintenanceController {
   constructor(
     private readonly maintenance: MaintenanceService,

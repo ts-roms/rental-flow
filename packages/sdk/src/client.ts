@@ -86,6 +86,7 @@ import {
   type UpdateMemberStatusInput,
   type UpdateProfileInput,
   type UpdateRoleInput,
+  type UpdateRolePermissionsInput,
   type VoidInvoiceInput,
 } from '@rentflow/validation';
 import type {
@@ -513,6 +514,11 @@ export function createApiClient(options: ApiClientOptions) {
       update: (id: string, body: UpdateRoleInput) =>
         data<RoleInfo>('PUT', `${V1}/roles/${id}`, { body }),
       remove: (id: string) => data<void>('DELETE', `${V1}/roles/${id}`),
+      /** Changes what a built-in role may do. */
+      updatePermissions: (id: string, body: UpdateRolePermissionsInput) =>
+        data<RoleInfo>('PUT', `${V1}/roles/${id}/permissions`, { body }),
+      /** Puts a built-in role back to its default permissions. */
+      resetPermissions: (id: string) => data<RoleInfo>('POST', `${V1}/roles/${id}/reset`),
     },
 
     permissions: {

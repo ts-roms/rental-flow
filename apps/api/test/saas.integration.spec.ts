@@ -6,6 +6,7 @@ import type {
   InvoiceInfo,
   PlanInfo,
   PlatformTenantDetail,
+  RoleInfo,
 } from '@rentflow/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PasswordService } from '../src/common/security/password.service.js';
@@ -444,6 +445,72 @@ describe('SaaS administration and subscriptions', () => {
       expect(impossible.status).toBe(422);
       await owner.delete(`/business/holidays/${created.body.data.id}`).expect(204);
       expect((await owner.get('/business/holidays').expect(200)).body.data).toHaveLength(1);
+    });
+  });
+
+  describe('modules a plan does not include', () => {
+    const rule = { name: 'Weekend', type: 'WEEKEND', adjustmentPercent: '10' };
+    const code = { code: 'SAVE10', type: 'PERCENT', value: '10' };
+    const wording = { event: 'booking.confirmed', channel: 'EMAIL', subject: 'Hi', body: 'Hello' };
+
+    it('closes maintenance, pricing rules, discount codes and wording on Starter', async () => {
+      const { owner, tenantId } = await business('Gated Rentals');
+      await setPlan(tenantId, 'STARTER');
+      const refused = [
+        await owner.get('/maintenance/overview'),
+        await owner.get('/maintenance/requests'),
+        await owner.post('/pricing-rules', rule),
+        await owner.post('/discount-codes', code),
+        await owner.put('/notifications/templates', wording),
+        await owner.post('/notifications/templates/preview', wording),
+      ];
+      for (const response of refused) {
+        expect([response.status, response.body.error.code]).toEqual([403, 'FEATURE_NOT_IN_PLAN']);
+      }
+      // What was set up before stays readable, so it can be reviewed or removed.
+      expect((await owner.get('/pricing-rules')).status).toBe(200);
+      expect((await owner.get('/discount-codes')).status).toBe(200);
+      expect((await owner.get('/notifications/settings')).status).toBe(200);
+      const me = await owner.me();
+      expect(me.body.data.features).toEqual([]);
+    });
+
+    it('opens them on a plan that lists them', async () => {
+      const { owner, tenantId } = await business('Open Rentals');
+      await setPlan(tenantId, 'BASIC');
+      expect((await owner.get('/maintenance/overview')).body.error.code).toBe(
+        'FEATURE_NOT_IN_PLAN',
+      );
+      const basicRule = await owner.post('/pricing-rules', rule);
+      expect(basicRule.status, JSON.stringify(basicRule.body)).not.toBe(403);
+
+      await setPlan(tenantId, 'PROFESSIONAL');
+      expect((await owner.get('/maintenance/overview')).status).toBe(200);
+      const preview = await owner.post('/notifications/templates/preview', wording);
+      expect(preview.body.error?.code).not.toBe('FEATURE_NOT_IN_PLAN');
+      expect(plan('PROFESSIONAL').features).toEqual(
+        expect.arrayContaining([
+          'maintenance',
+          'online_booking',
+          'pricing_rules',
+          'notification_templates',
+        ]),
+      );
+      expect(plan('STARTER').features).toEqual([]);
+    });
+
+    it('lets every plan change its built-in roles, while custom roles stay a feature', async () => {
+      const { owner, tenantId } = await business('Starter Roles Rentals');
+      await setPlan(tenantId, 'STARTER');
+      const roles: RoleInfo[] = (await owner.get('/roles').expect(200)).body.data;
+      const cashier = roles.find((candidate) => candidate.key === 'CASHIER')!;
+      const custom = await owner.post('/roles', { name: 'Night Shift', permissions: [] });
+      expect([custom.status, custom.body.error.code]).toEqual([403, 'FEATURE_NOT_IN_PLAN']);
+      const changed = await owner.put(`/roles/${cashier.id}/permissions`, {
+        permissions: [...cashier.permissions, 'customers.manage'],
+      });
+      expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+      expect(changed.body.data.isCustomized).toBe(true);
     });
   });
 

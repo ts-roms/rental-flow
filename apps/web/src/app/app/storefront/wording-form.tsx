@@ -26,6 +26,7 @@ import {
   toDurationDraft,
   type DurationDraft,
 } from '@/components/pricing/duration-input';
+import { PlanNotice, useFeature } from '@/components/plan-feature';
 import { SubmitButton } from '@/components/submit-button';
 import { api } from '@/lib/api';
 import { numberFieldMessage, reportFormError } from '@/lib/errors';
@@ -63,6 +64,7 @@ export function WordingForm({
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const baseId = useId();
+  const bookingInPlan = useFeature('online_booking');
   const [hold, setHold] = useState<DurationDraft>(() =>
     toDurationDraft(settings.onlineHoldMinutes),
   );
@@ -146,6 +148,11 @@ export function WordingForm({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
+            {!bookingInPlan && (
+              <PlanNotice feature="online_booking">
+                The site is for browsing only, whatever is chosen here.
+              </PlanNotice>
+            )}
             <div className="flex items-start gap-3">
               <Checkbox
                 id={`${baseId}-booking`}

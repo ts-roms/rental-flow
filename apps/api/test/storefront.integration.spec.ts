@@ -865,6 +865,40 @@ describe('Public site and customer portal', () => {
       expect([off.status, codeOf(off)]).toEqual([409, 'ONLINE_BOOKING_OFF']);
     });
 
+    it('is browse-only and priced from plain rates on a plan without those features', async () => {
+      const { owner, tenantId, slug, car, main, wants } = await shop('Starter Shop Rentals');
+      await created(owner, '/pricing-rules', {
+        name: 'Members',
+        type: 'CUSTOMER',
+        adjustmentPercent: '-10',
+        conditions: { customerTag: 'Member' },
+      });
+      const { browser, email } = await shopper(slug);
+      await t.platform.customer.updateMany({ where: { email }, data: { groupTag: 'Member' } });
+      const body = {
+        productId: car.id,
+        branchId: main.id,
+        startsAt: at('2027-03-01'),
+        endsAt: at('2027-03-03'),
+      };
+      const withRule = await ok<StoreQuote>(browser.post(`/portal/${slug}/quote`, body));
+      expect(withRule.breakdown.discounts.map((line) => line.amount)).toEqual(['-200.00']);
+
+      const starter = await t.platform.subscriptionPlan.findFirstOrThrow({
+        where: { key: 'STARTER' },
+      });
+      await t.platform.subscription.update({ where: { tenantId }, data: { planId: starter.id } });
+
+      const info = await ok<StoreInfo>(anonymous().get(`/store/${slug}`));
+      expect(info.onlineBooking).toBe(false);
+      const refused = await book(browser, slug, wants('2027-07-10', '2027-07-11'));
+      expect([refused.status, codeOf(refused)]).toEqual([409, 'ONLINE_BOOKING_OFF']);
+      // The rule is still on record, but no longer changes the price.
+      const plain = await ok<StoreQuote>(browser.post(`/portal/${slug}/quote`, body));
+      expect(plain.breakdown.discounts).toEqual([]);
+      expect(plain.breakdown.subtotal).toBe('2000.00');
+    });
+
     it('lets the customer cancel while it waits, and frees the unit', async () => {
       const { owner, slug, car, main, wants } = await shop('Cancel Rentals');
       const { browser } = await shopper(slug);

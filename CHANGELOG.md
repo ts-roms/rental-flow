@@ -4,6 +4,13 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Editable built-in roles and more plan features (2026-12-11)
+
+- An owner or administrator (anyone holding `roles.manage`) can change what a built-in role may do: `PUT /roles/:id/permissions`, and `POST /roles/:id/reset` to put it back. Open on every plan. Owner, Administrator and Customer cannot be changed (`409 SYSTEM_ROLE`), managing owners can never be put into another role, and nobody can grant or take away more than they hold. A changed role is marked (`roles.customized_at`) and the catalogue sync on deploy leaves it alone, so it does not pick up permissions added to the template later. Renaming or deleting a built-in role is still refused; creating custom roles is still the `custom_roles` plan feature.
+- Four more plan features, checked by the API: `maintenance` (the whole maintenance module), `online_booking` (booking through the public site and portal; the catalogue stays visible), `pricing_rules` (creating and changing pricing rules and discount codes, and applying them to prices) and `notification_templates` (a business's own notification wording). Without a feature, what was set up earlier stays on record and readable but is not used: prices come from plain rates, notifications use the built-in wording, the site is browse-only.
+- Migration `20261211100000_role_editing_and_module_features` adds the new keys to the plans that exist: none to Starter, online booking and pricing rules to Basic, all four to every other plan. **Businesses on Starter lose those four modules; Basic loses maintenance and notification wording.** The platform administrator can change any plan's list.
+- The Roles, Maintenance, Pricing, Notification settings and Booking site screens say when something is outside the plan.
+
 ### Changed — Public booking site redesign (2026-12-11)
 
 - The customer-facing site of each business (`/<slug>` and custom domains) has a new look that matches the staff dashboard and the landing page: a sticky header with a real menu on phones, a footer with contact details, opening hours and branches, a hero that uses the business's banner when it has one, category tiles, new product cards, a category column and removable filter chips in the catalogue, a sticky booking panel on the product page, a two-column checkout, sign-in and register pages branded for the business, and a customer portal with side navigation. A business without a logo gets a tile with its initials; a product without a picture gets a tinted placeholder.

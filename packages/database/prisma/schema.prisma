@@ -190,6 +190,8 @@ model Role {
   name        String
   description String   @default("")
   isSystem    Boolean  @default(false) @map("is_system")
+  /// Set when a business changes a built-in role's permissions; the catalogue sync then leaves it alone.
+  customizedAt DateTime? @map("customized_at") @db.Timestamptz(6)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

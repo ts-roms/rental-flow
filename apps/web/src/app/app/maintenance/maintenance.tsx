@@ -7,6 +7,7 @@ import { useUrlView } from '@/components/list/use-url-view';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
 import { api } from '@/lib/api';
+import { RequireFeature } from '@/components/plan-feature';
 import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/format';
@@ -128,7 +129,9 @@ export function Maintenance() {
         description="Problems reported with units, the work planned to fix and look after them, and what it costs."
       />
       <RequirePermission permission="maintenance.read">
-        <MaintenanceView />
+        <RequireFeature feature="maintenance">
+          <MaintenanceView />
+        </RequireFeature>
       </RequirePermission>
     </>
   );

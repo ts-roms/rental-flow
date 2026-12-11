@@ -87,6 +87,10 @@ export interface RoleInfo {
   name: string;
   description: string;
   isSystem: boolean;
+  /** A built-in role whose permissions this business has changed from the default. */
+  isCustomized: boolean;
+  /** Whether its permissions can be changed at all: Owner and Administrator never can. */
+  isEditable: boolean;
   permissions: PermissionKey[];
   memberCount: number;
 }

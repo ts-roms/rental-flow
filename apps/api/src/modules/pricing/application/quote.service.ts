@@ -82,11 +82,17 @@ export class QuoteService {
     const lastDate = addLocalDays(toLocal(end, timezone).date, 1);
     const atBranch = { OR: [{ branchId: null }, { branchId: branch.id }] };
 
+    // Pricing rules and discount codes are a plan feature. A business whose
+    // plan no longer includes them is priced from its plain rates: the rules
+    // stay on record, unused, until the plan includes them again.
+    const usesRules = principal.features.has('pricing_rules');
     const [rates, ruleRows, holidayRows, blackoutRows, rules, addOns] = await Promise.all([
       this.ratesFor(tx, tenantId, product.id, variant?.id ?? null, branch.id),
-      tx.pricingRule.findMany({
-        where: { tenantId, isActive: true, AND: [appliesToProduct(product), atBranch] },
-      }),
+      usesRules
+        ? tx.pricingRule.findMany({
+            where: { tenantId, isActive: true, AND: [appliesToProduct(product), atBranch] },
+          })
+        : [],
       tx.holiday.findMany({
         where: {
           tenantId,
@@ -108,13 +114,12 @@ export class QuoteService {
       this.addOnsFor(tx, tenantId, product, input.addOns),
     ]);
     const holidays = new Set(holidayRows.map((row) => dateOnly(row.date)));
-    const code = await this.discountFor(
-      tx,
-      tenantId,
-      input.discountCode,
-      now,
-      options.heldDiscountId ?? null,
-    );
+    const heldDiscountId = options.heldDiscountId ?? null;
+    // A booking that already holds a code keeps it; no new code is taken without the feature.
+    const code =
+      usesRules || heldDiscountId !== null
+        ? await this.discountFor(tx, tenantId, input.discountCode, now, heldDiscountId)
+        : { usable: null, message: input.discountCode ? 'This code is not valid.' : null };
 
     let priced;
     try {

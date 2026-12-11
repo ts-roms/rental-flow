@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { isPermissionKey, type PermissionKey, type SystemRoleKey } from '@rentflow/types';
+import {
+  FIXED_ROLE_KEYS,
+  isPermissionKey,
+  type PermissionKey,
+  type SystemRoleKey,
+} from '@rentflow/types';
 import type { TenantTx } from '../../../common/database/tenant-db.service.js';
 
 export const OWNER_ROLE_KEY: SystemRoleKey = 'TENANT_OWNER';
@@ -32,6 +37,7 @@ const roleSelect = {
   name: true,
   description: true,
   isSystem: true,
+  customizedAt: true,
   permissions: { select: { permission: { select: { key: true } } } },
   _count: { select: { userRoles: true } },
 } as const;
@@ -52,6 +58,8 @@ export interface RoleRecord {
   name: string;
   description: string;
   isSystem: boolean;
+  isCustomized: boolean;
+  isEditable: boolean;
   permissions: PermissionKey[];
   memberCount: number;
 }
@@ -217,6 +225,21 @@ export class AccessRepository {
     await this.setRolePermissions(tx, tenantId, id, input.permissions);
   }
 
+  /** Replaces a built-in role's permissions. `customized` false means back to the template. */
+  async setSystemRolePermissions(
+    tx: TenantTx,
+    tenantId: string,
+    id: string,
+    permissions: readonly string[],
+    customized: boolean,
+  ): Promise<void> {
+    await tx.role.updateMany({
+      where: { tenantId, id, isSystem: true },
+      data: { customizedAt: customized ? new Date() : null },
+    });
+    await this.setRolePermissions(tx, tenantId, id, permissions);
+  }
+
   async deleteRole(tx: TenantTx, tenantId: string, id: string): Promise<void> {
     await tx.role.deleteMany({ where: { tenantId, id, isSystem: false } });
   }
@@ -331,6 +354,7 @@ export class AccessRepository {
     name: string;
     description: string;
     isSystem: boolean;
+    customizedAt: Date | null;
     permissions: PermissionLinks;
     _count: { userRoles: number };
   }): RoleRecord {
@@ -340,6 +364,8 @@ export class AccessRepository {
       name: row.name,
       description: row.description,
       isSystem: row.isSystem,
+      isCustomized: row.isSystem && row.customizedAt !== null,
+      isEditable: !(row.isSystem && (FIXED_ROLE_KEYS as readonly string[]).includes(row.key)),
       permissions: keysOf(row.permissions).sort(),
       memberCount: row._count.userRoles,
     };

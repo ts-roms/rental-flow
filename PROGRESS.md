@@ -737,6 +737,13 @@ See "Open weaknesses", "Not verified" and "Before production" in the audit repor
 
 - [x] The store and customer portal (`apps/web/src/components/store/*`) restyled to match the dashboard and landing page: shell, home, catalogue, product page, checkout, sign-in and register, portal. Visual and structural only; no route, query, validation or API change. Checked in the browser against the demo business in light and dark at 1440px and 375px.
 
+## Editable built-in roles and plan-gated modules (2026-12-11)
+
+- [x] Owners and administrators can change and reset the permissions of built-in roles (not Owner, Administrator or Customer), on every plan; the deploy-time catalogue sync skips changed roles.
+- [x] New plan features enforced by the API: `maintenance`, `online_booking`, `pricing_rules`, `notification_templates`; migration adds them to existing plans (none on Starter).
+- [x] Screens show what is outside the plan. Integration tests cover role editing, the gates, and a browse-only store priced from plain rates.
+- [ ] Open: `api_access` still gates nothing. The assistant's "not in plan" screen still names the Professional plan in its text. A changed built-in role does not receive permissions added to its template later.
+
 ## Next
 
 There is no Phase 13 in the plan. What remains is the "Before production" list in the audit report, and the deferred items in the tables above.

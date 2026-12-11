@@ -8,6 +8,7 @@ import {
   updateMemberBranchesSchema,
   updateMemberRolesSchema,
   updateMemberStatusSchema,
+  updateRolePermissionsSchema,
   updateRoleSchema,
   type CreateInvitationInput,
   type CreateRoleInput,
@@ -15,6 +16,7 @@ import {
   type UpdateMemberRolesInput,
   type UpdateMemberStatusInput,
   type UpdateRoleInput,
+  type UpdateRolePermissionsInput,
 } from '@rentflow/validation';
 import type { Principal } from '../../../common/http/request-context.js';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
@@ -157,6 +159,28 @@ export class RolesController {
     @Body(new ZodValidationPipe(updateRoleSchema)) body: UpdateRoleInput,
   ): Promise<RoleInfo> {
     return this.roles.update(principal, roleId, body);
+  }
+
+  @Put('roles/:id/permissions')
+  @RequirePermissions('roles.manage')
+  @ApiOperation({ summary: 'Change what a built-in role may do.' })
+  updatePermissions(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', id()) roleId: string,
+    @Body(new ZodValidationPipe(updateRolePermissionsSchema)) body: UpdateRolePermissionsInput,
+  ): Promise<RoleInfo> {
+    return this.roles.updatePermissions(principal, roleId, body);
+  }
+
+  @Post('roles/:id/reset')
+  @HttpCode(200)
+  @RequirePermissions('roles.manage')
+  @ApiOperation({ summary: 'Put a built-in role back to its default permissions.' })
+  resetPermissions(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', id()) roleId: string,
+  ): Promise<RoleInfo> {
+    return this.roles.resetPermissions(principal, roleId);
   }
 
   @Delete('roles/:id')

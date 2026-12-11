@@ -41,7 +41,7 @@ const INITIAL_PLANS = [
     maxBranches: 2,
     maxStorageMb: 5120,
     maxBookingsPerMonth: 1000,
-    features: ['custom_roles', 'audit_log'] as FeatureKey[],
+    features: ['custom_roles', 'audit_log', 'online_booking', 'pricing_rules'] as FeatureKey[],
     sortOrder: 20,
   },
   {
@@ -54,7 +54,16 @@ const INITIAL_PLANS = [
     maxBranches: 5,
     maxStorageMb: 20480,
     maxBookingsPerMonth: 5000,
-    features: ['custom_roles', 'audit_log', 'ai_assistant', 'advanced_reports'] as FeatureKey[],
+    features: [
+      'custom_roles',
+      'audit_log',
+      'ai_assistant',
+      'advanced_reports',
+      'online_booking',
+      'pricing_rules',
+      'maintenance',
+      'notification_templates',
+    ] as FeatureKey[],
     sortOrder: 30,
   },
   {

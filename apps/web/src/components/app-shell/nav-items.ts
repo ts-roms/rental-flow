@@ -161,6 +161,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Maintenance',
     icon: Wrench,
     permission: 'maintenance.read',
+    feature: 'maintenance',
     section: 'Catalog',
     description:
       'Problems reported with units, the work planned to fix and look after them, and what it costs.',

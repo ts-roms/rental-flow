@@ -84,6 +84,7 @@ export class StoreAccess {
     }
     const status = tenant.subscription?.status ?? null;
     const usable = status !== null && USABLE_SUBSCRIPTION_STATUSES.includes(status);
+    const features = tenant.subscription ? planFeatures(tenant.subscription.plan) : [];
     return {
       id: tenant.id,
       slug: tenant.slug,
@@ -91,8 +92,13 @@ export class StoreAccess {
       currency: tenant.currency,
       timezone: tenant.timezone,
       subscriptionStatus: status,
-      features: tenant.subscription ? planFeatures(tenant.subscription.plan) : [],
-      canBook: usable && tenant.businessSettings.onlineBookingEnabled,
+      features,
+      // Booking online needs all three: a usable subscription, a plan that
+      // includes it, and the business having it switched on.
+      canBook:
+        usable &&
+        features.includes('online_booking') &&
+        tenant.businessSettings.onlineBookingEnabled,
       onlineHoldMinutes: tenant.businessSettings.onlineHoldMinutes,
     };
   }

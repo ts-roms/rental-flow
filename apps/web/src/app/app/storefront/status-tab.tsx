@@ -16,6 +16,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Circle, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
+import { useFeature } from '@/components/plan-feature';
 import { CopyButton } from '@/components/storefront-admin/copy-button';
 import { Switch } from '@/components/storefront-admin/switch';
 import { TextLink } from '@/components/text-link';
@@ -53,6 +54,7 @@ export function StatusTab({
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const bookingInPlan = useFeature('online_booking');
   /** The state the site is about to be switched to, while the question is asked. */
   const [asking, setAsking] = useState<boolean | null>(null);
 
@@ -147,7 +149,11 @@ export function StatusTab({
             <span className="text-muted-foreground">
               Online booking is{' '}
               <span className="font-medium text-foreground">
-                {settings.onlineBookingEnabled ? 'on' : 'off: the site is for browsing only'}
+                {!bookingInPlan
+                  ? 'not included in your plan: the site is for browsing only'
+                  : settings.onlineBookingEnabled
+                    ? 'on'
+                    : 'off: the site is for browsing only'}
               </span>
             </span>
           </div>

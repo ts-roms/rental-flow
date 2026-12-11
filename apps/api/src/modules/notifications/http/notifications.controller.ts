@@ -25,7 +25,11 @@ import {
 import type { Principal } from '../../../common/http/request-context.js';
 import { withMeta } from '../../../common/http/response-envelope.interceptor.js';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
-import { CurrentPrincipal, RequirePermissions } from '../../../common/security/decorators.js';
+import {
+  CurrentPrincipal,
+  RequireFeature,
+  RequirePermissions,
+} from '../../../common/security/decorators.js';
 import { InboxService } from '../application/inbox.service.js';
 import { NotificationSettingsService } from '../application/notification-settings.service.js';
 
@@ -124,6 +128,7 @@ export class NotificationSettingsController {
   }
 
   @Put('templates')
+  @RequireFeature('notification_templates')
   @RequirePermissions('notifications.manage')
   @ApiOperation({ summary: 'Save the business’s own wording for one notification and channel.' })
   saveTemplate(
@@ -134,6 +139,7 @@ export class NotificationSettingsController {
   }
 
   @Post('templates/preview')
+  @RequireFeature('notification_templates')
   @HttpCode(200)
   @RequirePermissions('notifications.read')
   @ApiOperation({ summary: 'Show wording with example values. Nothing is saved or sent.' })
