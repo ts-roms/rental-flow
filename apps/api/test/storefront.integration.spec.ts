@@ -463,6 +463,38 @@ describe('Public site and customer portal', () => {
 
       const sunday = await slotsOn('2027-03-07');
       expect(sunday.slots).toEqual([]);
+
+      // A holiday closes the day wherever the booking rules would refuse it: bookings
+      // that keep to opening hours cannot be made on one, so no slot is offered and the
+      // calendar says closed. Without that rule the holiday changes nothing.
+      const calendarDay = async (date: string) =>
+        (
+          await ok<StoreCalendar>(
+            anonymous().get(
+              `/store/${slug}/calendar?productId=${court.id}&branchId=${main.id}&month=${date.slice(0, 7)}`,
+            ),
+          )
+        ).days.find((entry) => entry.date === date)?.status;
+      await created(owner, '/business/holidays', { date: '2027-03-03', name: 'Founding day' });
+      expect((await slotsOn('2027-03-03')).slots).toHaveLength(4);
+      expect(await calendarDay('2027-03-03')).toBe('FREE');
+
+      await owner.put('/rental-rules', { values: { withinBusinessHours: true } }).expect(200);
+      const holiday = await slotsOn('2027-03-03');
+      expect(holiday.slots).toEqual([]);
+      expect(holiday.closedReason).toBe('The business is closed on this day.');
+      expect(await calendarDay('2027-03-03')).toBe('CLOSED');
+      // The day after is untouched, and booking the holiday is refused as the calendar says.
+      expect(await calendarDay('2027-03-04')).toBe('FREE');
+      expect((await slotsOn('2027-03-04')).slots).toHaveLength(4);
+      const refused = await book(second.browser, slug, {
+        branchId: main.id,
+        startsAt: at('2027-03-03', '09:00'),
+        endsAt: at('2027-03-03', '10:00'),
+        items: [{ productId: court.id }],
+        acceptPolicies: true,
+      });
+      expect(refused.status).toBeGreaterThanOrEqual(400);
     });
   });
 

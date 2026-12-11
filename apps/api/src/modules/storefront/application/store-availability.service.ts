@@ -193,7 +193,7 @@ export class StoreAvailabilityService {
         await expireBookingHolds(tx, now, tenantId);
         const dates = datesOfMonth(query.month);
         const [firstDate, lastDate] = [dates[0] ?? '', dates[dates.length - 1] ?? ''];
-        const [rules, place, settings, blackouts] = await Promise.all([
+        const [rules, place, settings, blackouts, holidayRows] = await Promise.all([
           loadEffectiveRules(tx, tenantId, product.priced),
           placeOf(tx, tenantId, branch.id),
           tx.businessSettings.findUnique({ where: { tenantId }, select: { businessHours: true } }),
@@ -209,7 +209,16 @@ export class StoreAvailabilityService {
             },
             select: { startDate: true, endDate: true },
           }),
+          tx.holiday.findMany({
+            where: {
+              tenantId,
+              date: { gte: toDateColumn(firstDate), lte: toDateColumn(lastDate) },
+              OR: [{ branchId: null }, { branchId: branch.id }],
+            },
+            select: { date: true },
+          }),
         ]);
+        const holidays = new Set(holidayRows.map((row) => dateOnly(row.date)));
         const hours = hoursOf(settings?.businessHours);
         const today = toLocal(now, place.timezone).date;
         const lastBookable =
@@ -220,7 +229,8 @@ export class StoreAvailabilityService {
         const shut = (date: string) =>
           blackedOut(date) ||
           (lastBookable !== null && date > lastBookable) ||
-          (rules.withinBusinessHours && openOn(date) === null);
+          // The booking rules refuse a holiday exactly when they keep to opening hours.
+          (rules.withinBusinessHours && (holidays.has(date) || openOn(date) === null));
 
         const days: StoreDayAvailability[] = [];
         if (product.inventoryModel === 'RESOURCE') {
@@ -380,6 +390,17 @@ export class StoreAvailabilityService {
       select: { id: true },
     });
     // The reason staff wrote down is for staff; a visitor is told only that it is shut.
-    return blackout ? 'Not available on this day.' : null;
+    if (blackout) return 'Not available on this day.';
+    const rules = await loadEffectiveRules(tx, tenantId, priced);
+    if (!rules.withinBusinessHours) return null;
+    const holiday = await tx.holiday.findFirst({
+      where: {
+        tenantId,
+        date: toDateColumn(query.date),
+        OR: [{ branchId: null }, { branchId: query.branchId }],
+      },
+      select: { id: true },
+    });
+    return holiday ? 'The business is closed on this day.' : null;
   }
 }
