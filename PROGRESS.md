@@ -744,6 +744,16 @@ See "Open weaknesses", "Not verified" and "Before production" in the audit repor
 - [x] Screens show what is outside the plan. Integration tests cover role editing, the gates, and a browse-only store priced from plain rates.
 - [ ] Open: `api_access` still gates nothing. The assistant's "not in plan" screen still names the Professional plan in its text. A changed built-in role does not receive permissions added to its template later.
 
+## On-premises deployment and licensing (2026-12-11)
+
+- [x] `DEPLOYMENT_MODE=onprem`: one business per installation, no public sign-up, no subscription billing. Cloud is the default and unchanged.
+- [x] Signed licence files (offline, Ed25519) decide features, limits and read-only state on-premises through the same checks plans use. 30-day warning, grace period, then read-only; read-only until a licence is installed.
+- [x] Administrator's Licence page and notices; "Licence & usage" for the business.
+- [x] Install package (`infrastructure/onprem`): compose stack, env template, install, upgrade, backup, restore, status and bundle scripts.
+- [x] Tests: 31 unit tests for licences, 3 for the setting, 32 API integration tests (on-premises and cloud). Run on 2026-12-11 after the last code change: lint, type-check and format check clean; unit tests 452 passed; API integration 353 passed in 17 files; browser tests 38 passed against the development stack (cloud mode). The route sweep in `security.integration.spec.ts` now lists `GET /deployment` as public and accepts the 404 of a route switched off by deployment mode.
+- [x] Tried locally on Docker Desktop (Windows) with throwaway secrets: install, HTTPS through the proxy, licence, file upload and download, backup, restore onto emptied volumes, upgrade to a re-tagged build. See `docs/deployment/on-premises.md` for exactly what was and was not verified.
+- [ ] Open: **no production signing key yet** (the supplier must create one and add its public half before building for a customer). Not tried: a Linux server, `TLS_MODE=files` and `acme`, `build-bundle.sh`, encrypted backups, the on-premises screens in a browser. Not built: a licence tied to one server, online activation or revocation, email before expiry, custom domains behind the on-premises proxy.
+
 ## Next
 
 There is no Phase 13 in the plan. What remains is the "Before production" list in the audit report, and the deferred items in the tables above.

@@ -1,5 +1,6 @@
 import type { PermissionKey } from './access.js';
 import type { FeatureKey, SubscriptionStatus, TenantStatus } from './saas.js';
+import type { DeploymentInfo } from './licence.js';
 
 export interface AuthUser {
   id: string;
@@ -51,6 +52,8 @@ export interface AuthContext {
   features: FeatureKey[];
   /** Branches this member is restricted to. Null means every branch. */
   branchIds: string[] | null;
+  /** Hosted service or a customer's own server, and there the state of its licence. */
+  deployment: DeploymentInfo;
   /** Send as `X-CSRF-Token` on every state-changing request. */
   csrfToken: string;
 }

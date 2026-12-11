@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
-  effectiveLimits,
+  entitledLimits,
+  entitlementsAreLicensed,
   lockEntitlements,
   measureUsage,
   subscriptionInclude,
@@ -24,7 +25,7 @@ export class EntitlementsService {
   async current(
     tx: TenantTx,
     tenantId: string,
-  ): Promise<{ limits: PlanLimits; usage: UsageInfo; planName: string }> {
+  ): Promise<{ limits: PlanLimits; usage: UsageInfo; allowance: string; remedy: string }> {
     const subscription = await tx.subscription.findUnique({
       where: { tenantId },
       include: subscriptionInclude,
@@ -36,20 +37,23 @@ export class EntitlementsService {
         'This business has no subscription.',
       );
     }
+    // The plan's limits, or on-premises the licence's: see entitlements.ts.
+    const licensed = entitlementsAreLicensed();
     return {
-      limits: effectiveLimits(subscription),
+      limits: entitledLimits(subscription),
       usage: await measureUsage(tx, tenantId),
-      planName: subscription.plan.name,
+      allowance: licensed ? 'Your licence' : `Your ${subscription.plan.name} plan`,
+      remedy: licensed ? 'Ask your supplier for a larger licence' : 'Upgrade the plan',
     };
   }
 
   /** Call before creating an invitation. A pending invitation holds a seat. */
   async assertCanAddUser(tx: TenantTx, tenantId: string): Promise<void> {
     await lockEntitlements(tx, tenantId);
-    const { limits, usage, planName } = await this.current(tx, tenantId);
+    const { limits, usage, allowance, remedy } = await this.current(tx, tenantId);
     if (limits.maxUsers !== null && usage.users >= limits.maxUsers) {
       throw limitReached(
-        `Your ${planName} plan allows ${limits.maxUsers} ${limits.maxUsers === 1 ? 'user' : 'users'}, counting pending invitations. Upgrade the plan or remove someone first.`,
+        `${allowance} allows ${limits.maxUsers} ${limits.maxUsers === 1 ? 'user' : 'users'}, counting pending invitations. ${remedy} or remove someone first.`,
       );
     }
   }
@@ -57,10 +61,10 @@ export class EntitlementsService {
   /** Call before creating or reactivating a branch. */
   async assertCanAddBranch(tx: TenantTx, tenantId: string): Promise<void> {
     await lockEntitlements(tx, tenantId);
-    const { limits, usage, planName } = await this.current(tx, tenantId);
+    const { limits, usage, allowance, remedy } = await this.current(tx, tenantId);
     if (limits.maxBranches !== null && usage.branches >= limits.maxBranches) {
       throw limitReached(
-        `Your ${planName} plan allows ${limits.maxBranches} active ${limits.maxBranches === 1 ? 'branch' : 'branches'}. Upgrade the plan or deactivate a branch first.`,
+        `${allowance} allows ${limits.maxBranches} active ${limits.maxBranches === 1 ? 'branch' : 'branches'}. ${remedy} or deactivate a branch first.`,
       );
     }
   }
@@ -74,11 +78,11 @@ export class EntitlementsService {
     const first = await this.current(tx, tenantId);
     if (first.limits.maxBookingsPerMonth === null) return;
     await lockEntitlements(tx, tenantId);
-    const { limits, usage, planName } = await this.current(tx, tenantId);
+    const { limits, usage, allowance, remedy } = await this.current(tx, tenantId);
     const max = limits.maxBookingsPerMonth;
     if (max !== null && usage.bookingsThisMonth + count > max) {
       throw limitReached(
-        `Your ${planName} plan allows ${max} bookings a month and ${usage.bookingsThisMonth} have been made. Upgrade the plan to take more.`,
+        `${allowance} allows ${max} bookings a month and ${usage.bookingsThisMonth} have been made. ${remedy} to take more.`,
       );
     }
   }
@@ -88,11 +92,11 @@ export class EntitlementsService {
     const first = await this.current(tx, tenantId);
     if (first.limits.maxStorageMb === null) return;
     await lockEntitlements(tx, tenantId);
-    const { limits, usage, planName } = await this.current(tx, tenantId);
+    const { limits, usage, allowance, remedy } = await this.current(tx, tenantId);
     const max = limits.maxStorageMb;
     if (max !== null && usage.storageBytes + bytes > max * 1024 * 1024) {
       throw limitReached(
-        `Your ${planName} plan includes ${max} MB of file storage and this file would go past it. Remove files or upgrade the plan.`,
+        `${allowance} includes ${max} MB of file storage and this file would go past it. Remove files, or: ${remedy.toLowerCase()}.`,
       );
     }
   }

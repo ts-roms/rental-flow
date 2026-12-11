@@ -1,7 +1,12 @@
 import { loadRootEnvFile, parseEnv, workerEnvSchema } from '@rentflow/config/env';
 import { createLogger } from '@rentflow/config/logger';
 import { redisConnectionFromUrl } from '@rentflow/config/redis';
-import { createPrismaClient } from '@rentflow/database';
+import {
+  createPrismaClient,
+  licenceStanding,
+  loadLicence,
+  setEntitlementSource,
+} from '@rentflow/database';
 import {
   BILLING_JOBS,
   BOOKING_JOBS,
@@ -28,6 +33,7 @@ const DISPATCH_INTERVAL_MS = 15_000;
 const REMINDER_INTERVAL_MS = 5 * 60_000;
 const MAINTENANCE_INTERVAL_MS = 60 * 60_000;
 const CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
+const LICENCE_REFRESH_INTERVAL_MS = 60_000;
 
 async function main(): Promise<void> {
   loadRootEnvFile();
@@ -37,6 +43,27 @@ async function main(): Promise<void> {
 
   // Jobs that span every tenant use the platform role.
   const db = createPrismaClient(env.DATABASE_PLATFORM_URL);
+
+  // On a customer's own server the licence, not a subscription, decides what
+  // the business is entitled to (here: its own notification wording). The API
+  // owns the licence; the worker only reads it.
+  const onPremises = env.DEPLOYMENT_MODE === 'onprem';
+  let licenceTimer: NodeJS.Timeout | undefined;
+  if (onPremises) {
+    let licence = await loadLicence(db, env.NODE_ENV);
+    setEntitlementSource(() => licenceStanding(licence, new Date()).grant);
+    licenceTimer = setInterval(() => {
+      loadLicence(db, env.NODE_ENV)
+        .then((loaded) => {
+          licence = loaded;
+        })
+        .catch((error: unknown) => {
+          logger.warn({ err: error }, 'could not re-read the licence');
+        });
+    }, LICENCE_REFRESH_INTERVAL_MS);
+    licenceTimer.unref();
+    logger.info({ licence: licenceStanding(licence, new Date()).state }, 'on-premises mode');
+  }
 
   const systemQueue = new Queue(QUEUES.system, { connection });
   // Without a listener BullMQ prints connection errors as raw, unstructured text.
@@ -113,19 +140,25 @@ async function main(): Promise<void> {
   ] as const) {
     queue.on('error', (error) => logger.error({ queue: name, err: error }, 'queue error'));
   }
-  await billingQueue.upsertJobScheduler(
-    BILLING_JOBS.cycle,
-    { every: BILLING_INTERVAL_MS },
-    {
-      name: BILLING_JOBS.cycle,
-      opts: {
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 60_000 },
-        removeOnComplete: 50,
-        removeOnFail: 200,
+  if (onPremises) {
+    // No subscriptions to renew, invoice or expire: the licence decides. Remove
+    // a schedule left behind by an earlier run in the other mode.
+    await billingQueue.removeJobScheduler(BILLING_JOBS.cycle);
+  } else {
+    await billingQueue.upsertJobScheduler(
+      BILLING_JOBS.cycle,
+      { every: BILLING_INTERVAL_MS },
+      {
+        name: BILLING_JOBS.cycle,
+        opts: {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 60_000 },
+          removeOnComplete: 50,
+          removeOnFail: 200,
+        },
       },
-    },
-  );
+    );
+  }
   const billingWorker = new Worker(
     QUEUES.billing,
     (job) => processBillingJob(job, db, (mail) => mailQueue.add(MAIL_JOBS.send, mail), logger),

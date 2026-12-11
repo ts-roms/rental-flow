@@ -2,13 +2,20 @@ import type { BillingOverview } from '@rentflow/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@rentflow/ui';
 import { UsageMeter } from '@/components/billing/usage-meter';
 
-export function UsageCard({ overview }: { overview: BillingOverview }) {
+export function UsageCard({
+  overview,
+  allowance = 'the plan',
+}: {
+  overview: BillingOverview;
+  /** What sets the limits: the plan, or the licence on a self-hosted installation. */
+  allowance?: string;
+}) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>Usage</CardTitle>
         <CardDescription>
-          What your business uses of what the plan allows. Pending invitations count as users.
+          What your business uses of what {allowance} allows. Pending invitations count as users.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">

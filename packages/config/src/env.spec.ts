@@ -181,3 +181,32 @@ describe('payment gateway settings', () => {
     ).toThrow(EnvValidationError);
   });
 });
+
+describe('deployment mode', () => {
+  const validWorkerEnv = {
+    REDIS_URL: 'redis://localhost:6380',
+    DATABASE_PLATFORM_URL: 'postgresql://platform:secret-platform@localhost:5440/rentflow',
+    SMTP_HOST: 'localhost',
+    SMTP_PORT: '1025',
+    MAIL_FROM: 'RentFlow <no-reply@example.test>',
+  };
+
+  it('is the hosted service unless set otherwise', () => {
+    expect(parseEnv(apiEnvSchema, validApiEnv).DEPLOYMENT_MODE).toBe('cloud');
+    expect(parseEnv(workerEnvSchema, validWorkerEnv).DEPLOYMENT_MODE).toBe('cloud');
+  });
+
+  it('accepts on-premises for the API and the worker', () => {
+    const onprem = { DEPLOYMENT_MODE: 'onprem' };
+    expect(parseEnv(apiEnvSchema, { ...validApiEnv, ...onprem }).DEPLOYMENT_MODE).toBe('onprem');
+    expect(parseEnv(workerEnvSchema, { ...validWorkerEnv, ...onprem }).DEPLOYMENT_MODE).toBe(
+      'onprem',
+    );
+  });
+
+  it('refuses a misspelt mode instead of falling back to the hosted service', () => {
+    expect(() => parseEnv(apiEnvSchema, { ...validApiEnv, DEPLOYMENT_MODE: 'on-prem' })).toThrow(
+      EnvValidationError,
+    );
+  });
+});

@@ -1,0 +1,57 @@
+# Reverse proxy of an on-premises RentFlow. One address serves everything:
+#
+#   https://{$APP_DOMAIN}/api/*, /health/*   -> api:4100       REST API
+#   https://{$APP_DOMAIN}/{$S3_BUCKET}/*     -> storage:9000   files
+#   https://{$APP_DOMAIN}/*                  -> web:3000       the application
+#
+# Plain HTTP on {$HTTP_PORT} is redirected to {$APP_URL}.
+#
+# Where the certificate comes from is chosen with TLS_MODE in the env file; the
+# three choices are the files in tls/.
+
+{
+	http_port {$HTTP_PORT}
+	https_port {$HTTPS_PORT}
+
+	# No trusted_proxies: Caddy is the first hop, so a forwarded-for header sent
+	# by a client is discarded and the API sees the connecting address
+	# (TRUST_PROXY=1). Add trusted_proxies only when a load balancer sits in
+	# front, and raise TRUST_PROXY to match.
+}
+
+# Written out rather than left to Caddy's automatic redirect, which drops the
+# port when HTTPS is not on 443.
+http://{$APP_DOMAIN}:{$HTTP_PORT} {
+	redir {$APP_URL}{uri} 308
+}
+
+https://{$APP_DOMAIN}:{$HTTPS_PORT} {
+	import /etc/caddy/tls/{$TLS_MODE}.caddy
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	@api path /api/* /health/*
+	handle @api {
+		encode zstd gzip
+		reverse_proxy api:4100
+	}
+
+	# Files. Browsers send and fetch them with short-lived links signed by the
+	# API. The path and the Host header are part of the signature and are passed
+	# through unchanged; nothing in the bucket can be read without such a link.
+	@files path /{$S3_BUCKET} /{$S3_BUCKET}/*
+	handle @files {
+		request_body {
+			max_size {$MAX_UPLOAD}
+		}
+		reverse_proxy storage:9000
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
+}

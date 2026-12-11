@@ -4,6 +4,17 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — On-premises deployment and licensing (2026-12-11)
+
+- `DEPLOYMENT_MODE` (`cloud`, the default, or `onprem`). On-premises is one business on its own server: registering a business, plans, invoices, trials and plan changes answer `404 NOT_AVAILABLE_ON_PREMISES`, the billing job is not scheduled, `/` and `/register` lead to sign-in. With the setting left out nothing changes.
+- Licences for on-premises installations: a signed file (Ed25519, checked offline) carrying the customer, expiry, grace days, features and limits. New package `packages/licensing` verifies them and holds the supplier's tool (`licence keygen | issue | inspect`). The licence feeds the existing checks through one entitlement source (`packages/database/src/saas/entitlements.ts`), so `@RequireFeature`, the limits and the read-only guard are unchanged code. Warnings start 30 days before expiry; after expiry everything works for the grace period (14 days unless the licence says otherwise), then the business is read-only. A new installation is read-only until a licence is installed. Setting the server's clock back does not revive a licence.
+- `GET`/`POST /api/v1/platform/licence` (platform administrator, on-premises only), `GET /api/v1/deployment` (public: the mode), and `deployment` in `GET /auth/me`.
+- Screens: the administrator's Licence page (status, what is allowed and used, upload or paste a licence); on-premises the administrator sees only Licence and Audit log, the business's Billing page becomes "Licence & usage", and banners tell staff and the administrator when the licence is close to expiry, in its grace period, expired or missing.
+- Install package in `infrastructure/onprem`: a Compose file (proxy with TLS, web, API, worker, migration job, PostgreSQL, Redis, file storage) on one address, an env template, `install.sh` (secrets, migrations, reference data, the business, its owner, the administrator, the licence), `upgrade.sh`, `backup.sh`, `restore.sh`, `status.sh`, and `build-bundle.sh` for the supplier. Server commands `create-business` and `install-licence` in the API.
+- One set of images serves every customer: the web image can be built with `NEXT_PUBLIC_API_URL=same-origin`, and the API takes `S3_INTERNAL_ENDPOINT` for its own calls to the file store while links are signed for the public address.
+- **No production signing key exists yet.** `PRODUCTION_PUBLIC_KEYS` in `packages/licensing/src/keys.ts` is empty, so a production build accepts no licence and `build-bundle.sh` refuses to build until the supplier creates a key and adds its public half. The committed development key is trusted only in development and test.
+- Docs: `docs/deployment/on-premises.md`, `docs/modules/licensing.md`.
+
 ### Added — Icons, share image and search-engine basics (2026-12-11)
 
 - Brand assets in `apps/web/public`: `favicon.ico`, PNG icons (32, 192, 512, maskable, Apple), the share image `og.png` and `site.webmanifest`, all drawn by `infrastructure/scripts/make-brand-assets.py` from the mark in the header.

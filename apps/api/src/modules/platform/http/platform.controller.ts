@@ -33,7 +33,11 @@ import type { ZodType } from 'zod';
 import type { Principal } from '../../../common/http/request-context.js';
 import { withMeta } from '../../../common/http/response-envelope.interceptor.js';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
-import { CurrentPrincipal, PlatformAdminOnly } from '../../../common/security/decorators.js';
+import {
+  CloudOnly,
+  CurrentPrincipal,
+  PlatformAdminOnly,
+} from '../../../common/security/decorators.js';
 import { PlatformAuditService } from '../application/platform-audit.service.js';
 import { PlatformBillingService } from '../application/platform-billing.service.js';
 import { PlatformTenantsService } from '../application/platform-tenants.service.js';
@@ -79,6 +83,7 @@ export class PlatformController {
   }
 
   @Post('tenants/:id/approve')
+  @CloudOnly()
   @HttpCode(200)
   @ApiOperation({ summary: 'Approve a business that is waiting.' })
   approve(@Param('id', id()) tenantId: string): Promise<PlatformTenantDetail> {
@@ -110,6 +115,7 @@ export class PlatformController {
   }
 
   @Put('tenants/:id/subscription')
+  @CloudOnly()
   @ApiOperation({ summary: "Set a business's plan, interval, extras, and trial end directly." })
   setSubscription(
     @Param('id', id()) tenantId: string,
@@ -121,18 +127,21 @@ export class PlatformController {
   // --- Plans -----------------------------------------------------------------
 
   @Get('plans')
+  @CloudOnly()
   @ApiOperation({ summary: 'Every plan, including hidden and inactive ones.' })
   plans(): Promise<PlanInfo[]> {
     return this.billing.listPlans();
   }
 
   @Post('plans')
+  @CloudOnly()
   @ApiOperation({ summary: 'Create a plan.' })
   createPlan(@Body(body(planSchema)) input: PlanInput): Promise<PlanInfo> {
     return this.billing.createPlan(input);
   }
 
   @Put('plans/:id')
+  @CloudOnly()
   @ApiOperation({ summary: 'Change a plan. Its key cannot change.' })
   updatePlan(
     @Param('id', id()) planId: string,
@@ -144,6 +153,7 @@ export class PlatformController {
   // --- Invoices ----------------------------------------------------------------
 
   @Get('invoices')
+  @CloudOnly()
   @ApiOperation({ summary: 'Subscription invoices across businesses.' })
   async invoices(
     @Query(new ZodValidationPipe(platformInvoiceQuerySchema)) query: PlatformInvoiceQuery,
@@ -153,6 +163,7 @@ export class PlatformController {
   }
 
   @Post('invoices/:id/payments')
+  @CloudOnly()
   @HttpCode(200)
   @ApiOperation({ summary: 'Record a payment received for an invoice. Idempotent by key.' })
   recordPayment(
@@ -164,6 +175,7 @@ export class PlatformController {
   }
 
   @Post('invoices/:id/void')
+  @CloudOnly()
   @HttpCode(200)
   @ApiOperation({ summary: 'Void an open invoice that has received no payment.' })
   voidInvoice(
@@ -199,6 +211,7 @@ export class PlatformController {
   }
 
   @Post('billing/run-cycle')
+  @CloudOnly()
   @HttpCode(200)
   @ApiOperation({ summary: 'Run renewals, overdue marking, and expiry now.' })
   runCycle(): Promise<BillingCycleResult> {

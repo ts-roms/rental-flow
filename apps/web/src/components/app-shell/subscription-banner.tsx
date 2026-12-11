@@ -2,12 +2,17 @@
 
 import { Alert } from '@rentflow/ui';
 import Link from 'next/link';
+import { LicenceBanner } from '@/components/licence/licence-banner';
 import { useAuth } from '@/lib/auth';
 
-/** Tells everyone in the business when its subscription needs attention. */
+/**
+ * Tells everyone in the business when its subscription needs attention - or,
+ * on a self-hosted installation, when the installation's licence does.
+ */
 export function SubscriptionBanner() {
   const { session, can } = useAuth();
   const status = session?.subscriptionStatus;
+  if (session?.deployment.mode === 'onprem') return <LicenceBanner />;
   const billingLink = can('billing.read') && (
     <p className="mt-1">
       <Link

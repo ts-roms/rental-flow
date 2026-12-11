@@ -2,6 +2,8 @@
 
 Phase 3. How RentFlow bills the businesses that use it, limits what each may use, and lets platform administrators manage them.
 
+On a customer's own server (`DEPLOYMENT_MODE=onprem`) none of the billing below applies: a licence file decides features, limits and read-only state through the same checks. See [Deployment mode and licensing](licensing.md).
+
 ## Who can do what
 
 | Actor                                              | Reaches                                                     | Guard                                                                            |

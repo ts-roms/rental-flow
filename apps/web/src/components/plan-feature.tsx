@@ -7,8 +7,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { TextLink } from '@/components/text-link';
 import { useAuth, useSession } from '@/lib/auth';
+import { useOnPremises } from '@/lib/deployment';
 
 const BILLING_HREF = '/app/billing';
+const LICENCE_HINT = 'Ask the administrator of this installation about a licence that includes it.';
 
 /**
  * Whether the business's plan includes a feature. The API decides what is
@@ -21,6 +23,18 @@ export function useFeature(feature: FeatureKey): boolean {
 /** A line saying a feature is outside the plan, for a screen that still shows its records. */
 export function PlanNotice({ feature, children }: { feature: FeatureKey; children?: ReactNode }) {
   const { can } = useAuth();
+  const onPremises = useOnPremises();
+  if (onPremises) {
+    return (
+      <Alert variant="info" title={`${FEATURES[feature]} is not included in your licence`}>
+        <p>
+          {children}
+          {children ? ' ' : null}
+          {LICENCE_HINT}
+        </p>
+      </Alert>
+    );
+  }
   return (
     <Alert variant="info" title={`${FEATURES[feature]} is not included in your plan`}>
       <p>
@@ -46,7 +60,19 @@ export function RequireFeature({
 }) {
   const { can } = useAuth();
   const included = useFeature(feature);
+  const onPremises = useOnPremises();
   if (included) return children;
+  if (onPremises) {
+    return (
+      <Card>
+        <EmptyState
+          icon={<Lock />}
+          title={`${FEATURES[feature]} is not included in your licence`}
+          description={LICENCE_HINT}
+        />
+      </Card>
+    );
+  }
   return (
     <Card>
       <EmptyState

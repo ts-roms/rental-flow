@@ -14,3 +14,8 @@ packages/database/src/generated
 docs
 *.md
 backups
+
+# On-premises package: the installation env file and certificates never enter a build
+infrastructure/onprem/.env
+infrastructure/onprem/certs
+infrastructure/onprem/backups

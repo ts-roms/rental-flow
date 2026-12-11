@@ -34,3 +34,6 @@ ui-redesign/
 
 # Demo sign-ins written by `pnpm demo:seed` (they contain a password)
 demo-logins*.txt
+
+# On-premises installation packages built by infrastructure/onprem/build-bundle.sh
+dist-onprem/

@@ -258,4 +258,9 @@ export const SaasErrorCodes = {
   SUBSCRIPTION_INACTIVE: 'SUBSCRIPTION_INACTIVE',
   PLATFORM_ADMIN_REQUIRED: 'PLATFORM_ADMIN_REQUIRED',
   INVALID_STATE: 'INVALID_STATE',
+  /** The route belongs to the hosted service and does not exist on a customer's own server. */
+  NOT_AVAILABLE_ON_PREMISES: 'NOT_AVAILABLE_ON_PREMISES',
+  /** The route is for licensed installations and does not exist on the hosted service. */
+  ON_PREMISES_ONLY: 'ON_PREMISES_ONLY',
+  LICENCE_REJECTED: 'LICENCE_REJECTED',
 } as const;

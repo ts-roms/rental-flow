@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
 import { api } from '@/lib/api';
 import { useAuth, useTimezone } from '@/lib/auth';
+import { LicenceUsage } from './licence-usage';
 import { queryKeys } from '@/lib/query-keys';
 import { CurrentPlanCard } from './current-plan-card';
 import { PlansSection } from './plans-section';
@@ -91,7 +92,9 @@ function InvoicesCard() {
 }
 
 export function Billing() {
-  const { can } = useAuth();
+  const { can, session } = useAuth();
+  // A self-hosted installation has no subscription to bill.
+  if (session?.deployment.mode === 'onprem') return <LicenceUsage />;
   return (
     <>
       <PageHeader title="Billing" description="Your RentFlow subscription, usage, and invoices." />

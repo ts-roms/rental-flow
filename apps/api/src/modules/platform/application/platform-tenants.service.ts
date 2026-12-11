@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   addDays,
   adminSetSubscription,
-  effectiveLimits,
+  entitledLimits,
   invoiceInclude,
   measureUsage,
   subscriptionInclude,
@@ -152,7 +152,7 @@ export class PlatformTenantsService {
         email: owner.email,
       })),
       subscription: tenant.subscription ? toSubscriptionInfo(tenant.subscription) : null,
-      limits: tenant.subscription ? effectiveLimits(tenant.subscription) : null,
+      limits: tenant.subscription ? entitledLimits(tenant.subscription) : null,
       usage,
       invoices: invoices.map((invoice) => toInvoiceInfo(invoice, now)),
     };

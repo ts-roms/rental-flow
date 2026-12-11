@@ -247,3 +247,15 @@ export const platformAuditQuerySchema = paginationQuerySchema
     tenantId: uuid.optional(),
   });
 export type PlatformAuditQuery = z.infer<typeof platformAuditQuerySchema>;
+
+// --- Licence (on-premises) ----------------------------------------------------
+
+/** The text of a licence file. Verified by the API; only its size is checked here. */
+export const installLicenceSchema = z.object({
+  licence: z
+    .string()
+    .trim()
+    .min(1, 'Choose a licence file or paste its text.')
+    .max(16_384, 'This is too large to be a licence file.'),
+});
+export type InstallLicenceInput = z.infer<typeof installLicenceSchema>;

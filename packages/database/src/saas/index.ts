@@ -1,5 +1,7 @@
 export * from './cycle.js';
+export * from './entitlements.js';
 export * from './invoices.js';
+export * from './licence-store.js';
 export * from './money.js';
 export * from './notices.js';
 export * from './plans.js';

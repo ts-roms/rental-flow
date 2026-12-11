@@ -6,7 +6,7 @@ import {
   type NotificationEventKey,
 } from '@rentflow/types';
 import type { Prisma, PrismaClient } from '../generated/client.js';
-import { planFeatures } from '../saas/plans.js';
+import { entitledFeatures } from '../saas/entitlements.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -98,7 +98,7 @@ export async function notify(db: Db, input: NotifyInput): Promise<number> {
   // wording is sent, and what the business wrote is kept for when it returns.
   const ownWording =
     tenant.subscription !== null &&
-    planFeatures(tenant.subscription.plan).includes('notification_templates');
+    entitledFeatures(tenant.subscription.plan).includes('notification_templates');
   const wording = (channel: NotificationChannel) =>
     (ownWording ? templates.find((row) => row.channel === channel) : undefined) ??
     defaultTemplate(definition, channel);

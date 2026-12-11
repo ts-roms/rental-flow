@@ -1,0 +1,350 @@
+# RentFlow on-premises: the whole product on one server of the customer's own.
+#
+#   docker compose --env-file .env up -d --wait        (from this directory)
+#
+# Normally run through the scripts beside this file: install.sh the first time,
+# then upgrade.sh, backup.sh, restore.sh and status.sh. See
+# docs/deployment/on-premises.md.
+#
+# This file stands alone and builds nothing: it runs the images named by
+# IMAGE_PREFIX and RENTFLOW_VERSION, which the installation package brings as a
+# file (images/*.tar) or which are pulled from a registry.
+#
+# Seen from outside there is one address, https://${APP_DOMAIN}, on one port:
+#
+#   /api/*, /health/*     -> api:4100       REST API
+#   /${S3_BUCKET}/*       -> storage:9000   files, through short-lived signed links
+#   everything else       -> web:3000       the application
+#
+# Nothing else is published: no database, cache or storage port. Inside, the
+# services reach each other by name over plain HTTP on two private networks.
+#
+# DEPLOYMENT_MODE=onprem is set here, not in the env file: it is what this
+# package is. It turns off public sign-up and subscription billing and makes
+# the licence decide what the business may use.
+name: rentflow-onprem
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+# Read-only root filesystem, no Linux capabilities, no privilege escalation.
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  logging: *logging
+
+# Passwords are part of a URL here: install.sh generates them from letters and
+# digits only.
+x-database-urls:
+  app: &database-url postgresql://rentflow_app:${DB_APP_PASSWORD:?set DB_APP_PASSWORD}@postgres:5432/rentflow
+  platform: &database-platform-url postgresql://rentflow_platform:${DB_PLATFORM_PASSWORD:?set DB_PLATFORM_PASSWORD}@postgres:5432/rentflow
+  migration: &database-migration-url postgresql://rentflow_migrator:${DB_MIGRATOR_PASSWORD:?set DB_MIGRATOR_PASSWORD}@postgres:5432/rentflow
+
+services:
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.10}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    # Needed to listen on ports below 1024.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+      APP_URL: ${APP_URL:?set APP_URL}
+      HTTP_PORT: ${HTTP_PORT:-80}
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+      # internal | files | acme - see caddy/tls/.
+      TLS_MODE: ${TLS_MODE:-internal}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      S3_BUCKET: ${S3_BUCKET:-rentflow-files}
+      MAX_UPLOAD: ${STORAGE_MAX_UPLOAD_MB:-10}MB
+    # The same port inside and outside, so the address in a link is the address
+    # the proxy listens on.
+    ports:
+      - '${HTTP_PORT:-80}:${HTTP_PORT:-80}'
+      - '${HTTPS_PORT:-443}:${HTTPS_PORT:-443}'
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/tls:/etc/caddy/tls:ro
+      # TLS_MODE=files: fullchain.pem and privkey.pem, supplied by the customer.
+      - ./certs:/certs:ro
+      # Certificates and, with TLS_MODE=internal, the installation's own
+      # certificate authority. Part of the backup.
+      - caddy-data:/data
+      - caddy-config:/config
+    tmpfs: [/tmp]
+    networks: [frontend, backend]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+      storage: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:2019/config/']
+      interval: 30s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: '0.50', memory: 256M }
+
+  web:
+    <<: *hardened
+    image: ${IMAGE_PREFIX:-rentflow}/web:${RENTFLOW_VERSION:?set RENTFLOW_VERSION}
+    environment:
+      NODE_ENV: production
+      DEPLOYMENT_MODE: onprem
+      APP_URL: ${APP_URL:?set APP_URL}
+      # Pages are rendered with data fetched straight from the API container.
+      API_INTERNAL_URL: http://api:4100
+    tmpfs:
+      - /tmp
+      # Next.js keeps its fetch and image caches here.
+      - /app/apps/web/.next/cache:uid=1000,gid=1000,mode=0755
+    networks: [frontend]
+    depends_on:
+      api: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: '2.00', memory: 1G }
+
+  api:
+    <<: *hardened
+    image: ${IMAGE_PREFIX:-rentflow}/api:${RENTFLOW_VERSION}
+    environment:
+      NODE_ENV: production
+      DEPLOYMENT_MODE: onprem
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      API_PORT: 4100
+      APP_URL: ${APP_URL}
+      CORS_ORIGINS: ${APP_URL}
+      # One hop: Caddy.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      DATABASE_URL: *database-url
+      DATABASE_PLATFORM_URL: *database-platform-url
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+      CSRF_SECRET: ${CSRF_SECRET:?set CSRF_SECRET}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      DEFAULT_CURRENCY: ${DEFAULT_CURRENCY:-PHP}
+      DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-Asia/Manila}
+      AI_ENABLED: ${AI_ENABLED:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-heuristic}
+      AI_FALLBACK_PROVIDER: ${AI_FALLBACK_PROVIDER:-heuristic}
+      AI_CONFIDENCE_THRESHOLD: ${AI_CONFIDENCE_THRESHOLD:-0.70}
+      AI_MAX_RESPONSE_TOKENS: ${AI_MAX_RESPONSE_TOKENS:-1000}
+      # Browsers fetch and send files at the application's own address; the
+      # proxy passes /<bucket>/... to the store. Links are signed for that
+      # address, while the API itself talks to the store container directly.
+      S3_ENDPOINT: ${APP_URL}
+      S3_INTERNAL_ENDPOINT: http://storage:9000
+      S3_FORCE_PATH_STYLE: 'true'
+      S3_REGION: us-east-1
+      S3_BUCKET: ${S3_BUCKET:-rentflow-files}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
+      STORAGE_URL_TTL_SECONDS: ${STORAGE_URL_TTL_SECONDS:-120}
+      STORAGE_MAX_UPLOAD_MB: ${STORAGE_MAX_UPLOAD_MB:-10}
+      PAYMENT_PROVIDER: none
+      SMS_PROVIDER: ${SMS_PROVIDER:-none}
+    tmpfs: [/tmp]
+    networks: [frontend, backend]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      storage-init: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    # Liveness comes from the image (/health/live). Readiness, which also checks
+    # PostgreSQL and Redis, is at /health/ready; status.sh reads it.
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: '2.00', memory: 1G }
+
+  worker:
+    <<: *hardened
+    image: ${IMAGE_PREFIX:-rentflow}/worker:${RENTFLOW_VERSION}
+    environment:
+      NODE_ENV: production
+      DEPLOYMENT_MODE: onprem
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDIS_URL: redis://redis:6379
+      DATABASE_PLATFORM_URL: *database-platform-url
+      APP_URL: ${APP_URL}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:?set SMTP_PORT}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+      SMS_PROVIDER: ${SMS_PROVIDER:-none}
+    tmpfs: [/tmp]
+    # frontend: the way out to the mail server.
+    networks: [frontend, backend]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    # The worker has no HTTP endpoint. This check passes once the process has
+    # stayed up for 20 seconds, which a worker that crashes at start-up never
+    # does - so `up --wait` fails instead of reporting a restart loop as running.
+    healthcheck:
+      test: ['CMD-SHELL', 'test $$(( $$(date +%s) - $$(stat -c %Y /proc/1) )) -ge 20']
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 3
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: '1.00', memory: 512M }
+
+  # Runs once per `up`: applies pending database migrations as the schema
+  # owner, then refreshes reference data (permissions, system roles, plans).
+  # The api and worker start only after it has succeeded, so an upgrade never
+  # runs new code against an old schema.
+  migrate:
+    image: ${IMAGE_PREFIX:-rentflow}/migrate:${RENTFLOW_VERSION}
+    restart: 'no'
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    command:
+      - sh
+      - -ec
+      - node_modules/.bin/prisma migrate deploy && node dist/seed.js
+    environment:
+      DATABASE_MIGRATION_URL: *database-migration-url
+      DATABASE_PLATFORM_URL: *database-platform-url
+    tmpfs:
+      - /tmp
+      - /home/node:uid=1000,gid=1000
+    networks: [backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: '1.00', memory: 1G }
+
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:18-alpine}
+    restart: unless-stopped
+    # The entrypoint changes user and file ownership, so capabilities stay at
+    # the image default; privilege escalation is still blocked.
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    shm_size: 256m
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      DB_PLATFORM_PASSWORD: ${DB_PLATFORM_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      # Creates the database and its three roles on the first start only.
+      - ../docker/postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+    networks: [backend]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d rentflow']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: '2.00', memory: 2G }
+
+  redis:
+    image: ${REDIS_IMAGE:-redis:8-alpine}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID, CHOWN]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    # Job queues must never be evicted; when memory runs out, writes fail
+    # loudly instead of jobs disappearing.
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-384mb}
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis-data:/data
+    tmpfs: [/tmp]
+    networks: [backend]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: '0.50', memory: 512M }
+
+  # S3-compatible object storage for documents, photographs and agreements.
+  storage:
+    image: ${STORAGE_IMAGE:-rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c}
+    restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY}
+    volumes:
+      - storage-data:/data
+    networks: [backend]
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9000/health']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: '1.00', memory: 1G }
+
+  # Creates the bucket when it is missing. Safe to repeat.
+  storage-init:
+    image: ${IMAGE_PREFIX:-rentflow}/api:${RENTFLOW_VERSION}
+    restart: 'no'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    command: ['node', '/app/storage-init.mjs']
+    environment:
+      S3_ENDPOINT: http://storage:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: ${S3_BUCKET:-rentflow-files}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      CORS_ORIGINS: ${APP_URL}
+    volumes:
+      - ../deployment/storage-init.mjs:/app/storage-init.mjs:ro
+    networks: [backend]
+    depends_on:
+      storage: { condition: service_healthy }
+
+networks:
+  # The proxy, and the way out for email.
+  frontend:
+  # Data stores. `internal` means no route to or from outside the server.
+  backend:
+    internal: true
+
+volumes:
+  postgres-data:
+  storage-data:
+  redis-data:
+  caddy-data:
+  caddy-config:

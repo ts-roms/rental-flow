@@ -6,6 +6,7 @@ import type { Principal } from '../../../common/http/request-context.js';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
 import {
   AllowInactiveSubscription,
+  CloudOnly,
   CurrentPrincipal,
   Public,
   RateLimit,
@@ -18,6 +19,7 @@ const CHANGES = { name: 'billing-change', by: 'user', limit: 20, windowSeconds: 
 const PRICING = { name: 'public-plans', by: 'ip', limit: 120, windowSeconds: 60 } as const;
 
 @ApiTags('Public site')
+@CloudOnly()
 @Controller('public/plans')
 export class PublicPlansController {
   constructor(private readonly billing: BillingService) {}
@@ -44,6 +46,7 @@ export class BillingController {
   }
 
   @Get('plans')
+  @CloudOnly()
   @RequirePermissions('billing.read')
   @ApiOperation({ summary: 'Plans the business can choose.' })
   plans(): Promise<PlanInfo[]> {
@@ -51,6 +54,7 @@ export class BillingController {
   }
 
   @Get('invoices')
+  @CloudOnly()
   @RequirePermissions('billing.read')
   @ApiOperation({ summary: 'Subscription invoices of the business, newest first.' })
   invoices(): Promise<InvoiceInfo[]> {
@@ -58,6 +62,7 @@ export class BillingController {
   }
 
   @Post('change-plan')
+  @CloudOnly()
   @HttpCode(200)
   @RequirePermissions('billing.manage')
   @AllowInactiveSubscription()
@@ -74,6 +79,7 @@ export class BillingController {
   }
 
   @Post('cancel-pending-change')
+  @CloudOnly()
   @HttpCode(200)
   @RequirePermissions('billing.manage')
   @ApiOperation({ summary: 'Drop a downgrade that has not taken effect yet.' })
@@ -82,6 +88,7 @@ export class BillingController {
   }
 
   @Post('cancel')
+  @CloudOnly()
   @HttpCode(200)
   @RequirePermissions('billing.manage')
   @RateLimit(CHANGES)
@@ -91,6 +98,7 @@ export class BillingController {
   }
 
   @Post('resume')
+  @CloudOnly()
   @HttpCode(200)
   @RequirePermissions('billing.manage')
   @ApiOperation({ summary: 'Undo a cancellation that has not taken effect yet.' })

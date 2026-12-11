@@ -4,7 +4,7 @@ import { productSlugParamSchema, storeSlugParamSchema } from '@rentflow/validati
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { cache } from 'react';
-import { API_URL } from '@/lib/api';
+import { apiRequestUrl } from '@/lib/api';
 import { APP_URL } from '@/lib/site';
 import { storeHref, storeImageUrl } from '@/lib/store';
 import { STORE_DOMAIN_HEADER } from '@/lib/store-domain';
@@ -16,7 +16,7 @@ import { STORE_DOMAIN_HEADER } from '@/lib/store-domain';
  * page fail: when the API cannot be reached the answer is "unknown".
  */
 const serverApi = createApiClient({
-  baseUrl: API_URL,
+  baseUrl: apiRequestUrl(),
   fetch: (input, init) => fetch(input, { ...init, credentials: 'omit', next: { revalidate: 60 } }),
 });
 

@@ -7,6 +7,7 @@ export * from './health.js';
 export * from './pricing.js';
 export * from './queues.js';
 export * from './saas.js';
+export * from './licence.js';
 export * from './rentals.js';
 export * from './payments.js';
 export * from './storefront.js';

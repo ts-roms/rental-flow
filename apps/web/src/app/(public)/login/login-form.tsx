@@ -9,11 +9,13 @@ import { SubmitButton } from '@/components/submit-button';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useDeploymentMode } from '@/lib/deployment';
 import { reportFormError } from '@/lib/errors';
 import { PasswordInput } from '@/components/password-input';
 
 export function LoginForm() {
   const { setSession } = useAuth();
+  const mode = useDeploymentMode();
   const {
     register,
     handleSubmit,
@@ -35,9 +37,12 @@ export function LoginForm() {
       title="Sign in"
       description="Use the email address and password for your RentFlow account."
       footer={
-        <>
-          New to RentFlow? <TextLink href="/register">Create a business account</TextLink>
-        </>
+        // A self-hosted installation serves one business; nobody signs up there.
+        mode === 'cloud' && (
+          <>
+            New to RentFlow? <TextLink href="/register">Create a business account</TextLink>
+          </>
+        )
       }
     >
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">

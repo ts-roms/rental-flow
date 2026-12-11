@@ -14,6 +14,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { EntitlementsModule } from './modules/entitlements/entitlements.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { LicenceModule } from './modules/licence/licence.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
@@ -39,6 +40,7 @@ import { PlatformModule } from './modules/platform/platform.module.js';
     RedisModule,
     StorageModule,
     SecurityModule,
+    LicenceModule,
     MailModule,
     AuditModule,
     HealthModule,

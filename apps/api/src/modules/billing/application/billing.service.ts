@@ -4,7 +4,7 @@ import {
   ZERO,
   cancelPendingChange,
   changePlan,
-  effectiveLimits,
+  entitledLimits,
   invoiceInclude,
   measureUsage,
   money,
@@ -68,7 +68,7 @@ export class BillingService {
       );
       return {
         subscription: toSubscriptionInfo(subscription),
-        limits: effectiveLimits(subscription),
+        limits: entitledLimits(subscription),
         usage: await measureUsage(tx, tenantId),
         currency: subscription.plan.currency,
         outstandingBalance: money(outstanding),

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { Dashboard } from './dashboard';
+import { AdminHome } from './admin-home';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
 export default function AdminDashboardPage() {
-  return <Dashboard />;
+  return <AdminHome />;
 }

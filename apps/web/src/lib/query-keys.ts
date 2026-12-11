@@ -267,8 +267,11 @@ export const queryKeys = {
     plans: [...PLATFORM, 'plans'],
     invoices: (query: Partial<PlatformInvoiceQuery>) => [...PLATFORM, 'invoices', query],
     settings: [...PLATFORM, 'settings'],
+    licence: [...PLATFORM, 'licence'],
     audit: (query: Partial<PlatformAuditQuery>) => [...PLATFORM, 'audit', query],
   },
+  /** Hosted service or self-hosted: the same for everyone, signed in or not. */
+  deployment: ['deployment'],
   invitationPreview: (token: string) => ['invitation-preview', token],
   emailVerification: (token: string) => ['email-verification', token],
 } as const;

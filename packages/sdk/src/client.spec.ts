@@ -27,6 +27,7 @@ const context = (csrfToken: string): AuthContext => ({
   subscriptionStatus: null,
   features: [],
   branchIds: null,
+  deployment: { mode: 'cloud', licence: null },
   csrfToken,
 });
 

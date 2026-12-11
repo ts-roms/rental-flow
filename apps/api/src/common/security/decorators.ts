@@ -1,5 +1,5 @@
 import { SetMetadata, createParamDecorator } from '@nestjs/common';
-import type { FeatureKey, PermissionKey } from '@rentflow/types';
+import type { DeploymentMode, FeatureKey, PermissionKey } from '@rentflow/types';
 import { AppException } from '../http/app.exception.js';
 import { currentRequestContext, type Principal } from '../http/request-context.js';
 
@@ -9,11 +9,22 @@ export const RATE_LIMITS = 'security:rate-limits';
 export const PLATFORM_ADMIN_ONLY = 'security:platform-admin';
 export const REQUIRED_FEATURE = 'security:feature';
 export const ALLOW_INACTIVE_SUBSCRIPTION = 'security:allow-inactive-subscription';
+export const DEPLOYMENT_ONLY = 'security:deployment-only';
 
 /** Only a platform administrator may call this. Tenant permissions do not apply. */
 export const PlatformAdminOnly = () => SetMetadata(PLATFORM_ADMIN_ONLY, true);
 
-/** The tenant's plan must include this feature. */
+/**
+ * Part of the hosted service only: signing up new businesses, plans,
+ * subscriptions and invoices. On a customer's own server the route answers
+ * 404, to signed-in and anonymous callers alike.
+ */
+export const CloudOnly = () => SetMetadata(DEPLOYMENT_ONLY, 'cloud' satisfies DeploymentMode);
+
+/** Exists only on a customer's own server: the licence. 404 on the hosted service. */
+export const OnPremisesOnly = () => SetMetadata(DEPLOYMENT_ONLY, 'onprem' satisfies DeploymentMode);
+
+/** The tenant's plan, or on-premises the licence, must include this feature. */
 export const RequireFeature = (feature: FeatureKey) => SetMetadata(REQUIRED_FEATURE, feature);
 
 /**
