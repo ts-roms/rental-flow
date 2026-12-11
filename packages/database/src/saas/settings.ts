@@ -9,6 +9,10 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   invoiceDueDays: 7,
   gracePeriodDays: 7,
   taxRate: '0.00',
+  trialArchiveDays: 1,
+  trialPurgeDays: 30,
+  // The starting prices are proposals. An administrator switches this off once they are final.
+  demoPrices: true,
 };
 
 const KEY = 'saas';

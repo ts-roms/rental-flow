@@ -70,6 +70,7 @@ export const queryKeys = {
   branches: [SESSION_SCOPE, 'branches'],
   /** The plans on the public pricing page; the same for everyone, signed in or not. */
   publicPlans: ['public-plans'],
+  pricingNotice: ['pricing-notice'],
   businessTypes: ['business-types'],
   billing: {
     /** Every billing query of the current business. */
@@ -84,6 +85,7 @@ export const queryKeys = {
     categories: [...CATALOG, 'categories'],
     category: (id: string) => [...CATALOG, 'categories', id],
     templates: [...CATALOG, 'category-templates'],
+    businessTypeAllowance: [...CATALOG, 'business-type-allowance'],
     products: (query: Partial<ProductQuery>) => [...CATALOG, 'products', 'list', query],
     product: (id: string) => [...CATALOG, 'products', 'detail', id],
     assets: (query: Partial<AssetQuery>) => [...CATALOG, 'assets', 'list', query],

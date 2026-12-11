@@ -66,14 +66,38 @@ describe('billing arithmetic', () => {
     expect(
       effectiveLimits({
         ...base,
-        plan: { maxUsers: 3, maxBranches: 1, maxStorageMb: 1024, maxBookingsPerMonth: 200 },
+        plan: {
+          maxUsers: 3,
+          maxBranches: 1,
+          maxStorageMb: 1024,
+          maxBookingsPerMonth: 200,
+          maxBusinessTypes: 1,
+        },
       }),
-    ).toEqual({ maxUsers: 5, maxBranches: 2, maxStorageMb: 1524, maxBookingsPerMonth: 200 });
+    ).toEqual({
+      maxUsers: 5,
+      maxBranches: 2,
+      maxStorageMb: 1524,
+      maxBookingsPerMonth: 200,
+      maxBusinessTypes: 1,
+    });
     expect(
       effectiveLimits({
         ...base,
-        plan: { maxUsers: null, maxBranches: null, maxStorageMb: null, maxBookingsPerMonth: null },
+        plan: {
+          maxUsers: null,
+          maxBranches: null,
+          maxStorageMb: null,
+          maxBookingsPerMonth: null,
+          maxBusinessTypes: null,
+        },
       }),
-    ).toEqual({ maxUsers: null, maxBranches: null, maxStorageMb: null, maxBookingsPerMonth: null });
+    ).toEqual({
+      maxUsers: null,
+      maxBranches: null,
+      maxStorageMb: null,
+      maxBookingsPerMonth: null,
+      maxBusinessTypes: null,
+    });
   });
 });

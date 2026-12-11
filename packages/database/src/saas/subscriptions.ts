@@ -48,7 +48,10 @@ const plus = (limit: number | null, extra: number): number | null =>
 
 /** What the tenant may use: the plan's limits plus purchased extras. */
 export function effectiveLimits(subscription: {
-  plan: Pick<SubscriptionPlan, 'maxUsers' | 'maxBranches' | 'maxStorageMb' | 'maxBookingsPerMonth'>;
+  plan: Pick<
+    SubscriptionPlan,
+    'maxUsers' | 'maxBranches' | 'maxStorageMb' | 'maxBookingsPerMonth' | 'maxBusinessTypes'
+  >;
   extraUsers: number;
   extraBranches: number;
   extraStorageMb: number;
@@ -59,6 +62,7 @@ export function effectiveLimits(subscription: {
     maxBranches: plus(limits.maxBranches, subscription.extraBranches),
     maxStorageMb: plus(limits.maxStorageMb, subscription.extraStorageMb),
     maxBookingsPerMonth: limits.maxBookingsPerMonth,
+    maxBusinessTypes: limits.maxBusinessTypes,
   };
 }
 
@@ -69,22 +73,25 @@ export function effectiveLimits(subscription: {
  */
 export async function measureUsage(db: Db, tenantId: string, now = new Date()): Promise<UsageInfo> {
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const [members, invitations, branches, bookingsThisMonth, stored, pictures] = await Promise.all([
-    db.tenantMembership.count({ where: { tenantId } }),
-    db.userInvitation.count({
-      where: { tenantId, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
-    }),
-    db.branch.count({ where: { tenantId, status: 'ACTIVE' } }),
-    db.booking.count({ where: { tenantId, createdAt: { gte: monthStart } } }),
-    // Pending uploads count too, so a limit cannot be passed by starting many at once.
-    db.document.aggregate({ where: { tenantId }, _sum: { sizeBytes: true } }),
-    db.storeImage.aggregate({ where: { tenantId }, _sum: { sizeBytes: true } }),
-  ]);
+  const [members, invitations, branches, bookingsThisMonth, stored, pictures, businessTypes] =
+    await Promise.all([
+      db.tenantMembership.count({ where: { tenantId } }),
+      db.userInvitation.count({
+        where: { tenantId, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
+      }),
+      db.branch.count({ where: { tenantId, status: 'ACTIVE' } }),
+      db.booking.count({ where: { tenantId, createdAt: { gte: monthStart } } }),
+      // Pending uploads count too, so a limit cannot be passed by starting many at once.
+      db.document.aggregate({ where: { tenantId }, _sum: { sizeBytes: true } }),
+      db.storeImage.aggregate({ where: { tenantId }, _sum: { sizeBytes: true } }),
+      db.rentalCategory.count({ where: { tenantId, templateKey: { not: null } } }),
+    ]);
   return {
     users: members + invitations,
     branches,
     bookingsThisMonth,
     storageBytes: (stored._sum.sizeBytes ?? 0) + (pictures._sum.sizeBytes ?? 0),
+    businessTypes,
   };
 }
 
@@ -465,6 +472,10 @@ export async function settleAfterInvoiceChange(
     where: { subscriptionId, status: 'OPEN', dueAt: { lt: now } },
   });
   if (overdue > 0) return false;
-  await tx.subscription.update({ where: { id: subscriptionId }, data: { status: 'ACTIVE' } });
+  // A trial that ended unpaid is over once its first invoice is settled.
+  await tx.subscription.update({
+    where: { id: subscriptionId },
+    data: { status: 'ACTIVE', trialEndsAt: null },
+  });
   return true;
 }

@@ -27,6 +27,7 @@ import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { api } from '@/lib/api';
 import { useTimezone } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
+import { DemoPriceNotice } from '@/components/demo-price';
 import { formatDate, formatLimit, formatMoney, formatPrice } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
 import { useBillingAction } from './use-billing-action';
@@ -46,6 +47,7 @@ export function planLimitLines(limits: PlanInfo['limits']): string[] {
     `Branches: ${formatLimit(limits.maxBranches)}`,
     `Storage: ${limits.maxStorageMb === null ? 'Unlimited' : `${limits.maxStorageMb.toLocaleString()} MB`}`,
     `Bookings per month: ${formatLimit(limits.maxBookingsPerMonth)}`,
+    `Business types: ${formatLimit(limits.maxBusinessTypes)}`,
   ];
 }
 
@@ -105,6 +107,7 @@ export function PlansSection({ overview, canManage }: PlansSectionProps) {
           />
         )}
       </div>
+      <DemoPriceNotice />
 
       {plans.isPending ? (
         <Card>

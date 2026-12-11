@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Dialog, EmptyState, Spinner, useToast } from '@re
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LayoutTemplate } from 'lucide-react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
+import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { queryKeys } from '@/lib/query-keys';
@@ -17,6 +18,14 @@ function TemplateList() {
     queryFn: ({ signal }) => api.categories.templates({ signal }),
     staleTime: 10 * 60_000,
   });
+
+  const allowance = useQuery({
+    queryKey: queryKeys.catalog.businessTypeAllowance,
+    queryFn: ({ signal }) => api.categories.businessTypeAllowance({ signal }),
+  });
+  // Shown, not enforced: the API refuses an add past the plan's limit either way.
+  const limit = allowance.data?.limit ?? null;
+  const full = allowance.data !== undefined && limit !== null && allowance.data.used >= limit;
 
   const add = useMutation({
     mutationFn: (template: CategoryTemplateInfo) =>
@@ -45,6 +54,18 @@ function TemplateList() {
   return (
     <div className="flex flex-col gap-3">
       {add.isError && <Alert variant="danger">{errorMessage(add.error)}</Alert>}
+      {allowance.data && limit !== null && (
+        <Alert variant={full ? 'warning' : 'info'}>
+          {allowance.data.used} of {limit} {limit === 1 ? 'business type' : 'business types'} used
+          on your plan.{' '}
+          {full && (
+            <>
+              <TextLink href="/app/billing">Upgrade your plan</TextLink> to add another, or create
+              your own category with New category.
+            </>
+          )}
+        </Alert>
+      )}
       <ul className="divide-y divide-border">
         {templates.data.map((template) => {
           const busy = add.isPending && add.variables.key === template.key;
@@ -64,7 +85,7 @@ function TemplateList() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={add.isPending}
+                disabled={add.isPending || full}
                 aria-label={`Add ${template.name}`}
                 onClick={() => add.mutate(template)}
               >

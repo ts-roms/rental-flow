@@ -33,6 +33,31 @@ model PlatformSetting {
   @@map("platform_settings")
 }
 
+/// [platform] One row for each business removed for good after an unpaid trial.
+/// Written only by the database's purge routine.
+model TenantPurge {
+  tenantId     String   @id @map("tenant_id") @db.Uuid
+  slug         String
+  name         String
+  reason       String
+  registeredAt DateTime @map("registered_at") @db.Timestamptz(6)
+  archivedAt   DateTime @map("archived_at") @db.Timestamptz(6)
+  purgedAt     DateTime @default(now()) @map("purged_at") @db.Timestamptz(6)
+  usersRemoved Int      @default(0) @map("users_removed")
+  filesQueued  Int      @default(0) @map("files_queued")
+
+  @@index([purgedAt(sort: Desc)])
+  @@map("tenant_purges")
+}
+
+/// [platform] Files in object storage waiting to be deleted by the API.
+model StorageDeletion {
+  storageKey String   @id @map("storage_key")
+  queuedAt   DateTime @default(now()) @map("queued_at") @db.Timestamptz(6)
+
+  @@map("storage_deletions")
+}
+
 enum TenantStatus {
   PENDING
   ACTIVE
@@ -184,16 +209,16 @@ model Permission {
 /// [tenant] A named bundle of permissions. System roles are created for every
 /// tenant from the templates in code and cannot be edited or deleted.
 model Role {
-  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
-  key         String
-  name        String
-  description String   @default("")
-  isSystem    Boolean  @default(false) @map("is_system")
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  key          String
+  name         String
+  description  String    @default("")
+  isSystem     Boolean   @default(false) @map("is_system")
   /// Set when a business changes a built-in role's permissions; the catalogue sync then leaves it alone.
   customizedAt DateTime? @map("customized_at") @db.Timestamptz(6)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   permissions RolePermission[]
@@ -391,6 +416,8 @@ model SubscriptionPlan {
   maxBranches         Int?     @map("max_branches")
   maxStorageMb        Int?     @map("max_storage_mb")
   maxBookingsPerMonth Int?     @map("max_bookings_per_month")
+  /// How many ready-made categories (business types) a business may have.
+  maxBusinessTypes    Int?     @map("max_business_types")
   /// Feature keys this plan unlocks (JSON array of strings).
   features            Json     @default("[]")
   isPublic            Boolean  @default(true) @map("is_public")
@@ -691,6 +718,8 @@ model RentalCategory {
   /// { inspectionRequired: boolean, requiredDocuments: string[] }
   settings       Json           @default("{}")
   sortOrder      Int            @default(0) @map("sort_order")
+  /// The business type (template) this category was made from. Counts towards the plan's limit.
+  templateKey    String?        @map("template_key")
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -707,6 +736,7 @@ model RentalCategory {
   @@unique([tenantId, slug])
   @@unique([tenantId, id])
   @@index([tenantId, parentId])
+  @@index([tenantId, templateKey])
   @@map("rental_categories")
 }
 

@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '../generated/client.js';
 import type { BillingEvent } from './cycle.js';
 import { notify } from '../notifications/notify.js';
 import { money } from './money.js';
+import { loadPlatformSettings } from './settings.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -96,8 +97,18 @@ export async function raiseBillingNotifications(
   now = new Date(),
 ): Promise<number> {
   let written = 0;
+  if (events.length === 0) return written;
+  const { trialArchiveDays } = await loadPlatformSettings(db);
   for (const event of events) {
-    if (event.type === 'INVOICE_ISSUED' || event.type === 'DOWNGRADE_SKIPPED') continue;
+    // An archived business has nobody signed in to read a notice.
+    if (
+      event.type === 'INVOICE_ISSUED' ||
+      event.type === 'DOWNGRADE_SKIPPED' ||
+      event.type === 'TRIAL_ARCHIVED' ||
+      event.type === 'TRIAL_PURGED'
+    ) {
+      continue;
+    }
     const tenant = await db.tenant.findUnique({
       where: { id: event.tenantId },
       select: { name: true, subscription: { select: { id: true } } },
@@ -106,9 +117,11 @@ export async function raiseBillingNotifications(
     const detail =
       event.type === 'PAST_DUE'
         ? `A subscription payment for ${tenant.name} is overdue. Pay the open invoice to keep the subscription active.`
-        : event.type === 'EXPIRED'
-          ? `The subscription for ${tenant.name} expired because an invoice stayed unpaid. Your data is kept, but changes are disabled until the overdue invoice is paid.`
-          : `The subscription for ${tenant.name} was cancelled at the end of its period, as requested. Your data is kept. Choose a plan in Billing to start again.`;
+        : event.type === 'TRIAL_ENDED'
+          ? `The free trial for ${tenant.name} has ended. Changes are disabled until the first invoice is paid. If it is still unpaid after ${trialArchiveDays} ${trialArchiveDays === 1 ? 'day' : 'days'}, the account is archived.`
+          : event.type === 'EXPIRED'
+            ? `The subscription for ${tenant.name} expired because an invoice stayed unpaid. Your data is kept, but changes are disabled until the overdue invoice is paid.`
+            : `The subscription for ${tenant.name} was cancelled at the end of its period, as requested. Your data is kept. Choose a plan in Billing to start again.`;
     written += await notify(db, {
       tenantId: event.tenantId,
       event: event.type === 'PAST_DUE' ? 'subscription.payment_failed' : 'subscription.expiring',

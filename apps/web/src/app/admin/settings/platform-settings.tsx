@@ -50,6 +50,9 @@ function SettingsForm({ settings, plans }: SettingsFormProps) {
           'invoiceDueDays',
           'gracePeriodDays',
           'taxRate',
+          'trialArchiveDays',
+          'trialPurgeDays',
+          'demoPrices',
         ],
       });
     }
@@ -76,6 +79,24 @@ function SettingsForm({ settings, plans }: SettingsFormProps) {
           </label>
           <span id={`${baseId}-approval-hint`} className="text-muted-foreground">
             A newly registered business waits as pending until an administrator approves it.
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-start gap-3">
+        <Checkbox
+          id={`${baseId}-demo-prices`}
+          className="mt-0.5"
+          aria-describedby={`${baseId}-demo-prices-hint`}
+          {...register('demoPrices')}
+        />
+        <div className="flex flex-col gap-0.5 text-sm">
+          <label htmlFor={`${baseId}-demo-prices`} className="font-medium">
+            Mark plan prices as demo prices
+          </label>
+          <span id={`${baseId}-demo-prices-hint`} className="text-muted-foreground">
+            The pricing page and each business&apos;s billing page say the amounts are for
+            demonstration and not the actual prices. Switch this off once the prices are final.
           </span>
         </div>
       </div>
@@ -137,6 +158,38 @@ function SettingsForm({ settings, plans }: SettingsFormProps) {
               step={1}
               {...control}
               {...register('gracePeriodDays', { setValueAs: asNumber })}
+            />
+          )}
+        </Field>
+        <Field
+          label="Archive unpaid trials after (days)"
+          hint="A trial that ends unpaid is locked at once. After this many more days unpaid, the business is archived; you can restore it."
+          error={numberFieldMessage(errors.trialArchiveDays)}
+        >
+          {(control) => (
+            <Input
+              type="number"
+              min={0}
+              max={90}
+              step={1}
+              {...control}
+              {...register('trialArchiveDays', { setValueAs: asNumber })}
+            />
+          )}
+        </Field>
+        <Field
+          label="Remove archived unpaid trials after (days)"
+          hint="An unpaid trial that stays archived this long is deleted for good: its records, files and sign-ins. This cannot be undone. A business that ever paid is never removed."
+          error={numberFieldMessage(errors.trialPurgeDays)}
+        >
+          {(control) => (
+            <Input
+              type="number"
+              min={1}
+              max={365}
+              step={1}
+              {...control}
+              {...register('trialPurgeDays', { setValueAs: asNumber })}
             />
           )}
         </Field>

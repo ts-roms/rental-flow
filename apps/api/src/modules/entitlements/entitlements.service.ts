@@ -87,6 +87,21 @@ export class EntitlementsService {
     }
   }
 
+  /**
+   * Call before adding a category from a business type (template). Categories
+   * a business writes itself are not counted.
+   */
+  async assertCanAddBusinessType(tx: TenantTx, tenantId: string): Promise<void> {
+    await lockEntitlements(tx, tenantId);
+    const { limits, usage, allowance, remedy } = await this.current(tx, tenantId);
+    const max = limits.maxBusinessTypes;
+    if (max !== null && usage.businessTypes >= max) {
+      throw limitReached(
+        `${allowance} allows ${max} ${max === 1 ? 'business type' : 'business types'} and you have ${usage.businessTypes}. ${remedy} to add another, or create your own category instead.`,
+      );
+    }
+  }
+
   /** Call before accepting a file of `bytes` bytes. */
   async assertCanStore(tx: TenantTx, tenantId: string, bytes: number): Promise<void> {
     const first = await this.current(tx, tenantId);

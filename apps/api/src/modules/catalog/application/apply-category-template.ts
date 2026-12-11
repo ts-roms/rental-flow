@@ -30,6 +30,7 @@ export async function createCategoryFromTemplate(
       name: template.name,
       description: template.description,
       inventoryModel: template.inventoryModel,
+      templateKey: template.key,
       settings: asJson({
         inspectionRequired: template.inspectionRequired,
         requiredDocuments: template.requiredDocuments,

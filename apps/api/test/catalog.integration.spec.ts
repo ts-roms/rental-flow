@@ -119,6 +119,50 @@ describe('Catalogue and inventory', () => {
       );
     });
 
+    it('limits business types by plan, and leaves custom categories alone', async () => {
+      const owner = new Browser(t);
+      await owner.register('Limited Types Rentals');
+      const tenantId = owner.context!.tenant!.id;
+      const usePlan = async (key: string) => {
+        const plan = await t.platform.subscriptionPlan.findFirstOrThrow({ where: { key } });
+        await t.platform.subscription.update({ where: { tenantId }, data: { planId: plan.id } });
+      };
+      const allowance = async () =>
+        (await owner.get('/categories/business-type-allowance')).body.data;
+
+      // Starter allows one.
+      await usePlan('STARTER');
+      expect(await allowance()).toEqual({ used: 0, limit: 1 });
+      expect((await owner.post('/categories/from-template', { templateKey: 'dress' })).status).toBe(
+        201,
+      );
+      const refused = await owner.post('/categories/from-template', { templateKey: 'car' });
+      expect(refused.status).toBe(409);
+      expect(refused.body.error.code).toBe('PLAN_LIMIT_REACHED');
+      expect(refused.body.error.message).toContain('1 business type');
+      expect(await allowance()).toEqual({ used: 1, limit: 1 });
+
+      // A category the business writes itself is not a business type.
+      await category(owner, 'Our own category', 'SERIALIZED');
+      expect(await allowance()).toEqual({ used: 1, limit: 1 });
+
+      // Two requests at once cannot both take the last place.
+      await usePlan('BASIC');
+      const racing = await Promise.all([
+        owner.post('/categories/from-template', { templateKey: 'car' }),
+        owner.post('/categories/from-template', { templateKey: 'venue' }),
+      ]);
+      expect(racing.map((response) => response.status).sort()).toEqual([201, 409]);
+      expect(await allowance()).toEqual({ used: 2, limit: 2 });
+
+      // Enterprise has no limit.
+      await usePlan('ENTERPRISE');
+      expect(
+        (await owner.post('/categories/from-template', { templateKey: 'camera' })).status,
+      ).toBe(201);
+      expect(await allowance()).toEqual({ used: 3, limit: null });
+    });
+
     it('allows one level of subcategories, which inherit the parent attributes', async () => {
       const { owner, tenantId } = await business('Tree Rentals');
       const parent = await category(owner, 'Vehicles', 'SERIALIZED');

@@ -108,3 +108,7 @@ This phase adds the first requests that reach tenant data without a staff sessio
 - A custom domain resolves to a business only while its DNS record proves control, the site is on, and the plan includes the feature. A domain can belong to one business.
 
 Tested in `apps/api/test/storefront.integration.spec.ts` ("a customer sees only their own records", "never shows one business's products on another's site", "hands over a record the business already holds only to the proven owner of its email", "belongs to one business"). The schema check in the tenant-isolation suite covers the new tables.
+
+## The one way records are deleted
+
+Financial and audit history is append-only for every business, with one exception that the database itself controls: a business removed after an unpaid trial (see "Removal after 30 days archived" in `docs/modules/saas.md`). The exception is keyed to a row in `tenant_purges` that no runtime role can write, so a compromised application role cannot use it to erase another business's history.

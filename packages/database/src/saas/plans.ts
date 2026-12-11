@@ -28,6 +28,7 @@ const INITIAL_PLANS = [
     maxBranches: 1,
     maxStorageMb: 1024,
     maxBookingsPerMonth: 200,
+    maxBusinessTypes: 1,
     features: [] as FeatureKey[],
     sortOrder: 10,
   },
@@ -41,6 +42,7 @@ const INITIAL_PLANS = [
     maxBranches: 2,
     maxStorageMb: 5120,
     maxBookingsPerMonth: 1000,
+    maxBusinessTypes: 2,
     features: ['custom_roles', 'audit_log', 'online_booking', 'pricing_rules'] as FeatureKey[],
     sortOrder: 20,
   },
@@ -54,6 +56,7 @@ const INITIAL_PLANS = [
     maxBranches: 5,
     maxStorageMb: 20480,
     maxBookingsPerMonth: 5000,
+    maxBusinessTypes: 5,
     features: [
       'custom_roles',
       'audit_log',
@@ -76,6 +79,7 @@ const INITIAL_PLANS = [
     maxBranches: null,
     maxStorageMb: null,
     maxBookingsPerMonth: null,
+    maxBusinessTypes: null,
     features: ALL_FEATURES,
     sortOrder: 40,
   },
@@ -96,13 +100,17 @@ export function planFeatures(plan: Pick<SubscriptionPlan, 'features'>): FeatureK
 }
 
 export function planLimits(
-  plan: Pick<SubscriptionPlan, 'maxUsers' | 'maxBranches' | 'maxStorageMb' | 'maxBookingsPerMonth'>,
+  plan: Pick<
+    SubscriptionPlan,
+    'maxUsers' | 'maxBranches' | 'maxStorageMb' | 'maxBookingsPerMonth' | 'maxBusinessTypes'
+  >,
 ): PlanLimits {
   return {
     maxUsers: plan.maxUsers,
     maxBranches: plan.maxBranches,
     maxStorageMb: plan.maxStorageMb,
     maxBookingsPerMonth: plan.maxBookingsPerMonth,
+    maxBusinessTypes: plan.maxBusinessTypes,
   };
 }
 

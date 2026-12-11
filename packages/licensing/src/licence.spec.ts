@@ -22,7 +22,13 @@ function payload(overrides: Partial<LicencePayload> = {}): LicencePayload {
     expiresAt: '2028-01-01T00:00:00.000Z',
     graceDays: 14,
     features: ['custom_roles', 'maintenance'],
-    limits: { maxUsers: 10, maxBranches: 2, maxStorageMb: null, maxBookingsPerMonth: 500 },
+    limits: {
+      maxUsers: 10,
+      maxBranches: 2,
+      maxStorageMb: null,
+      maxBookingsPerMonth: 500,
+      maxBusinessTypes: 3,
+    },
     ...overrides,
   };
 }
@@ -42,6 +48,12 @@ function tamper(token: string, change: (body: Record<string, unknown>) => void):
 }
 
 describe('verifyLicence', () => {
+  it('reads a licence issued before business types were limited as unlimited', () => {
+    const limits = { maxUsers: 10, maxBranches: 2, maxStorageMb: null, maxBookingsPerMonth: 500 };
+    const result = verifyLicence(sign({ limits: limits as LicencePayload['limits'] }), devKeys);
+    expect(result.ok && result.licence.limits.maxBusinessTypes).toBe(null);
+  });
+
   it('accepts a licence signed with a trusted key and reads it', () => {
     const result = verifyLicence(sign(), devKeys);
     expect(result.ok).toBe(true);

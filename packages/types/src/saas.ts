@@ -38,6 +38,8 @@ export interface PlanLimits {
   maxBranches: number | null;
   maxStorageMb: number | null;
   maxBookingsPerMonth: number | null;
+  /** How many business types (ready-made categories) the business may have. */
+  maxBusinessTypes: number | null;
 }
 
 /** Money is always a decimal string such as "1999.00", never a float. */
@@ -81,6 +83,8 @@ export interface UsageInfo {
   bookingsThisMonth: number;
   /** Bytes of stored files (documents, photographs, agreements). */
   storageBytes: number;
+  /** Categories made from a business type (template). */
+  businessTypes: number;
 }
 
 export interface BillingOverview {
@@ -242,6 +246,17 @@ export interface PlatformSettings {
   gracePeriodDays: number;
   /** Tax percentage added to subscription invoices, for example "12.00". */
   taxRate: string;
+  /** Days an unpaid trial stays locked after it ends before the business is archived. */
+  trialArchiveDays: number;
+  /** Days an unpaid trial stays archived before the business is removed for good. */
+  trialPurgeDays: number;
+  /** When true, plan prices are shown marked as demo prices, not the final ones. */
+  demoPrices: boolean;
+}
+
+/** What visitors and businesses are told about the plan prices they see. */
+export interface PricingNotice {
+  demoPrices: boolean;
 }
 
 export interface BillingCycleResult {
@@ -250,6 +265,12 @@ export interface BillingCycleResult {
   cancelled: number;
   markedPastDue: number;
   expired: number;
+  /** Trials that ended unpaid and were locked. */
+  trialsEnded: number;
+  /** Locked trials that stayed unpaid and were archived. */
+  trialsArchived: number;
+  /** Archived unpaid trials removed for good. */
+  trialsPurged: number;
 }
 
 export const SaasErrorCodes = {

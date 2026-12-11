@@ -101,6 +101,13 @@ export interface CategoryTemplateInfo {
   attributes: { label: string; dataType: AttributeDataType; scope: AttributeScope }[];
 }
 
+/** How many business types (categories from a template) a business has and may have. */
+export interface BusinessTypeAllowance {
+  used: number;
+  /** Null means unlimited. */
+  limit: number | null;
+}
+
 /** A kind of rental business a new business can pick at sign-up; each sets up one category. */
 export interface BusinessTypeInfo {
   key: string;

@@ -19,21 +19,31 @@ export interface NewBusiness {
   lastName: string;
   email: string;
   password: string;
-  /** Names of the business types to tick on the sign-up form. */
+  /** The business type to choose on the sign-up form: at most one. */
   businessTypes?: string[];
 }
 
 /** Registers a business through the sign-up page and waits for its dashboard. */
 export async function registerBusiness(page: Page, business: NewBusiness): Promise<void> {
   await page.goto('/register');
+  // Step 1 of 3: the business name.
   await page.getByLabel('Business name').fill(business.businessName);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // Step 2: what it rents out.
+  await expect(page.getByRole('group', { name: 'What do you rent out?' })).toBeVisible();
+  for (const type of business.businessTypes ?? []) {
+    // The cards are the controls; at most one can be chosen at sign-up.
+    const card = page.getByRole('checkbox', { name: new RegExp(`^${type}`) });
+    // The checkbox itself is hidden; its card is what people click.
+    await page.locator('label').filter({ has: card }).click();
+    await expect(card).toBeChecked();
+  }
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // Step 3: the owner's details.
   await page.getByLabel('First name').fill(business.firstName);
   await page.getByLabel('Last name').fill(business.lastName);
   await page.getByLabel('Email').fill(business.email);
   await page.getByLabel('Password').fill(business.password);
-  for (const type of business.businessTypes ?? []) {
-    await page.getByRole('checkbox', { name: type, exact: true }).check();
-  }
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
 }

@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
+  BusinessTypeAllowance,
   BusinessTypeInfo,
   CategoryDetail,
   CategoryInfo,
@@ -102,6 +103,13 @@ export class CategoriesController {
   @ApiOperation({ summary: 'Ready-made categories that can be added in one step.' })
   templates(): CategoryTemplateInfo[] {
     return this.categories.templates();
+  }
+
+  @Get('business-type-allowance')
+  @RequirePermissions('catalog.read')
+  @ApiOperation({ summary: 'How many business types are in use and how many the plan allows.' })
+  businessTypeAllowance(): Promise<BusinessTypeAllowance> {
+    return this.categories.businessTypeAllowance();
   }
 
   @Post()

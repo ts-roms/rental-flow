@@ -42,6 +42,9 @@ const CYCLE_LABELS: Record<keyof BillingCycleResult, string> = {
   cancelled: 'cancelled',
   markedPastDue: 'marked past due',
   expired: 'expired',
+  trialsEnded: 'trials ended unpaid',
+  trialsArchived: 'unpaid trials archived',
+  trialsPurged: 'unpaid trials removed',
 };
 
 function cycleSummary(result: BillingCycleResult): string {

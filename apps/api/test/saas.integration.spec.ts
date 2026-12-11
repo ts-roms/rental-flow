@@ -1,3 +1,4 @@
+import request from 'supertest';
 import { randomBytes } from 'node:crypto';
 import type {
   AuthContext,
@@ -80,6 +81,8 @@ describe('SaaS administration and subscriptions', () => {
   const invoices = async (browser: Browser): Promise<InvoiceInfo[]> =>
     (await browser.get('/billing/invoices').expect(200)).body.data;
   const runCycle = () => admin.post('/platform/billing/run-cycle');
+  const detail = async (tenantId: string): Promise<PlatformTenantDetail> =>
+    (await admin.get(`/platform/tenants/${tenantId}`).expect(200)).body.data;
   const changePlan = (browser: Browser, planKey: string, interval = 'MONTHLY') =>
     browser.post('/billing/change-plan', { planId: plan(planKey).id, interval });
 
@@ -122,6 +125,7 @@ describe('SaaS administration and subscriptions', () => {
         branches: 1,
         bookingsThisMonth: 0,
         storageBytes: 0,
+        businessTypes: 0,
       });
       expect(billing.outstandingBalance).toBe('0.00');
       expect([...context.features].sort()).toEqual([...billing.subscription.plan.features].sort());
@@ -134,6 +138,21 @@ describe('SaaS administration and subscriptions', () => {
       expect(profile).toMatchObject({ currency: 'PHP', timezone: 'Asia/Manila', taxRate: '0.00' });
       expect(profile.businessHours.sun).toBeNull();
       expect(await invoices(owner)).toEqual([]);
+    });
+
+    it('tells visitors the prices are demo prices until an administrator says otherwise', async () => {
+      const notice = async () =>
+        (await request(t.app.getHttpServer()).get('/api/v1/public/plans/notice').expect(200)).body
+          .data;
+      const before = (await admin.get('/platform/settings').expect(200)).body.data;
+      expect(before.demoPrices).toBe(true);
+      expect(await notice()).toEqual({ demoPrices: true });
+      try {
+        await admin.put('/platform/settings', { ...before, demoPrices: false }).expect(200);
+        expect(await notice()).toEqual({ demoPrices: false });
+      } finally {
+        await admin.put('/platform/settings', before).expect(200);
+      }
     });
 
     it('waits for approval when the platform requires it', async () => {
@@ -230,15 +249,14 @@ describe('SaaS administration and subscriptions', () => {
       expect(found.body.data.map((tenant: { id: string }) => tenant.id)).toContain(tenantId);
       expect(found.body.meta.pagination.total).toBeGreaterThan(0);
 
-      const detail: PlatformTenantDetail = (
-        await admin.get(`/platform/tenants/${tenantId}`).expect(200)
-      ).body.data;
-      expect(detail.owners).toHaveLength(1);
-      expect(detail.usage).toEqual({
+      const shown = await detail(tenantId);
+      expect(shown.owners).toHaveLength(1);
+      expect(shown.usage).toEqual({
         users: 1,
         branches: 1,
         bookingsThisMonth: 0,
         storageBytes: 0,
+        businessTypes: 0,
       });
 
       const audit = await admin.get(`/platform/audit-logs?tenantId=${tenantId}`).expect(200);
@@ -602,6 +620,7 @@ describe('SaaS administration and subscriptions', () => {
         maxBranches: null,
         maxStorageMb: null,
         maxBookingsPerMonth: null,
+        maxBusinessTypes: null,
         features: [],
         isPublic: false,
         isActive: true,
@@ -759,7 +778,10 @@ describe('SaaS administration and subscriptions', () => {
       t.mail.sent.length = 0;
       expect((await runCycle()).status).toBe(200);
       let billing = await overview(owner);
-      expect(billing.subscription).toMatchObject({ status: 'ACTIVE', trialEndsAt: null });
+      // An unpaid trial does not carry on: the business is locked until the first invoice is paid.
+      expect(billing.subscription.status).toBe('EXPIRED');
+      expect(billing.subscription.trialEndsAt).not.toBeNull();
+      expect((await owner.post('/branches', branch('TRIAL'))).status).toBe(402);
       const issued = await invoices(owner);
       expect(issued).toHaveLength(1);
       expect(issued[0]).toMatchObject({ status: 'OPEN', total: '1999.00', overdue: false });
@@ -769,8 +791,25 @@ describe('SaaS administration and subscriptions', () => {
       expect((await runCycle()).status).toBe(200);
       expect(await invoices(owner)).toHaveLength(1);
 
+      // Paying the first invoice ends the trial lock.
+      const first = await admin.post(`/platform/invoices/${issued[0]!.id}/payments`, {
+        amount: '1999.00',
+        method: 'CASH',
+        receivedAt: new Date().toISOString(),
+        idempotencyKey: key(),
+      });
+      expect(first.status).toBe(200);
+      billing = await overview(owner);
+      expect(billing.subscription).toMatchObject({ status: 'ACTIVE', trialEndsAt: null });
+
+      // The next period's invoice, for the rest of this walk-through.
+      await t.platform.subscription.update({ where: { tenantId }, data: periodJustEnded() });
+      await runCycle();
+      const open = (await invoices(owner)).filter((invoice) => invoice.status === 'OPEN');
+      expect(open).toHaveLength(1);
+
       // 2. The invoice passes its due date.
-      const invoiceId = issued[0]!.id;
+      const invoiceId = open[0]!.id;
       await t.platform.invoice.update({
         where: { id: invoiceId },
         data: { dueAt: new Date(Date.now() - DAY) },
@@ -811,6 +850,122 @@ describe('SaaS administration and subscriptions', () => {
       expect(billing.subscription.status).toBe('ACTIVE');
       const holiday = { date: '2027-03-01', name: 'Back in business' };
       expect((await owner.post('/business/holidays', holiday)).status).toBe(201);
+    });
+
+    it('archives a trial left unpaid, and an administrator can restore it', async () => {
+      const { owner, email, tenantId } = await business('Abandoned Trial Rentals');
+      await setPlan(tenantId, 'BASIC');
+      const settings = (await admin.get('/platform/settings').expect(200)).body.data;
+      expect(settings.trialArchiveDays).toBe(1);
+
+      // The trial ends: locked, not archived.
+      await t.platform.subscription.update({
+        where: { tenantId },
+        data: { ...periodJustEnded(), trialEndsAt: new Date(Date.now() - 1000) },
+      });
+      t.mail.sent.length = 0;
+      const ended = await runCycle();
+      expect(ended.body.data.trialsEnded).toBeGreaterThanOrEqual(1);
+      expect((await owner.me()).body.data.subscriptionStatus).toBe('EXPIRED');
+      expect((await owner.post('/branches', branch('LOCKED'))).status).toBe(402);
+      await owner.get('/branches').expect(200);
+      expect((await detail(tenantId)).status).toBe('ACTIVE');
+      // Running again the same day does not archive it.
+      await runCycle();
+      expect((await detail(tenantId)).status).toBe('ACTIVE');
+
+      // A day later and still unpaid: archived.
+      await t.platform.subscription.update({
+        where: { tenantId },
+        data: { trialEndsAt: new Date(Date.now() - DAY - 1000) },
+      });
+      const archived = await runCycle();
+      expect(archived.body.data.trialsArchived).toBeGreaterThanOrEqual(1);
+      expect((await detail(tenantId)).status).toBe('ARCHIVED');
+      expect((await owner.me()).body.data.memberships).toEqual([]);
+      const refusedLogin = await new Browser(t).login(email);
+      expect(refusedLogin.status).toBe(403);
+      // Nothing was deleted.
+      expect(await t.platform.branch.count({ where: { tenantId } })).toBe(1);
+
+      // An administrator restores it; it is still locked until the invoice is paid.
+      const restored = await admin.post(`/platform/tenants/${tenantId}/restore`);
+      expect(restored.status).toBe(200);
+      expect(restored.body.data.status).toBe('ACTIVE');
+      // Its days before archiving count again from the restore.
+      await runCycle();
+      expect((await detail(tenantId)).status).toBe('ACTIVE');
+      const back = new Browser(t);
+      expect((await back.login(email)).status).toBe(200);
+      expect((await back.post('/branches', branch('STILL'))).status).toBe(402);
+      const invoice = (await invoices(back))[0]!;
+      const paid = await admin.post(`/platform/invoices/${invoice.id}/payments`, {
+        amount: invoice.total,
+        method: 'CASH',
+        receivedAt: new Date().toISOString(),
+        idempotencyKey: key(),
+      });
+      expect(paid.status).toBe(200);
+      expect((await back.me()).body.data.subscriptionStatus).toBe('ACTIVE');
+      expect((await back.post('/branches', branch('OPEN'))).status).toBe(201);
+      await runCycle();
+      expect((await detail(tenantId)).status).toBe('ACTIVE');
+    });
+
+    it('removes an unpaid trial for good once it has stayed archived long enough', async () => {
+      const { owner, email, tenantId } = await business('Forgotten Trial Rentals');
+      await setPlan(tenantId, 'BASIC');
+      const settings = (await admin.get('/platform/settings').expect(200)).body.data;
+      expect(settings.trialPurgeDays).toBe(30);
+
+      // Trial ended unpaid and the day of grace passed: archived.
+      await t.platform.subscription.update({
+        where: { tenantId },
+        data: { ...periodJustEnded(), trialEndsAt: new Date(Date.now() - 1000) },
+      });
+      await runCycle();
+      await t.platform.subscription.update({
+        where: { tenantId },
+        data: { trialEndsAt: new Date(Date.now() - DAY - 1000) },
+      });
+      await runCycle();
+      expect((await detail(tenantId)).status).toBe('ARCHIVED');
+      expect((await owner.get('/billing/invoices')).status).not.toBe(200);
+
+      // Archived for less than the set days: kept.
+      await t.platform.tenant.update({
+        where: { id: tenantId },
+        data: { archivedAt: new Date(Date.now() - 29 * DAY) },
+      });
+      await runCycle();
+      expect((await detail(tenantId)).status).toBe('ARCHIVED');
+
+      // Past it: gone, with its invoice, its owner's account and all.
+      await t.platform.tenant.update({
+        where: { id: tenantId },
+        data: { archivedAt: new Date(Date.now() - 31 * DAY) },
+      });
+      const purged = await runCycle();
+      expect(purged.status).toBe(200);
+      expect(purged.body.data.trialsPurged).toBeGreaterThanOrEqual(1);
+      expect((await admin.get(`/platform/tenants/${tenantId}`)).status).toBe(404);
+      expect(await t.platform.invoice.count({ where: { tenantId } })).toBe(0);
+      expect(await t.platform.user.count({ where: { email } })).toBe(0);
+      expect((await new Browser(t).login(email)).status).toBe(401);
+      expect(await t.platform.tenantPurge.count({ where: { tenantId } })).toBe(1);
+      // The file queue was worked through.
+      expect(await t.platform.storageDeletion.count()).toBe(0);
+    });
+
+    it('lets a paid trial carry on, and a plan priced by agreement become active', async () => {
+      const custom = await business('Agreed Price Rentals');
+      await setPlan(custom.tenantId, 'ENTERPRISE');
+      await t.platform.subscription.update({
+        where: { tenantId: custom.tenantId },
+        data: { ...periodJustEnded(), trialEndsAt: new Date(Date.now() - 1000) },
+      });
+      await runCycle();
+      expect((await custom.owner.me()).body.data.subscriptionStatus).toBe('ACTIVE');
     });
 
     it('cancels at the period end when asked, and a new plan starts it again', async () => {
@@ -919,7 +1074,7 @@ describe('SaaS administration and subscriptions', () => {
       await owner.get('/members').expect(200);
     });
 
-    it('archives permanently', async () => {
+    it('archives until an administrator restores it', async () => {
       const { owner, email, tenantId } = await business('Archived Rentals');
       const archived = await admin.post(`/platform/tenants/${tenantId}/archive`);
       expect(archived.body.data).toMatchObject({
@@ -933,6 +1088,11 @@ describe('SaaS administration and subscriptions', () => {
       const login = await again.login(email);
       expect(login.status).toBe(403);
       expect(login.body.error.code).toBe('TENANT_UNAVAILABLE');
+
+      const restored = await admin.post(`/platform/tenants/${tenantId}/restore`);
+      expect(restored.body.data.status).toBe('ACTIVE');
+      expect((await admin.post(`/platform/tenants/${tenantId}/restore`)).status).toBe(409);
+      expect((await new Browser(t).login(email)).status).toBe(200);
     });
   });
 
@@ -1029,6 +1189,7 @@ function planBody(plan: PlanInfo) {
     maxBranches: plan.limits.maxBranches,
     maxStorageMb: plan.limits.maxStorageMb,
     maxBookingsPerMonth: plan.limits.maxBookingsPerMonth,
+    maxBusinessTypes: plan.limits.maxBusinessTypes,
     features: plan.features,
     isPublic: plan.isPublic,
     isActive: plan.isActive,

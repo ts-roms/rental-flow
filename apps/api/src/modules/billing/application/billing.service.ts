@@ -6,6 +6,7 @@ import {
   changePlan,
   entitledLimits,
   invoiceInclude,
+  loadPlatformSettings,
   measureUsage,
   money,
   paidOn,
@@ -20,6 +21,7 @@ import {
   type BillingOverview,
   type InvoiceInfo,
   type PlanInfo,
+  type PricingNotice,
 } from '@rentflow/types';
 import type { ChangePlanInput } from '@rentflow/validation';
 import { PlatformPrismaService } from '../../../common/database/platform-prisma.service.js';
@@ -103,6 +105,12 @@ export class BillingService {
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
     return plans.map(toPlanInfo);
+  }
+
+  /** Whether the prices shown are demo prices. Public, like the plans themselves. */
+  async pricingNotice(): Promise<PricingNotice> {
+    const { demoPrices } = await loadPlatformSettings(this.platform.client);
+    return { demoPrices };
   }
 
   invoices(): Promise<InvoiceInfo[]> {

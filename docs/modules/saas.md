@@ -115,3 +115,23 @@ A business has one default branch, which cannot be deactivated. Branch codes are
 - BIR-compliant invoice format. These invoices are internal billing records.
 - Support tickets, custom domains, logo and branding upload, notification preferences, MFA.
 - Multi-currency platform totals: the dashboard sums only invoices and plans in `DEFAULT_CURRENCY`.
+
+## Business types
+
+A plan's `maxBusinessTypes` is how many categories a business may make from a template (a business type). Sign-up takes at most one. `EntitlementsService.assertCanAddBusinessType` decides it when a template is added; categories written from scratch are never counted, and a downgrade is not refused because of types already in use.
+
+## Demo prices
+
+`PlatformSettings.demoPrices` (default on) labels plan prices as demonstration amounts on the pricing page and the Billing page. It changes no amount and no invoice; it is a label an administrator removes under Admin → Settings.
+
+## When a trial ends
+
+The billing cycle issues the first invoice at the end of a trial. On a priced plan the subscription becomes `EXPIRED` (read-only) with `trialEndsAt` left set, which marks it as an unpaid trial; paying the invoice makes it `ACTIVE` and clears the mark. After `PlatformSettings.trialArchiveDays` more days unpaid the cycle archives the business. Archiving deletes nothing, and `POST /platform/tenants/:id/restore` brings a business back, restarting those days.
+
+### Removal after 30 days archived
+
+An unpaid trial that stays archived for `PlatformSettings.trialPurgeDays` (30) is removed for good by the cycle. The work is done by the database function `purge_unpaid_trial_tenant(tenant)`, which runs with the schema owner's rights and returns false, changing nothing, unless all of this holds: the business is archived and has been for that many days; its subscription is `EXPIRED` with the trial mark set; no subscription payment exists for it. It then queues the business's file keys in `storage_deletions`, records the purge in `tenant_purges`, deletes its rows from every table that has a `tenant_id` (retrying in whatever order the references allow), deletes the business, and deletes users left with no membership, no customer record and no administrator rights.
+
+The append-only triggers (`forbid_mutation`, `payments_guard`, `refunds_guard`) allow a DELETE only for a business recorded in `tenant_purges`. Only the function writes there: the tenant and platform roles have no INSERT on it. Sign-in history is kept; it holds an email address and no link to the business.
+
+Restoring a business before the day comes stops the removal. After it, nothing can be recovered except from a database backup.

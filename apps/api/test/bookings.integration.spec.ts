@@ -1033,6 +1033,7 @@ describe('Customers, availability, and bookings', () => {
           name: 'Limited',
           isPublic: false,
           maxBookingsPerMonth: 2,
+          maxBusinessTypes: null,
         },
       });
       await t.platform.subscription.update({ where: { tenantId }, data: { planId: limited.id } });

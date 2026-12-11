@@ -38,6 +38,7 @@ import {
   type VoidInvoiceInput,
 } from '@rentflow/validation';
 import { ENV, type ApiEnv } from '../../../common/config/config.module.js';
+import { StorageDeletionService } from '../../../common/storage/storage-deletion.service.js';
 import { PlatformPrismaService } from '../../../common/database/platform-prisma.service.js';
 import { AppException } from '../../../common/http/app.exception.js';
 import type { Principal } from '../../../common/http/request-context.js';
@@ -62,6 +63,7 @@ const planData = (input: PlanInput) => ({
   maxBranches: input.maxBranches,
   maxStorageMb: input.maxStorageMb,
   maxBookingsPerMonth: input.maxBookingsPerMonth,
+  maxBusinessTypes: input.maxBusinessTypes,
   features: input.features,
   isPublic: input.isPublic,
   isActive: input.isActive,
@@ -76,6 +78,7 @@ export class PlatformBillingService {
     private readonly platform: PlatformPrismaService,
     private readonly audit: AuditService,
     private readonly mail: MailService,
+    private readonly files: StorageDeletionService,
   ) {}
 
   private get db() {
@@ -349,6 +352,8 @@ export class PlatformBillingService {
     const { result, events } = await runBillingCycle(this.db);
     for (const notice of await billingNotices(this.db, events)) await this.mail.send(notice);
     await raiseBillingNotifications(this.db, events);
+    // A business removed for good leaves its files queued for deletion.
+    if (result.trialsPurged > 0) await this.files.drain();
     await this.audit.record(this.db, {
       tenantId: null,
       action: 'billing.cycle_run',

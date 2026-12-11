@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  BusinessTypeAllowance,
   BusinessTypeInfo,
   CategoryDetail,
   CategoryInfo,
@@ -16,6 +17,7 @@ import {
 } from '@rentflow/validation';
 import { TenantDb, type TenantTx } from '../../../common/database/tenant-db.service.js';
 import { AuditService } from '../../audit/application/audit.service.js';
+import { EntitlementsService } from '../../entitlements/entitlements.service.js';
 import {
   asJson,
   conflict,
@@ -74,6 +76,7 @@ export class CategoriesService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   list(): Promise<CategoryInfo[]> {
@@ -138,10 +141,19 @@ export class CategoriesService {
     return CATEGORY_TEMPLATES.map(({ key, name, description }) => ({ key, name, description }));
   }
 
+  /** How many business types the business has used of what its plan allows. */
+  businessTypeAllowance(): Promise<BusinessTypeAllowance> {
+    return this.tenantDb.run(async (tx, tenantId) => {
+      const { limits, usage } = await this.entitlements.current(tx, tenantId);
+      return { used: usage.businessTypes, limit: limits.maxBusinessTypes };
+    });
+  }
+
   createFromTemplate(input: CategoryFromTemplateInput): Promise<CategoryDetail> {
     const template = findCategoryTemplate(input.templateKey);
     if (!template) throw invalid('templateKey', 'That template does not exist');
     return this.tenantDb.run(async (tx, tenantId) => {
+      await this.entitlements.assertCanAddBusinessType(tx, tenantId);
       const row = await createCategoryFromTemplate(tx, tenantId, template);
       await this.audit.record(tx, {
         action: 'category.created',

@@ -57,30 +57,45 @@ describe('authentication', () => {
       expect(Object.keys(response.body.data[0]).sort()).toEqual(['description', 'key', 'name']);
     });
 
-    it('sets up only the categories for the business types chosen at sign-up', async () => {
+    it('sets up only the category for the business type chosen at sign-up', async () => {
       const browser = new Browser(t);
       const response = await browser.post('/auth/register', {
-        businessName: 'Chosen Types Boutique',
+        businessName: 'Chosen Type Boutique',
         firstName: 'Bea',
         lastName: 'Boutique',
         email: uniqueEmail('boutique'),
         password: PASSWORD,
-        // Chosen twice: still one category.
-        businessTypes: ['dress', 'event-equipment', 'dress'],
+        businessTypes: ['dress'],
       });
       expect(response.status).toBe(201);
 
       const categories = await browser.get('/categories');
       expect(categories.status).toBe(200);
-      expect(categories.body.data.map((row: { name: string }) => row.name).sort()).toEqual([
+      expect(categories.body.data.map((row: { name: string }) => row.name)).toEqual([
         'Dress and fashion',
-        'Party and event equipment',
       ]);
-      const dress = categories.body.data.find(
-        (row: { name: string }) => row.name === 'Dress and fashion',
-      );
-      const detail = await browser.get(`/categories/${dress.id}`);
+      const detail = await browser.get(`/categories/${categories.body.data[0].id}`);
       expect(detail.body.data.attributes.length).toBeGreaterThan(0);
+
+      // It counts as the business's one type so far.
+      const allowance = await browser.get('/categories/business-type-allowance');
+      expect(allowance.body.data.used).toBe(1);
+    });
+
+    it('takes one business type at sign-up, not several', async () => {
+      const email = uniqueEmail('two-types');
+      const response = await new Browser(t).post('/auth/register', {
+        businessName: 'Two Types Co',
+        firstName: 'A',
+        lastName: 'B',
+        email,
+        password: PASSWORD,
+        businessTypes: ['dress', 'car'],
+      });
+      expect(response.status).toBe(422);
+      expect(response.body.error.details[0].path).toBe('businessTypes');
+      const login = await new Browser(t).post('/auth/login', { email, password: PASSWORD });
+      expect(login.status).toBe(401);
     });
 
     it('starts a business with no categories when none is chosen', async () => {
@@ -99,7 +114,7 @@ describe('authentication', () => {
         lastName: 'B',
         email,
         password: PASSWORD,
-        businessTypes: ['dress', 'spaceships'],
+        businessTypes: ['spaceships'],
       });
       expect(response.status).toBe(422);
       expect(response.body.error.details[0].path).toBe('businessTypes');
