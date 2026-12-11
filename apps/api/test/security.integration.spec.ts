@@ -20,6 +20,8 @@ const PUBLIC = [
   /^\/api\/v1\/webhooks\/payments\/:provider$/,
   /^\/api\/v1\/store-domains\/resolve$/,
   /^\/api\/v1\/public\/plans$/,
+  // Says only whether this is the hosted service or a self-hosted installation.
+  /^\/api\/v1\/deployment$/,
   /^\/api\/v1\/store\/:slug(\/.*)?$/,
 ];
 
@@ -91,7 +93,12 @@ describe('Security', () => {
         const response = await http[method](fill(route.path)).send(
           method === 'get' ? undefined : {},
         );
-        if (response.status !== 401) {
+        // A route that does not exist in this deployment mode refuses everyone,
+        // signed in or not, before it looks at who is asking.
+        const switchedOff =
+          response.status === 404 &&
+          ['ON_PREMISES_ONLY', 'NOT_AVAILABLE_ON_PREMISES'].includes(response.body?.error?.code);
+        if (response.status !== 401 && !switchedOff) {
           open.push(`${route.method} ${route.path} → ${response.status}`);
         }
       }

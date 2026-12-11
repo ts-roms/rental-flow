@@ -39,6 +39,7 @@ import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
 import {
   CurrentPrincipal,
   RateLimit,
+  RequireFeature,
   RequirePermissions,
 } from '../../../common/security/decorators.js';
 import { PricingConfigService } from '../application/pricing-config.service.js';
@@ -85,6 +86,7 @@ export class PricingRulesController {
   }
 
   @Post()
+  @RequireFeature('pricing_rules')
   @RequirePermissions('pricing.manage')
   @ApiOperation({ summary: 'Add a pricing rule.' })
   create(
@@ -95,6 +97,7 @@ export class PricingRulesController {
   }
 
   @Put(':id')
+  @RequireFeature('pricing_rules')
   @RequirePermissions('pricing.manage')
   @ApiOperation({ summary: 'Change a pricing rule.' })
   update(
@@ -169,6 +172,7 @@ export class DiscountCodesController {
   }
 
   @Post()
+  @RequireFeature('pricing_rules')
   @RequirePermissions('pricing.manage')
   @ApiOperation({ summary: 'Add a discount code.' })
   create(
@@ -179,6 +183,7 @@ export class DiscountCodesController {
   }
 
   @Put(':id')
+  @RequireFeature('pricing_rules')
   @RequirePermissions('pricing.manage')
   @ApiOperation({ summary: 'Change a discount code.' })
   update(

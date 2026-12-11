@@ -154,7 +154,8 @@ export async function createTeam(
     await platform.approve(tenantId);
   }
   await platform.markEmailVerified(ownerEmail);
-  await platform.usePlan(tenantId, 'PROFESSIONAL');
+  // The public site is an Enterprise feature, and the demo shows it.
+  await platform.usePlan(tenantId, 'ENTERPRISE');
   owner.context = await owner.api.auth.me();
   if (!owner.context.tenant) throw new SeedError('The owner has no business after registering.');
   const slug = owner.context.tenant.slug;

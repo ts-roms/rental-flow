@@ -1,0 +1,8 @@
+# TLS_MODE=files: a certificate the customer supplies, for example from their
+# own certificate authority. Put two PEM files in the certs directory:
+#
+#   certs/fullchain.pem   the certificate, followed by any intermediates
+#   certs/privkey.pem     its private key (readable by this server only)
+#
+# Renewing means replacing the files and running: docker compose restart caddy
+tls /certs/fullchain.pem /certs/privkey.pem

@@ -35,7 +35,7 @@ function validWindow(code: DiscountCodeInfo, timezone: string | undefined): stri
 }
 
 /** Codes customers enter for a discount. Only rendered for people who manage prices. */
-export function DiscountCodesTab() {
+export function DiscountCodesTab({ canAdd }: { canAdd: boolean }) {
   const tenant = useSession().tenant;
   const currency = tenant?.currency ?? '';
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -52,10 +52,12 @@ export function DiscountCodesTab() {
         subject="the discount codes"
         description="A code takes a percentage or a fixed amount off the rental charge when it is entered on a quote or booking."
         action={
-          <Button onClick={() => setPanel({ mode: 'create' })}>
-            <Plus aria-hidden="true" />
-            Add code
-          </Button>
+          canAdd && (
+            <Button onClick={() => setPanel({ mode: 'create' })}>
+              <Plus aria-hidden="true" />
+              Add code
+            </Button>
+          )
         }
         empty={
           <EmptyState

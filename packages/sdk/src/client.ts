@@ -40,6 +40,8 @@ import type {
   PlanInfo,
   PlatformDashboard,
   PlatformSettings,
+  DeploymentMode,
+  LicenceStatus,
   PlatformTenantDetail,
   PlatformTenantSummary,
   PricingRuleInfo,
@@ -78,6 +80,7 @@ import {
   type ReportExportQuery,
   type ReportQuery,
   type ResetPasswordInput,
+  type InstallLicenceInput,
   type SuspendTenantInput,
   type UpdateBranchStatusInput,
   type UpdateBusinessProfileInput,
@@ -86,6 +89,7 @@ import {
   type UpdateMemberStatusInput,
   type UpdateProfileInput,
   type UpdateRoleInput,
+  type UpdateRolePermissionsInput,
   type VoidInvoiceInput,
 } from '@rentflow/validation';
 import type {
@@ -513,6 +517,11 @@ export function createApiClient(options: ApiClientOptions) {
       update: (id: string, body: UpdateRoleInput) =>
         data<RoleInfo>('PUT', `${V1}/roles/${id}`, { body }),
       remove: (id: string) => data<void>('DELETE', `${V1}/roles/${id}`),
+      /** Changes what a built-in role may do. */
+      updatePermissions: (id: string, body: UpdateRolePermissionsInput) =>
+        data<RoleInfo>('PUT', `${V1}/roles/${id}/permissions`, { body }),
+      /** Puts a built-in role back to its default permissions. */
+      resetPermissions: (id: string) => data<RoleInfo>('POST', `${V1}/roles/${id}/reset`),
     },
 
     permissions: {
@@ -546,6 +555,9 @@ export function createApiClient(options: ApiClientOptions) {
       /** Makes this the default branch; the previous default stops being one. */
       makeDefault: (id: string) => data<BranchInfo>('POST', `${V1}/branches/${id}/default`),
     },
+
+    /** Hosted service or self-hosted installation. Needs no session. */
+    deployment: (init?: Signal) => data<{ mode: DeploymentMode }>('GET', `${V1}/deployment`, init),
 
     /** The plans offered to new businesses. Needs no session. */
     publicPlans: (init?: Signal) => data<PlanInfo[]>('GET', `${V1}/public/plans`, init),
@@ -1249,6 +1261,12 @@ export function createApiClient(options: ApiClientOptions) {
           data<InvoiceInfo>('POST', `${V1}/platform/invoices/${id}/payments`, { body }),
         void: (id: string, body: VoidInvoiceInput) =>
           data<InvoiceInfo>('POST', `${V1}/platform/invoices/${id}/void`, { body }),
+      },
+      /** The installation's licence. Exists only on a self-hosted installation. */
+      licence: {
+        get: (init?: Signal) => data<LicenceStatus>('GET', `${V1}/platform/licence`, init),
+        install: (body: InstallLicenceInput) =>
+          data<LicenceStatus>('POST', `${V1}/platform/licence`, { body }),
       },
       settings: {
         get: (init?: Signal) => data<PlatformSettings>('GET', `${V1}/platform/settings`, init),

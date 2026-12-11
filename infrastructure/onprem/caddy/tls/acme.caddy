@@ -1,0 +1,4 @@
+# TLS_MODE=acme: a certificate from Let's Encrypt, obtained and renewed
+# automatically. Needs a public DNS name pointing at this server, ports 80 and
+# 443 reachable from the internet, and ACME_EMAIL set.
+tls {$ACME_EMAIL}

@@ -1,3 +1,4 @@
+import { syncAccessCatalogue } from '@rentflow/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   Browser,
@@ -448,7 +449,7 @@ describe('roles, members, and invitations', () => {
       expect(again.status).toBe(409);
     });
 
-    it('refuses to change or delete a built-in role', async () => {
+    it('refuses to rename or delete a built-in role', async () => {
       const update = await owner.put(`/roles/${role('STAFF').id}`, {
         name: 'Staff',
         permissions: ['tenant.read', 'audit.read'],
@@ -474,6 +475,115 @@ describe('roles, members, and invitations', () => {
         permissions: ['bookings.fly'],
       });
       expect(response.status).toBe(422);
+    });
+  });
+
+  describe('built-in roles', () => {
+    const permissionsOf = async (key: string): Promise<string[]> => {
+      const all: Role[] = (await owner.get('/roles').expect(200)).body.data;
+      return all.find((candidate) => candidate.key === key)!.permissions;
+    };
+
+    it('lets an owner change what one may do, at once, and put it back', async () => {
+      const accountant = role('ACCOUNTANT');
+      const before = await permissionsOf('ACCOUNTANT');
+      expect(before).not.toContain('members.read');
+      const { browser: member } = await inviteAndAccept(t, owner, 'ACCOUNTANT');
+      expect((await member.get('/members')).status).toBe(403);
+
+      const changed = await owner.put(`/roles/${accountant.id}/permissions`, {
+        permissions: ['tenant.read', 'members.read'],
+      });
+      expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+      expect(changed.body.data).toMatchObject({
+        key: 'ACCOUNTANT',
+        name: accountant.name,
+        isSystem: true,
+        isCustomized: true,
+        isEditable: true,
+        permissions: ['members.read', 'tenant.read'],
+      });
+      // The person holding it is affected by their very next request.
+      expect((await member.get('/members')).status).toBe(200);
+
+      // The catalogue sync that runs on every deploy leaves a changed role alone.
+      await syncAccessCatalogue(t.platform);
+      expect(await permissionsOf('ACCOUNTANT')).toEqual(['members.read', 'tenant.read']);
+
+      const reset = await owner.post(`/roles/${accountant.id}/reset`);
+      expect(reset.status).toBe(200);
+      expect(reset.body.data.isCustomized).toBe(false);
+      expect(reset.body.data.permissions).toEqual(before);
+      expect((await member.get('/members')).status).toBe(403);
+
+      const actions = (await owner.get('/audit-logs?pageSize=50').expect(200)).body.data.map(
+        (entry: { action: string }) => entry.action,
+      );
+      expect(actions).toEqual(
+        expect.arrayContaining(['role.permissions_changed', 'role.permissions_reset']),
+      );
+      // The catalogue sync visits every business in the test database.
+    }, 120_000);
+
+    it('keeps Owner, Administrator and Customer as they are', async () => {
+      for (const key of ['TENANT_OWNER', 'TENANT_ADMIN', 'CUSTOMER']) {
+        expect(role(key)).toMatchObject({ isEditable: false, isCustomized: false });
+        const change = await owner.put(`/roles/${role(key).id}/permissions`, {
+          permissions: ['tenant.read'],
+        });
+        expect([change.status, change.body.error.code], key).toEqual([409, 'SYSTEM_ROLE']);
+        const reset = await owner.post(`/roles/${role(key).id}/reset`);
+        expect([reset.status, reset.body.error.code], key).toEqual([409, 'SYSTEM_ROLE']);
+      }
+    });
+
+    it('never puts managing owners into another role', async () => {
+      const change = await owner.put(`/roles/${role('STAFF').id}/permissions`, {
+        permissions: ['tenant.read', 'tenant.manage_owners'],
+      });
+      expect(change.status).toBe(422);
+      expect(await permissionsOf('STAFF')).not.toContain('tenant.manage_owners');
+    });
+
+    it('needs roles.manage, and hands out only what the person holds', async () => {
+      const { browser: staff } = await inviteAndAccept(t, owner, 'STAFF');
+      const denied = await staff.put(`/roles/${role('CASHIER').id}/permissions`, {
+        permissions: ['tenant.read'],
+      });
+      expect([denied.status, denied.body.error.code]).toEqual([403, 'PERMISSION_DENIED']);
+      expect((await staff.post(`/roles/${role('CASHIER').id}/reset`)).status).toBe(403);
+
+      // A manager given roles.manage still cannot grant what they do not have.
+      const manager = role('BRANCH_MANAGER');
+      const managerBefore = await permissionsOf('BRANCH_MANAGER');
+      await owner
+        .put(`/roles/${manager.id}/permissions`, {
+          permissions: [...managerBefore, 'roles.manage'],
+        })
+        .expect(200);
+      const { browser: branchManager } = await inviteAndAccept(t, owner, 'BRANCH_MANAGER');
+      const cashierBefore = await permissionsOf('CASHIER');
+      const beyond = await branchManager.put(`/roles/${role('CASHIER').id}/permissions`, {
+        permissions: [...cashierBefore, 'billing.manage'],
+      });
+      expect([beyond.status, beyond.body.error.code]).toEqual([403, 'CANNOT_GRANT']);
+      expect(await permissionsOf('CASHIER')).toEqual(cashierBefore);
+      const within = await branchManager.put(`/roles/${role('CASHIER').id}/permissions`, {
+        permissions: [...cashierBefore, 'customers.manage'],
+      });
+      expect(within.status, JSON.stringify(within.body)).toBe(200);
+
+      expect((await owner.post(`/roles/${role('CASHIER').id}/reset`)).status).toBe(200);
+      expect((await owner.post(`/roles/${manager.id}/reset`)).status).toBe(200);
+      expect(await permissionsOf('BRANCH_MANAGER')).toEqual(managerBefore);
+    });
+
+    it('edits a custom role as a whole, not through the built-in route', async () => {
+      const made = await owner.post('/roles', { name: 'Weekend Crew', permissions: [] });
+      const change = await owner.put(`/roles/${made.body.data.id}/permissions`, {
+        permissions: ['tenant.read'],
+      });
+      expect(change.status).toBe(409);
     });
   });
 

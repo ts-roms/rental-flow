@@ -4,10 +4,17 @@ import {
   ErrorCodes,
   PERMISSIONS,
   PERMISSION_KEYS,
+  SYSTEM_ROLES,
+  isSystemRoleKey,
   type PermissionInfo,
   type RoleInfo,
 } from '@rentflow/types';
-import { customRoleKey, type CreateRoleInput, type UpdateRoleInput } from '@rentflow/validation';
+import {
+  customRoleKey,
+  type CreateRoleInput,
+  type UpdateRoleInput,
+  type UpdateRolePermissionsInput,
+} from '@rentflow/validation';
 import { TenantDb } from '../../../common/database/tenant-db.service.js';
 import { AppException } from '../../../common/http/app.exception.js';
 import type { Principal } from '../../../common/http/request-context.js';
@@ -81,6 +88,55 @@ export class RolesService {
     );
   }
 
+  /**
+   * Changes what a built-in role may do. Open on every plan: it is how a
+   * business fits the roles it was given to how it works. Owner and
+   * Administrator cannot be changed, so the business can always be managed.
+   */
+  updatePermissions(
+    principal: Principal,
+    id: string,
+    input: UpdateRolePermissionsInput,
+  ): Promise<RoleInfo> {
+    this.assertAssignable(principal, input.permissions);
+    return this.tenantDb.run(async (tx, tenantId) => {
+      const role = await this.requireEditableSystem(tx, tenantId, id);
+      assertCovers(principal.permissions, role.permissions, CANNOT_GRANT_MESSAGE);
+      await this.access.setSystemRolePermissions(tx, tenantId, id, input.permissions, true);
+      await this.audit.record(tx, {
+        action: 'role.permissions_changed',
+        entityType: 'role',
+        entityId: id,
+        metadata: {
+          name: role.name,
+          permissionsBefore: role.permissions,
+          permissionsAfter: input.permissions,
+        },
+      });
+      return this.reload(tx, tenantId, id);
+    });
+  }
+
+  /** Puts a built-in role back to the permissions it ships with. */
+  resetPermissions(principal: Principal, id: string): Promise<RoleInfo> {
+    return this.tenantDb.run(async (tx, tenantId) => {
+      const role = await this.requireEditableSystem(tx, tenantId, id);
+      const template = isSystemRoleKey(role.key) ? [...SYSTEM_ROLES[role.key].permissions] : [];
+      // Resetting hands out the template and takes away what was added: both
+      // must be within the actor's own access.
+      this.assertAssignable(principal, template);
+      assertCovers(principal.permissions, role.permissions, CANNOT_GRANT_MESSAGE);
+      await this.access.setSystemRolePermissions(tx, tenantId, id, template, false);
+      await this.audit.record(tx, {
+        action: 'role.permissions_reset',
+        entityType: 'role',
+        entityId: id,
+        metadata: { name: role.name, permissionsBefore: role.permissions },
+      });
+      return this.reload(tx, tenantId, id);
+    });
+  }
+
   remove(principal: Principal, id: string): Promise<void> {
     return this.tenantDb.run(async (tx, tenantId) => {
       const role = await this.requireCustom(tx, tenantId, id);
@@ -124,7 +180,27 @@ export class RolesService {
       throw new AppException(
         409,
         AuthErrorCodes.SYSTEM_ROLE,
-        'Built-in roles cannot be changed or deleted. Create a custom role instead.',
+        'Built-in roles cannot be renamed or deleted. Their permissions can be changed.',
+      );
+    }
+    return role;
+  }
+
+  private async requireEditableSystem(
+    tx: Parameters<AccessRepository['findRole']>[0],
+    tenantId: string,
+    id: string,
+  ): Promise<RoleRecord> {
+    const role = await this.access.findRole(tx, tenantId, id);
+    if (!role) throw notFound('That role');
+    if (!role.isSystem) {
+      throw conflict('This is a custom role. Edit it as a whole instead.');
+    }
+    if (!role.isEditable) {
+      throw new AppException(
+        409,
+        AuthErrorCodes.SYSTEM_ROLE,
+        `The ${role.name} role cannot be changed.`,
       );
     }
     return role;

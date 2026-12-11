@@ -15,14 +15,14 @@ import {
 import { UserCog } from 'lucide-react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { useRoles } from '@/lib/queries';
-import type { RolePanel } from './roles';
+import type { RolePanel, RoleRights } from './roles';
 
 interface RolesTableProps {
-  canManage: boolean;
+  rights: RoleRights;
   onOpen: (panel: RolePanel) => void;
 }
 
-export function RolesTable({ canManage, onOpen }: RolesTableProps) {
+export function RolesTable({ rights, onOpen }: RolesTableProps) {
   const roles = useRoles();
 
   if (roles.isPending) {
@@ -70,7 +70,10 @@ export function RolesTable({ canManage, onOpen }: RolesTableProps) {
             <TableRow key={role.id}>
               <TableCell className="whitespace-nowrap font-medium">{role.name}</TableCell>
               <TableCell>
-                {role.isSystem ? <Badge>System</Badge> : <Badge variant="info">Custom</Badge>}
+                <span className="flex flex-wrap gap-1.5">
+                  {role.isSystem ? <Badge>System</Badge> : <Badge variant="info">Custom</Badge>}
+                  {role.isCustomized && <Badge variant="warning">Changed</Badge>}
+                </span>
               </TableCell>
               <TableCell className="min-w-56 text-muted-foreground">{role.description}</TableCell>
               <TableCell className="text-right tabular-nums">{role.memberCount}</TableCell>
@@ -85,16 +88,18 @@ export function RolesTable({ canManage, onOpen }: RolesTableProps) {
                   >
                     View
                   </Button>
-                  {canManage && !role.isSystem && (
+                  {rights.canEdit(role) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Edit ${role.name}`}
+                      onClick={() => onOpen({ mode: 'edit', role })}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  {rights.canDelete(role) && (
                     <>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Edit ${role.name}`}
-                        onClick={() => onOpen({ mode: 'edit', role })}
-                      >
-                        Edit
-                      </Button>
                       <Button
                         variant="outline"
                         size="sm"

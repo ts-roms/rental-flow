@@ -16,7 +16,10 @@ export const PERMISSIONS = {
   'members.update': { module: 'Team', description: 'Change member roles and suspend members' },
   'members.remove': { module: 'Team', description: 'Remove members from the business' },
   'roles.read': { module: 'Roles', description: 'View roles and their permissions' },
-  'roles.manage': { module: 'Roles', description: 'Create, edit, and delete custom roles' },
+  'roles.manage': {
+    module: 'Roles',
+    description: 'Change what roles may do, and create and delete custom roles',
+  },
   'audit.read': { module: 'Audit', description: 'View the audit log' },
   'settings.read': {
     module: 'Settings',
@@ -153,6 +156,21 @@ export const SYSTEM_ROLE_KEYS = [
 
 export type SystemRoleKey = (typeof SYSTEM_ROLE_KEYS)[number];
 
+/**
+ * Built-in roles whose permissions never change. Owner and Administrator stay
+ * whole so a business cannot lock itself out of its own settings, and Customer
+ * is not a staff role.
+ */
+export const FIXED_ROLE_KEYS: readonly SystemRoleKey[] = [
+  'TENANT_OWNER',
+  'TENANT_ADMIN',
+  'CUSTOMER',
+];
+
+export function isSystemRoleKey(value: string): value is SystemRoleKey {
+  return (SYSTEM_ROLE_KEYS as readonly string[]).includes(value);
+}
+
 export interface SystemRoleTemplate {
   name: string;
   description: string;
@@ -195,7 +213,6 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, SystemRoleTemplate> = {
       'rentals.read',
       'rentals.process',
       'rentals.manage',
-      'contracts.manage',
       'payments.read',
       'payments.record',
       'payments.verify',
@@ -225,7 +242,6 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, SystemRoleTemplate> = {
       'rentals.read',
       'rentals.process',
       'rentals.manage',
-      'contracts.manage',
       'payments.read',
       'payments.record',
       'maintenance.read',

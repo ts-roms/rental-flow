@@ -103,10 +103,27 @@ export function zonedInstant(dateKey: string, minutes: number, timeZone: string 
   return new Date(wall - offsetAt(first));
 }
 
-/** The six-week grid (Monday first) that shows the month of this date. */
+/** The column headings of every calendar: weeks run Sunday to Saturday. */
+export const CALENDAR_DAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
+/** The Sunday that starts the week of this date. */
+export function weekStart(dateKey: string): string {
+  // weekdayOf counts from Monday (0) to Sunday (6), as the API does.
+  return addDays(dateKey, -((weekdayOf(dateKey) + 1) % 7));
+}
+
+/** The six-week grid (Sunday first) that shows the month of this date. */
 export function monthGrid(dateKey: string): string[] {
   const first = `${dateKey.slice(0, 7)}-01`;
-  const start = addDays(first, -weekdayOf(first));
+  const start = weekStart(first);
   return Array.from({ length: 42 }, (_, index) => addDays(start, index));
 }
 

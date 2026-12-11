@@ -9,6 +9,7 @@ import { Tabs } from '@/components/notifications/tabs';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
 import { api } from '@/lib/api';
+import { PlanNotice, useFeature } from '@/components/plan-feature';
 import { useAuth } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
 import { parseChoice } from '@/lib/url-state';
@@ -28,6 +29,7 @@ function SettingsView() {
   const { can } = useAuth();
   const { params, show } = useUrlView();
   const canManage = can('notifications.manage');
+  const wordingInPlan = useFeature('notification_templates');
   const tab = parseChoice(params.get('tab'), TABS) ?? 'events';
 
   const settings = useQuery({
@@ -45,7 +47,15 @@ function SettingsView() {
       tab === 'events' ? (
         <EventsTab settings={settings.data} canManage={canManage} />
       ) : (
-        <WordingTab settings={settings.data} canManage={canManage} />
+        <div className="flex flex-col gap-4">
+          {!wordingInPlan && (
+            <PlanNotice feature="notification_templates">
+              Notifications go out with the built-in wording. Wording you wrote earlier is kept, but
+              not used.
+            </PlanNotice>
+          )}
+          <WordingTab settings={settings.data} canManage={canManage && wordingInPlan} />
+        </div>
       );
   } else {
     panel = (
@@ -90,7 +100,7 @@ export function NotificationSettingsScreen() {
         title="Notification settings"
         description="Which emails, text messages and in-app messages the business sends to customers and to your team, what they say, and what was sent."
       />
-      <RequirePermission permission="notifications.read">
+      <RequirePermission permission="notifications.manage">
         <SettingsView />
       </RequirePermission>
     </>

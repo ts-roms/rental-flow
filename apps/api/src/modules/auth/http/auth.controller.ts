@@ -47,7 +47,12 @@ import {
   setAccessCookie,
   setAuthCookies,
 } from '../../../common/security/cookies.js';
-import { CurrentPrincipal, Public, RateLimit } from '../../../common/security/decorators.js';
+import {
+  CloudOnly,
+  CurrentPrincipal,
+  Public,
+  RateLimit,
+} from '../../../common/security/decorators.js';
 import { TokenService } from '../../../common/security/token.service.js';
 import { AccountService } from '../application/account.service.js';
 import { AuthService } from '../application/auth.service.js';
@@ -75,6 +80,7 @@ export class AuthController {
   }
 
   @Post('register')
+  @CloudOnly()
   @Public()
   @RateLimit({ name: 'register', by: 'ip', limit: 10, windowSeconds: HOUR })
   @ApiOperation({ summary: 'Create a business and its owner account, and sign in.' })

@@ -251,6 +251,10 @@ export const createRoleSchema = z.object({
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 
 export const updateRoleSchema = createRoleSchema;
+
+/** What a built-in role may do. Its name and description are not the business's to change. */
+export const updateRolePermissionsSchema = createRoleSchema.pick({ permissions: true });
+export type UpdateRolePermissionsInput = z.infer<typeof updateRolePermissionsSchema>;
 export type UpdateRoleInput = CreateRoleInput;
 
 /** Derives the stored key of a custom role from its name, for example "Night shift" → CUSTOM_NIGHT_SHIFT. */

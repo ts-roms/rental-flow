@@ -145,6 +145,49 @@
   --font-sans:
     Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     sans-serif;
+
+  /*
+   * Motion. Short and small: it says where something came from, never makes
+   * anyone wait. None of these leave a transform behind, so sticky and fixed
+   * children are unaffected once they end.
+   */
+  --animate-enter: enter 0.28s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  --animate-fade-in: fade-in 0.2s ease-out backwards;
+  --animate-pop: pop 0.16s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  --animate-toast: toast-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
 }
 
 @layer base {
@@ -159,6 +202,33 @@
     color: var(--foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* The moving sheen of a placeholder block; `animate-shimmer` moves it. */
+@utility skeleton-sheen {
+  background-image: linear-gradient(
+    90deg,
+    transparent 25%,
+    color-mix(in oklch, var(--foreground) 7%, transparent) 50%,
+    transparent 75%
+  );
+  background-size: 200% 100%;
+}
+
+/*
+ * People who ask their device for less motion get none of the entrances and a
+ * still placeholder. The spinner keeps turning: it is the only sign of work.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter,
+  .animate-fade-in,
+  .animate-pop,
+  .animate-toast,
+  .animate-shimmer,
+  dialog,
+  dialog::backdrop {
+    animation: none !important;
   }
 }
 

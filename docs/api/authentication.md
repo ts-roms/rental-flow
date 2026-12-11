@@ -90,7 +90,7 @@ Set `TRUST_PROXY` to the number of reverse proxies in front of the API, or every
 - **Grant rule.** A person can assign, remove, invite to, edit, or delete only roles whose permissions they hold themselves, and can suspend or remove only members with no more access than their own. Otherwise `403 CANNOT_GRANT`.
 - `tenant.manage_owners` exists only on the Owner role and cannot be put in a custom role.
 - **Last owner.** The last active owner cannot be demoted, suspended, or removed (`409 LAST_OWNER`). The check locks the owner role row, so two owners acting on each other at once cannot both succeed.
-- Built-in roles cannot be edited or deleted (`409 SYSTEM_ROLE`). A custom role in use cannot be deleted (`409 ROLE_IN_USE`).
+- Built-in roles cannot be renamed or deleted (`409 SYSTEM_ROLE`). Their permissions can be changed with `PUT /roles/:id/permissions` and put back with `POST /roles/:id/reset` by anyone holding `roles.manage`, on every plan, except for Owner, Administrator and Customer. A custom role in use cannot be deleted (`409 ROLE_IN_USE`).
 
 ## Error codes
 

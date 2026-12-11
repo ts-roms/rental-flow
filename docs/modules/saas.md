@@ -2,6 +2,8 @@
 
 Phase 3. How RentFlow bills the businesses that use it, limits what each may use, and lets platform administrators manage them.
 
+On a customer's own server (`DEPLOYMENT_MODE=onprem`) none of the billing below applies: a licence file decides features, limits and read-only state through the same checks. See [Deployment mode and licensing](licensing.md).
+
 ## Who can do what
 
 | Actor                                              | Reaches                                                     | Guard                                                                            |
@@ -23,7 +25,25 @@ It creates the user, or promotes an existing user (no password needed in that ca
 
 Nothing about a plan is written in the web application. It reads plans, limits, and usage from the API and displays them.
 
-Feature keys (`packages/types/src/saas.ts`): `custom_roles`, `audit_log`, `ai_assistant`, `advanced_reports`, `api_access`, `custom_domain`. Only the first two gate anything today; the others are reserved for the phases that build those features.
+Feature keys (`packages/types/src/saas.ts`) and what each one gates in the API:
+
+| Key                      | Gates                                                                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `custom_roles`           | Creating and editing custom roles. Changing a built-in role's permissions is open on every plan.                                                                         |
+| `audit_log`              | Reading the audit log.                                                                                                                                                   |
+| `ai_assistant`           | The assistant.                                                                                                                                                           |
+| `advanced_reports`       | The advanced reports.                                                                                                                                                    |
+| `custom_domain`          | Adding and checking custom domains.                                                                                                                                      |
+| `maintenance`            | Every `/maintenance` endpoint.                                                                                                                                           |
+| `public_site`            | The public site and customer portal as a whole: without it the address answers 404, and its settings and pictures cannot be changed. Enterprise only by default.         |
+| `online_booking`         | Booking through the public site and portal. The catalogue, prices and availability stay visible.                                                                         |
+| `pricing_rules`          | Creating and changing pricing rules and discount codes, and applying them when a price is worked out. Rates, add-ons, rental rules and blackout dates are on every plan. |
+| `notification_templates` | Saving and previewing a business's own notification wording, and sending with it.                                                                                        |
+| `api_access`             | Reserved; gates nothing yet.                                                                                                                                             |
+
+A feature is checked by `@RequireFeature` in the guard, or where the work is done (the quote service, `notify`, the store's `canBook`). When a plan stops including a feature, the records made with it are kept and can still be read and removed, but are not used.
+
+Initial plans: Starter has no features; Basic has custom roles, audit log, online booking and pricing rules; Professional adds the assistant, advanced reports, maintenance and notification wording; Enterprise has everything, and is the only one with the public site.
 
 ## Enforcement (all in the API)
 

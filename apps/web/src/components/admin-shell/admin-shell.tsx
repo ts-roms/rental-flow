@@ -9,9 +9,10 @@ import { ShellFrame } from '@/components/app-shell/shell-frame';
 import { activeMemberships } from '@/components/app-shell/tenant-switcher';
 import { SignOutButton } from '@/components/sign-out-button';
 import { TextLink } from '@/components/text-link';
-import { ADMIN_HOME, APP_HOME } from '@/lib/navigation';
+import { APP_HOME } from '@/lib/navigation';
 import type { AccountLink } from '@/components/app-shell/account-menu';
-import { ADMIN_NAV_ITEMS } from './admin-nav-items';
+import { LicenceBanner } from '@/components/licence/licence-banner';
+import { adminHome, adminNavItems } from './admin-nav-items';
 
 const ACCOUNT_LINKS: readonly AccountLink[] = [
   { href: '/admin/profile', label: 'My Profile', icon: UserRound },
@@ -44,13 +45,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </main>
           );
         }
+        const { mode } = session.deployment;
         return (
           <ShellFrame
             session={session}
-            area="Platform administration"
-            navItems={ADMIN_NAV_ITEMS}
-            home={ADMIN_HOME}
-            accountLinks={ACCOUNT_LINKS}
+            area={mode === 'onprem' ? 'Installation administration' : 'Platform administration'}
+            navItems={adminNavItems(mode)}
+            home={adminHome(mode)}
+            // Platform settings are the hosted service's billing rules.
+            accountLinks={
+              mode === 'onprem'
+                ? ACCOUNT_LINKS.filter((link) => link.href !== '/admin/settings')
+                : ACCOUNT_LINKS
+            }
             actions={
               activeMemberships(session).length > 0 && (
                 <TextLink href={APP_HOME} className="text-sm">
@@ -59,6 +66,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               )
             }
           >
+            {mode === 'onprem' && <LicenceBanner />}
             {children}
           </ShellFrame>
         );

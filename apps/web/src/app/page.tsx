@@ -27,13 +27,49 @@ import type { ReactNode } from 'react';
 import { Brand } from '@/components/brand';
 import { AccountLinks } from '@/components/landing/account-links';
 import { Pricing } from '@/components/landing/pricing';
+import { JsonLd } from '@/components/json-ld';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { appUrl, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/site';
 
 export const metadata: Metadata = {
-  title: 'RentFlow · Rental management for every kind of rental business',
-  description:
-    'Bookings, inventory, pricing, payments, deposits, contracts and an online booking site for car, dress, court, equipment, venue and other rental businesses.',
+  title: { absolute: SITE_TITLE },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: '/' },
+  manifest: '/site.webmanifest',
 };
+
+/** What RentFlow is, for search engines. Prices are left out: plans are data and change. */
+function structuredData() {
+  const APP_URL = appUrl();
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${APP_URL}/#organization`,
+        name: SITE_NAME,
+        url: APP_URL,
+        logo: `${APP_URL}/icons/icon-512.png`,
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${APP_URL}/#website`,
+        name: SITE_NAME,
+        url: APP_URL,
+        publisher: { '@id': `${APP_URL}/#organization` },
+      },
+      {
+        '@type': 'SoftwareApplication',
+        name: SITE_NAME,
+        url: APP_URL,
+        description: SITE_DESCRIPTION,
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+        publisher: { '@id': `${APP_URL}/#organization` },
+      },
+    ],
+  };
+}
 
 const NAV = [
   { href: '#rentals', label: 'Who it’s for' },
@@ -160,6 +196,7 @@ function Section({
 export default function LandingPage() {
   return (
     <div className="flex min-h-dvh flex-col">
+      <JsonLd data={structuredData()} />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2 focus:shadow-raised"

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { planFeatures } from '@rentflow/database';
+import { entitledFeatures, entitledStatus } from '@rentflow/database';
 import {
   isPermissionKey,
   type AuthContext,
@@ -7,6 +7,7 @@ import {
   type PermissionKey,
   type RoleSummary,
 } from '@rentflow/types';
+import { LicenceService } from '../../modules/licence/application/licence.service.js';
 import { PlatformPrismaService } from '../database/platform-prisma.service.js';
 import type { Principal } from '../http/request-context.js';
 import { TokenService } from './token.service.js';
@@ -26,6 +27,7 @@ export class PrincipalService {
   constructor(
     private readonly platform: PlatformPrismaService,
     private readonly tokens: TokenService,
+    private readonly licence: LicenceService,
   ) {}
 
   /** Returns undefined when the session is unknown, revoked, expired, or its user is disabled. */
@@ -82,10 +84,13 @@ export class PrincipalService {
       (membership) =>
         membership.tenant.id === session.tenantId && membership.tenant.status === 'ACTIVE',
     );
+    // The plan decides, or on-premises the licence: see entitlements.ts.
     const features: FeatureKey[] = active?.tenant.subscription
-      ? planFeatures(active.tenant.subscription.plan)
+      ? entitledFeatures(active.tenant.subscription.plan)
       : [];
-    const subscriptionStatus = active?.tenant.subscription?.status ?? null;
+    const subscriptionStatus = active?.tenant.subscription
+      ? entitledStatus(active.tenant.subscription.status)
+      : null;
     const restricted = active?.branches.map((entry) => entry.branchId) ?? [];
     const branchIds = active && restricted.length > 0 ? restricted : null;
 
@@ -157,6 +162,7 @@ export class PrincipalService {
       subscriptionStatus,
       features,
       branchIds,
+      deployment: this.licence.deployment(),
       csrfToken: this.tokens.csrfTokenFor(session.id),
     };
 

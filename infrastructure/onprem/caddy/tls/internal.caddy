@@ -1,0 +1,8 @@
+# TLS_MODE=internal (the default): the installation is its own certificate
+# authority. Works with no internet access and with any name, including one
+# that exists only on the customer's network.
+#
+# Browsers warn until the authority's root certificate is trusted on the
+# computers that use RentFlow. status.sh --root-certificate writes it to a
+# file; the IT department distributes it like any other internal authority.
+tls internal

@@ -6,6 +6,7 @@ import {
   type NotificationEventKey,
 } from '@rentflow/types';
 import type { Prisma, PrismaClient } from '../generated/client.js';
+import { entitledFeatures } from '../saas/entitlements.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -66,7 +67,14 @@ export async function notify(db: Db, input: NotifyInput): Promise<number> {
   const { tenantId } = input;
 
   const [tenant, switches, templates] = await Promise.all([
-    db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, status: true } }),
+    db.tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        name: true,
+        status: true,
+        subscription: { select: { plan: { select: { features: true } } } },
+      },
+    }),
     db.notificationPreference.findMany({
       where: { tenantId, event: input.event },
       select: { userId: true, channel: true, enabled: true },
@@ -86,8 +94,14 @@ export async function notify(db: Db, input: NotifyInput): Promise<number> {
   );
   if (channels.length === 0) return 0;
 
+  // A business's own wording is a plan feature: without it the standard
+  // wording is sent, and what the business wrote is kept for when it returns.
+  const ownWording =
+    tenant.subscription !== null &&
+    entitledFeatures(tenant.subscription.plan).includes('notification_templates');
   const wording = (channel: NotificationChannel) =>
-    templates.find((row) => row.channel === channel) ?? defaultTemplate(definition, channel);
+    (ownWording ? templates.find((row) => row.channel === channel) : undefined) ??
+    defaultTemplate(definition, channel);
 
   interface Target {
     userId: string | null;

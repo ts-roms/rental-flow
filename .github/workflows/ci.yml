@@ -50,6 +50,10 @@ jobs:
 
     # Throwaway credentials for the job's own service containers.
     env:
+      # This job has no .env file: its settings are the variables below. Turborepo
+      # hides variables a task does not declare, so without this the seed, the
+      # integration tests and the build would start with none of them.
+      TURBO_ENV_MODE: loose
       NODE_ENV: test
       LOG_LEVEL: silent
       APP_URL: http://localhost:3000

@@ -27,6 +27,7 @@
     "@prisma/adapter-pg": "catalog:",
     "@prisma/client": "catalog:",
     "pg": "catalog:",
+    "@rentflow/licensing": "workspace:*",
     "@rentflow/types": "workspace:*"
   },
   "devDependencies": {

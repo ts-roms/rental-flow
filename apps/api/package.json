@@ -19,6 +19,7 @@
     "@nestjs/swagger": "catalog:",
     "@rentflow/config": "workspace:*",
     "@rentflow/database": "workspace:*",
+    "@rentflow/licensing": "workspace:*",
     "@rentflow/types": "workspace:*",
     "@rentflow/validation": "workspace:*",
     "express": "catalog:",

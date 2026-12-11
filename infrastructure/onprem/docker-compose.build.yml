@@ -1,0 +1,41 @@
+# For the supplier, not the customer: adds how the four RentFlow images are
+# built from this repository. build-bundle.sh uses it.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml build
+#
+# The web image is built with NEXT_PUBLIC_API_URL=same-origin, so one image
+# serves any customer's address: the browser calls the API on the address the
+# page came from. Nothing about a customer is compiled into any image.
+#
+# Before building images that go to customers, the public half of the licence
+# signing key must be listed in packages/licensing/src/keys.ts. Without it the
+# build accepts no licence.
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: web
+      args:
+        NEXT_PUBLIC_API_URL: same-origin
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: api
+      args:
+        NEXT_PUBLIC_API_URL: same-origin
+  worker:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: worker
+      args:
+        NEXT_PUBLIC_API_URL: same-origin
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: migrate
+      args:
+        NEXT_PUBLIC_API_URL: same-origin

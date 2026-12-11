@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { StoreRegisterForm } from '@/components/store/store-register-form';
 import { storeMetadata } from '@/lib/store-server';
+import { FormSkeleton } from '@/components/page-skeleton';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -14,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default function StoreRegisterPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<FormSkeleton />}>
       <StoreRegisterForm />
     </Suspense>
   );

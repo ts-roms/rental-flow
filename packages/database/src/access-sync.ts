@@ -13,6 +13,9 @@ type Db = PrismaClient | Prisma.TransactionClient;
  * Makes the database match the permission catalogue and system-role templates
  * defined in code. Idempotent; run on every deploy (`pnpm db:seed`).
  *
+ * A built-in role whose permissions a business has changed is left as that
+ * business set it: it does not gain permissions added to the template later.
+ *
  * Must run on the platform connection: it writes the `permissions` table and
  * updates system roles across all tenants.
  */
@@ -34,14 +37,14 @@ export async function syncAccessCatalogue(db: Db): Promise<void> {
       SELECT r.tenant_id, r.id, p.id
       FROM roles r
       JOIN permissions p ON p.key = ANY(${keys}::text[])
-      WHERE r.is_system AND r.key = ${roleKey}
+      WHERE r.is_system AND r.key = ${roleKey} AND r.customized_at IS NULL
       ON CONFLICT DO NOTHING`;
     await db.$executeRaw`
       DELETE FROM role_permissions rp
       USING roles r, permissions p
       WHERE rp.role_id = r.id
         AND rp.permission_id = p.id
-        AND r.is_system AND r.key = ${roleKey}
+        AND r.is_system AND r.key = ${roleKey} AND r.customized_at IS NULL
         AND NOT (p.key = ANY(${keys}::text[]))`;
   }
 }

@@ -41,7 +41,8 @@ function BusinessSettings({ canManage }: { canManage: boolean }) {
 
 export function Settings() {
   const { can, session } = useAuth();
-  const canRead = Boolean(session?.tenant) && can('settings.read');
+  // Business settings are for whoever runs the business; everyone else sees only their own.
+  const canRead = Boolean(session?.tenant) && can('settings.manage');
   const canManage = can('settings.manage');
   return (
     <>

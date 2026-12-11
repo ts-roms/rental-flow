@@ -14,6 +14,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { reportFormError } from '@/lib/errors';
 import { APP_HOME } from '@/lib/navigation';
+import { PasswordInput } from '@/components/password-input';
 
 interface FormProps {
   token: string;
@@ -83,12 +84,7 @@ export function ExistingAccountForm({ token, email }: FormProps) {
         error={errors.password?.message}
       >
         {(control) => (
-          <Input
-            type="password"
-            autoComplete="current-password"
-            {...control}
-            {...register('password')}
-          />
+          <PasswordInput autoComplete="current-password" {...control} {...register('password')} />
         )}
       </Field>
       <SubmitButton pending={isSubmitting}>Accept invitation</SubmitButton>
@@ -138,12 +134,7 @@ export function NewAccountForm({ token, email }: FormProps) {
       </div>
       <Field label="Choose a password" hint={<PasswordRules />} error={errors.password?.message}>
         {(control) => (
-          <Input
-            type="password"
-            autoComplete="new-password"
-            {...control}
-            {...register('password')}
-          />
+          <PasswordInput autoComplete="new-password" {...control} {...register('password')} />
         )}
       </Field>
       <SubmitButton pending={isSubmitting}>Create account and join</SubmitButton>

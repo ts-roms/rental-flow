@@ -48,8 +48,17 @@ function rejectDevSecrets(
   }
 }
 
+/**
+ * `cloud`: the hosted service, with many businesses, subscriptions and
+ * invoices. `onprem`: one customer's own server, with one business that is
+ * entitled by a signed licence file. The same code runs both; on-premises
+ * turns off public sign-up and subscription billing.
+ */
+const deploymentMode = z.enum(['cloud', 'onprem']).default('cloud');
+
 export const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
+  DEPLOYMENT_MODE: deploymentMode,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
@@ -89,6 +98,15 @@ export const apiEnvSchema = baseEnvSchema
     COOKIE_DOMAIN: optionalString,
     /** S3-compatible object storage for private files. */
     S3_ENDPOINT: z.url(),
+    /**
+     * Where the API itself reaches the store, when that differs from the
+     * address browsers use (S3_ENDPOINT), for example a container name behind
+     * a reverse proxy. Signed links are always made for S3_ENDPOINT.
+     */
+    S3_INTERNAL_ENDPOINT: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.url().optional(),
+    ),
     S3_REGION: z.string().min(1).default('us-east-1'),
     S3_BUCKET: z.string().min(3),
     S3_ACCESS_KEY_ID: z.string().min(1),

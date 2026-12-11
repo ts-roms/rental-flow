@@ -3,6 +3,7 @@ import type { ApiEnv } from '../src/common/config/config.module.js';
 /** Environment for tests that boot the application without real infrastructure. */
 export const stubEnv: ApiEnv = {
   NODE_ENV: 'test',
+  DEPLOYMENT_MODE: 'cloud',
   LOG_LEVEL: 'silent',
   API_PORT: 0,
   APP_URL: 'http://localhost:3000',

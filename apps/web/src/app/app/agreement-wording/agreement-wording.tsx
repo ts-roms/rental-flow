@@ -355,7 +355,7 @@ export function AgreementWording() {
         title="Agreement wording"
         description="The text every rental agreement is written from. The customer reads it at the hand-over and you record that they accepted it."
       />
-      <RequirePermission permission="rentals.read">
+      <RequirePermission permission="contracts.manage">
         <WordingView canManage={can('contracts.manage')} />
       </RequirePermission>
     </>

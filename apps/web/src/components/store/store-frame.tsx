@@ -14,6 +14,7 @@ import { addressLine, openingHours } from '@/lib/store';
 import { StoreInfoProvider, useStoreInfoQuery, useStoreLinks } from './store-context';
 import { StoreNotFound } from './store-not-found';
 import { FOCUS_RING, StoreMark } from './store-ui';
+import { PageTransition } from '@/components/page-transition';
 
 const phoneHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
@@ -337,9 +338,9 @@ export function StoreFrame({ children }: { children: ReactNode }) {
         <Header info={info.data} />
         <main
           id="store-main"
-          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-6 sm:px-6 sm:py-10"
+          className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-10"
         >
-          {children}
+          <PageTransition className="flex min-w-0 flex-1 flex-col gap-8">{children}</PageTransition>
         </main>
         <Footer info={info.data} />
       </div>

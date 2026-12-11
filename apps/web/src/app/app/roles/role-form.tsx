@@ -18,7 +18,10 @@ import { queryKeys } from '@/lib/query-keys';
 import { groupByModule } from './permission-groups';
 
 interface RoleFormProps {
-  /** The custom role being edited. Leave out to create a new role. */
+  /**
+   * The role being edited. Leave out to create a new role. For a built-in role
+   * only its permissions change: its name and description are fixed.
+   */
   role?: RoleInfo;
   onDone: () => void;
 }
@@ -55,7 +58,11 @@ export function RoleForm({ role, onDone }: RoleFormProps) {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      const saved = role ? await api.roles.update(role.id, values) : await api.roles.create(values);
+      const saved = !role
+        ? await api.roles.create(values)
+        : role.isSystem
+          ? await api.roles.updatePermissions(role.id, { permissions: values.permissions })
+          : await api.roles.update(role.id, values);
       toast({ title: role ? 'Role updated' : 'Role created', description: saved.name });
       onDone();
       await Promise.all([
@@ -87,16 +94,20 @@ export function RoleForm({ role, onDone }: RoleFormProps) {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       {errors.root?.message && <Alert variant="danger">{errors.root.message}</Alert>}
-      <Field label="Name" error={errors.name?.message}>
-        {(props) => <Input autoComplete="off" {...props} {...register('name')} />}
-      </Field>
-      <Field
-        label="Description"
-        hint="Optional. Shown next to the role when assigning it."
-        error={errors.description?.message}
-      >
-        {(props) => <Input autoComplete="off" {...props} {...register('description')} />}
-      </Field>
+      {!role?.isSystem && (
+        <>
+          <Field label="Name" error={errors.name?.message}>
+            {(props) => <Input autoComplete="off" {...props} {...register('name')} />}
+          </Field>
+          <Field
+            label="Description"
+            hint="Optional. Shown next to the role when assigning it."
+            error={errors.description?.message}
+          >
+            {(props) => <Input autoComplete="off" {...props} {...register('description')} />}
+          </Field>
+        </>
+      )}
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">

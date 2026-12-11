@@ -92,11 +92,19 @@ describe('Public site and customer portal', () => {
   };
 
   /** A business with one active, priced car product and two cars, with its site switched on. */
+  /** Puts a business on a plan directly, as a platform administrator would. */
+  async function usePlan(tenantId: string, key: string) {
+    const plan = await t.platform.subscriptionPlan.findFirstOrThrow({ where: { key } });
+    await t.platform.subscription.update({ where: { tenantId }, data: { planId: plan.id } });
+  }
+
   async function shop(name: string, options: { site?: boolean } = {}) {
     const owner = new Browser(t);
     await owner.register(name);
     const tenantId = owner.context!.tenant!.id;
     const slug = owner.context!.tenant!.slug;
+    // The public site is a plan feature that only Enterprise includes.
+    await usePlan(tenantId, 'ENTERPRISE');
     const branches: BranchInfo[] = (await owner.get('/branches').expect(200)).body.data;
     const main = branches.find((branch) => branch.isDefault)!;
     const profile: BusinessProfile = (await owner.get('/business').expect(200)).body.data;
@@ -863,6 +871,63 @@ describe('Public site and customer portal', () => {
       const fresh = await shopper(slug);
       const off = await book(fresh.browser, slug, wants('2027-07-10', '2027-07-11'));
       expect([off.status, codeOf(off)]).toEqual([409, 'ONLINE_BOOKING_OFF']);
+    });
+
+    it('follows the plan: browse-only, plain rates, or no site at all', async () => {
+      const { owner, tenantId, slug, car, main, wants } = await shop('Starter Shop Rentals');
+      await created(owner, '/pricing-rules', {
+        name: 'Members',
+        type: 'CUSTOMER',
+        adjustmentPercent: '-10',
+        conditions: { customerTag: 'Member' },
+      });
+      const { browser, email } = await shopper(slug);
+      await t.platform.customer.updateMany({ where: { email }, data: { groupTag: 'Member' } });
+      const body = {
+        productId: car.id,
+        branchId: main.id,
+        startsAt: at('2027-03-01'),
+        endsAt: at('2027-03-03'),
+      };
+      const withRule = await ok<StoreQuote>(browser.post(`/portal/${slug}/quote`, body));
+      expect(withRule.breakdown.discounts.map((line) => line.amount)).toEqual(['-200.00']);
+
+      // A plan with the site but neither online booking nor pricing rules.
+      const subscription = await t.platform.subscription.findUniqueOrThrow({
+        where: { tenantId },
+        include: { plan: true },
+      });
+      const { id: _id, createdAt: _c, updatedAt: _u, ...plan } = subscription.plan;
+      const siteOnly = await t.platform.subscriptionPlan.create({
+        data: {
+          ...plan,
+          features: ['public_site'],
+          key: `SITE_ONLY_${Date.now().toString(36).toUpperCase()}`,
+          name: 'Site only',
+          isPublic: false,
+        },
+      });
+      await t.platform.subscription.update({ where: { tenantId }, data: { planId: siteOnly.id } });
+
+      const info = await ok<StoreInfo>(anonymous().get(`/store/${slug}`));
+      expect(info.onlineBooking).toBe(false);
+      const refused = await book(browser, slug, wants('2027-07-10', '2027-07-11'));
+      expect([refused.status, codeOf(refused)]).toEqual([409, 'ONLINE_BOOKING_OFF']);
+      // The rule is still on record, but no longer changes the price.
+      const plain = await ok<StoreQuote>(browser.post(`/portal/${slug}/quote`, body));
+      expect(plain.breakdown.discounts).toEqual([]);
+      expect(plain.breakdown.subtotal).toBe('2000.00');
+
+      // On a plan without the site, its address answers as if nothing were there,
+      // and the business cannot change the site's settings.
+      await usePlan(tenantId, 'PROFESSIONAL');
+      expect((await anonymous().get(`/store/${slug}`)).status).toBe(404);
+      expect((await browser.get(`/portal/${slug}/session`)).status).toBe(404);
+      const change = await owner.put('/storefront/settings', siteSettings);
+      expect([change.status, change.body.error.code]).toEqual([403, 'FEATURE_NOT_IN_PLAN']);
+      await usePlan(tenantId, 'ENTERPRISE');
+      expect((await anonymous().get(`/store/${slug}`)).status).toBe(200);
+      await t.platform.subscriptionPlan.delete({ where: { id: siteOnly.id } });
     });
 
     it('lets the customer cancel while it waits, and frees the unit', async () => {

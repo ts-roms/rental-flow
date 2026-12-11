@@ -86,6 +86,18 @@ export async function proxy(request: NextRequest) {
     !DOMAIN.test(host);
 
   if (isApp) {
+    // A self-hosted installation serves one business: the hosted service's
+    // home page (pricing, sign-up) and its sign-up form do not apply. The API
+    // refuses sign-up there in any case; this only spares people a dead end.
+    if (process.env.DEPLOYMENT_MODE === 'onprem') {
+      const { pathname } = request.nextUrl;
+      if (pathname === '/' || pathname === '/register') {
+        const url = request.nextUrl.clone();
+        url.pathname = '/login';
+        url.search = '';
+        return NextResponse.redirect(url, 307);
+      }
+    }
     // Only this proxy may say that a request arrived on a custom domain.
     if (!request.headers.has(STORE_DOMAIN_HEADER)) return NextResponse.next();
     const headers = new Headers(request.headers);
@@ -103,6 +115,8 @@ export async function proxy(request: NextRequest) {
   if (slug === null) return plain(404, 'There is no site at this address.');
 
   const { pathname, search } = request.nextUrl;
+  // RentFlow's own icons, for a business that has not uploaded a logo.
+  if (pathname === '/favicon.ico' || pathname.startsWith('/icons/')) return NextResponse.next();
   // An address copied from the RentFlow site still carries the prefix: drop it.
   if (pathname === `/${slug}` || pathname.startsWith(`/${slug}/`)) {
     const inner = pathname.slice(slug.length + 1) || '/';

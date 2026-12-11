@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { useUrlView } from '@/components/list/use-url-view';
 import { PageHeader } from '@/components/page-header';
+import { RequireFeature } from '@/components/plan-feature';
 import { RequirePermission } from '@/components/require-permission';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -101,8 +102,10 @@ export function Storefront() {
         title="Public site"
         description="The website where customers see what you rent out, book, and follow their bookings."
       />
-      <RequirePermission permission="settings.read">
-        <StorefrontView />
+      <RequirePermission permission="settings.manage">
+        <RequireFeature feature="public_site">
+          <StorefrontView />
+        </RequireFeature>
       </RequirePermission>
     </>
   );

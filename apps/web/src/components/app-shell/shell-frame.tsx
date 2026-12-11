@@ -6,6 +6,7 @@ import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Brand, BrandMark } from '@/components/brand';
+import { PageTransition } from '@/components/page-transition';
 import { setSidebarCollapsed, sidebarCollapsed, subscribeToSidebar } from '@/lib/sidebar';
 import { AccountMenu, type AccountLink } from './account-menu';
 import type { NavItem } from './nav-items';
@@ -219,8 +220,8 @@ export function ShellFrame({
           menuId={menuId}
           onOpenMenu={() => setMenuOpenOn(pathname)}
         />
-        <main className="flex w-full min-w-0 flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-7">
-          {children}
+        <main className="flex w-full min-w-0 flex-1 flex-col px-4 py-6 sm:px-6 lg:px-7">
+          <PageTransition className="flex min-w-0 flex-1 flex-col gap-6">{children}</PageTransition>
         </main>
       </div>
 

@@ -10,6 +10,7 @@ import {
   dateKeyOf,
   formatLongDate,
   formatMonth,
+  CALENDAR_DAY_NAMES,
   monthGrid,
 } from '@/components/bookings/time';
 import { api } from '@/lib/api';
@@ -42,7 +43,6 @@ const LEGEND_BUTTON =
   'flex items-center gap-1.5 rounded-md px-1.5 py-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50';
 
 const LEGEND: readonly DayStatus[] = ['FREE', 'LIMITED', 'FULL', 'CLOSED', 'PAST'];
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** How far ahead the calendar can be turned. */
 const MONTHS_AHEAD = 24;
 
@@ -133,7 +133,7 @@ export function AvailabilityCalendar({
           aria-busy={calendar.isPending}
           className="grid grid-cols-7 gap-1"
         >
-          {WEEKDAYS.map((day) => (
+          {CALENDAR_DAY_NAMES.map((name) => name.slice(0, 3)).map((day) => (
             <span
               key={day}
               aria-hidden="true"

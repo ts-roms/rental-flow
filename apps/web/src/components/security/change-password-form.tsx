@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
   Field,
-  Input,
 } from '@rentflow/ui';
 import { changePasswordSchema } from '@rentflow/validation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -22,6 +21,7 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/auth';
 import { reportFormError } from '@/lib/errors';
 import { queryKeys } from '@/lib/query-keys';
+import { PasswordInput } from '@/components/password-input';
 
 const formSchema = changePasswordSchema
   .and(z.object({ confirmPassword: z.string().min(1, 'Enter the new password again') }))
@@ -86,8 +86,7 @@ export function ChangePasswordForm() {
           />
           <Field label="Current password" error={errors.currentPassword?.message}>
             {(control) => (
-              <Input
-                type="password"
+              <PasswordInput
                 autoComplete="current-password"
                 {...control}
                 {...register('currentPassword')}
@@ -96,8 +95,7 @@ export function ChangePasswordForm() {
           </Field>
           <Field label="New password" hint={<PasswordRules />} error={errors.newPassword?.message}>
             {(control) => (
-              <Input
-                type="password"
+              <PasswordInput
                 autoComplete="new-password"
                 {...control}
                 {...register('newPassword')}
@@ -106,8 +104,7 @@ export function ChangePasswordForm() {
           </Field>
           <Field label="Confirm new password" error={errors.confirmPassword?.message}>
             {(control) => (
-              <Input
-                type="password"
+              <PasswordInput
                 autoComplete="new-password"
                 {...control}
                 {...register('confirmPassword')}

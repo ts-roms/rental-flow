@@ -21,7 +21,7 @@ import { SessionGate, ShellSkeleton } from './session-gate';
 import { ShellFrame } from './shell-frame';
 import { SubscriptionBanner } from './subscription-banner';
 import { activeMemberships } from './tenant-switcher';
-import { UpgradeCard } from './upgrade-card';
+import { BILLING_HREF, UpgradeCard } from './upgrade-card';
 
 export const PROFILE_HREF = '/app/profile';
 export const HELP_HREF = '/app/help';
@@ -49,9 +49,20 @@ function useNavItems(session: AuthContext): NavItem[] {
   });
   if (!session.tenant) return [];
   const open = waiting.data?.open;
-  return visibleNavItems(NAV_ITEMS, session).map((item) =>
-    item.href === REQUESTS_HREF && open ? { ...item, badge: open } : item,
-  );
+  const onPremises = session.deployment.mode === 'onprem';
+  return visibleNavItems(NAV_ITEMS, session).map((item) => {
+    if (item.href === REQUESTS_HREF && open) return { ...item, badge: open };
+    // No subscription to bill on a self-hosted installation: the page shows
+    // what the licence allows instead.
+    if (item.href === BILLING_HREF && onPremises) {
+      return {
+        ...item,
+        label: 'Licence & usage',
+        description: 'What this installation is licensed for, and how much of it is used.',
+      };
+    }
+    return item;
+  });
 }
 
 function BusinessApp({ session, children }: { session: AuthContext; children: ReactNode }) {
@@ -93,7 +104,11 @@ function BusinessApp({ session, children }: { session: AuthContext; children: Re
       // Messages belong to a person's work in one business.
       tools={session.tenant && session.permissions.includes('tenant.read') && <NotificationBell />}
       context={<BusinessChip session={session} switchBusiness={hasChoice} />}
-      promo={session.tenant && can('billing.manage') && <UpgradeCard />}
+      promo={
+        session.tenant &&
+        session.deployment.mode === 'cloud' &&
+        can('billing.manage') && <UpgradeCard />
+      }
       accountLinks={ACCOUNT_LINKS}
       switchBusiness={hasChoice}
     >

@@ -63,7 +63,7 @@ export function Dialog({
       }}
       onClick={onBackdropClick}
       className={cn(
-        'm-auto w-[calc(100%-2rem)] rounded-xl border border-border bg-card p-0 text-card-foreground shadow-raised backdrop:bg-slate-950/50 backdrop:backdrop-blur-[2px]',
+        'm-auto w-[calc(100%-2rem)] rounded-xl border border-border bg-card p-0 text-card-foreground shadow-raised backdrop:bg-slate-950/50 backdrop:backdrop-blur-[2px] open:animate-pop open:backdrop:animate-fade-in',
         SIZES[size],
       )}
     >

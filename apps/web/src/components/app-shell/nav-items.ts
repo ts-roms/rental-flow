@@ -161,6 +161,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Maintenance',
     icon: Wrench,
     permission: 'maintenance.read',
+    feature: 'maintenance',
     section: 'Catalog',
     description:
       'Problems reported with units, the work planned to fix and look after them, and what it costs.',
@@ -209,11 +210,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
       'Bookings, rentals, how much each product is used, maintenance, customers and money over any period, with files to download.',
   },
 
+  // Setup and Business are for whoever runs the business. Each page asks for
+  // the permission to change what it shows, which only Owner and Administrator
+  // hold unless a business gives it to another role. Day-to-day roles keep the
+  // read permissions the rest of the app needs (prices, branches, agreements).
   {
     href: '/app/pricing',
     label: 'Pricing',
     icon: Tags,
-    permission: 'pricing.read',
+    permission: 'pricing.manage',
     section: 'Setup',
     description:
       'Work out what a rental costs, and set the rules, extras, and discount codes that shape the price.',
@@ -222,7 +227,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/app/rental-rules',
     label: 'Rental rules',
     icon: ClipboardList,
-    permission: 'pricing.read',
+    permission: 'pricing.manage',
     section: 'Setup',
     description: 'How long things can be rented, how far ahead, deposits, late fees, and refunds.',
   },
@@ -230,15 +235,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/app/agreement-wording',
     label: 'Agreement wording',
     icon: FileText,
-    permission: 'rentals.read',
+    permission: 'contracts.manage',
     section: 'Setup',
     description: 'The text every rental agreement is written from.',
   },
   {
     href: '/app/storefront',
     label: 'Public site',
+    feature: 'public_site',
     icon: Globe,
-    permission: 'settings.read',
+    permission: 'settings.manage',
     section: 'Setup',
     description:
       'The website where customers see what you rent out, book, and follow their bookings.',
@@ -247,7 +253,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/app/notification-settings',
     label: 'Notification settings',
     icon: BellRing,
-    permission: 'notifications.read',
+    permission: 'notifications.manage',
     section: 'Setup',
     description:
       'Which emails, text messages and in-app messages the business sends, and what was sent.',
@@ -257,7 +263,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/app/settings',
     label: 'Settings',
     icon: Settings,
-    permission: 'settings.read',
+    permission: 'settings.manage',
     section: 'Business',
     description: 'Your business profile, regional and tax settings, opening hours, and policies.',
   },
@@ -265,7 +271,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/app/branches',
     label: 'Branches',
     icon: Store,
-    permission: 'branches.read',
+    permission: 'branches.manage',
     section: 'Business',
     description: 'The locations your business operates from.',
   },
@@ -273,7 +279,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/app/team',
     label: 'Team',
     icon: Users,
-    permission: 'members.read',
+    permission: 'members.update',
     section: 'Business',
     description: 'The people who work in this business, and invitations to join it.',
   },
@@ -281,7 +287,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/app/roles',
     label: 'Roles',
     icon: UserCog,
-    permission: 'roles.read',
+    permission: 'roles.manage',
     section: 'Business',
     description: 'Roles decide what each member of the team can see and do.',
   },

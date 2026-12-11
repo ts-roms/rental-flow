@@ -59,15 +59,22 @@ const headerSafe = (fileName: string): string =>
 @Injectable()
 export class StorageService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(StorageService.name);
+  /** Talks to the store: reads, writes, deletes. */
   private readonly client: S3Client;
+  /**
+   * Signs the links browsers use. The host is part of a signature, so links
+   * are signed for the public address even when the API reaches the store by
+   * another one. It never sends a request.
+   */
+  private readonly signer: S3Client;
   private readonly bucket: string;
   private readonly ttlSeconds: number;
 
   constructor(@Inject(ENV) private readonly env: ApiEnv) {
     this.bucket = env.S3_BUCKET;
     this.ttlSeconds = env.STORAGE_URL_TTL_SECONDS;
-    this.client = new S3Client({
-      endpoint: env.S3_ENDPOINT,
+    const options = (endpoint: string) => ({
+      endpoint,
       region: env.S3_REGION,
       forcePathStyle: env.S3_FORCE_PATH_STYLE,
       credentials: {
@@ -76,9 +83,13 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
       },
       // Checksums are sent only where the API requires them, so a signed
       // upload link works with a plain PUT from a browser.
-      requestChecksumCalculation: 'WHEN_REQUIRED',
-      responseChecksumValidation: 'WHEN_REQUIRED',
+      requestChecksumCalculation: 'WHEN_REQUIRED' as const,
+      responseChecksumValidation: 'WHEN_REQUIRED' as const,
     });
+    this.signer = new S3Client(options(env.S3_ENDPOINT));
+    this.client = env.S3_INTERNAL_ENDPOINT
+      ? new S3Client(options(env.S3_INTERNAL_ENDPOINT))
+      : this.signer;
   }
 
   /**
@@ -130,6 +141,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
 
   onModuleDestroy(): void {
     this.client.destroy();
+    if (this.signer !== this.client) this.signer.destroy();
   }
 
   private unavailable(): AppException {
@@ -161,7 +173,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
   /** A link that accepts one upload of exactly this type and size. */
   async signUpload(key: string, mimeType: string, sizeBytes: number): Promise<SignedUpload> {
     const url = await getSignedUrl(
-      this.client,
+      this.signer,
       new PutObjectCommand({
         Bucket: this.bucket,
         Key: key,
@@ -180,7 +192,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
   /** A link that downloads the file under its own name, for a short time. */
   async signDownload(key: string, fileName: string, mimeType: string): Promise<SignedDownload> {
     const url = await getSignedUrl(
-      this.client,
+      this.signer,
       new GetObjectCommand({
         Bucket: this.bucket,
         Key: key,
@@ -198,7 +210,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
    */
   async signView(key: string, mimeType: string): Promise<SignedDownload> {
     const url = await getSignedUrl(
-      this.client,
+      this.signer,
       new GetObjectCommand({
         Bucket: this.bucket,
         Key: key,

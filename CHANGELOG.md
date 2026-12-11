@@ -4,6 +4,63 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Railway deployment, prepared (2026-12-11)
+
+- `.railway/railway.ts` describes the whole project for `railway config plan` / `apply`: `edge` (Caddy, the one public address), `web`, `api`, `worker`, PostgreSQL, Redis and a file bucket. No secret is in the file; Railway generates the database role passwords and signing secrets.
+- `infrastructure/railway/`: a Dockerfile that builds the three services (chosen by `RENTFLOW_SERVICE`), the api's pre-deploy step (`predeploy.sh`: create the database roles on a managed PostgreSQL, migrate, seed reference data) and the edge proxy. Guide: `docs/deployment/railway.md`. Nothing has been deployed.
+- `railway` added as a root dev dependency (the SDK the project file imports).
+
+### Fixed — Web images and the site address (2026-12-11)
+
+- The web image now includes `apps/web/public` (icons, share image, manifest), which a standalone build leaves out.
+- The site address used in canonical links, share images, `robots.txt` and the sitemap is read from `APP_URL` when a request is served, not when the image is built, so one image is correct at any address.
+
+### Added — On-premises deployment and licensing (2026-12-11)
+
+- `DEPLOYMENT_MODE` (`cloud`, the default, or `onprem`). On-premises is one business on its own server: registering a business, plans, invoices, trials and plan changes answer `404 NOT_AVAILABLE_ON_PREMISES`, the billing job is not scheduled, `/` and `/register` lead to sign-in. With the setting left out nothing changes.
+- Licences for on-premises installations: a signed file (Ed25519, checked offline) carrying the customer, expiry, grace days, features and limits. New package `packages/licensing` verifies them and holds the supplier's tool (`licence keygen | issue | inspect`). The licence feeds the existing checks through one entitlement source (`packages/database/src/saas/entitlements.ts`), so `@RequireFeature`, the limits and the read-only guard are unchanged code. Warnings start 30 days before expiry; after expiry everything works for the grace period (14 days unless the licence says otherwise), then the business is read-only. A new installation is read-only until a licence is installed. Setting the server's clock back does not revive a licence.
+- `GET`/`POST /api/v1/platform/licence` (platform administrator, on-premises only), `GET /api/v1/deployment` (public: the mode), and `deployment` in `GET /auth/me`.
+- Screens: the administrator's Licence page (status, what is allowed and used, upload or paste a licence); on-premises the administrator sees only Licence and Audit log, the business's Billing page becomes "Licence & usage", and banners tell staff and the administrator when the licence is close to expiry, in its grace period, expired or missing.
+- Install package in `infrastructure/onprem`: a Compose file (proxy with TLS, web, API, worker, migration job, PostgreSQL, Redis, file storage) on one address, an env template, `install.sh` (secrets, migrations, reference data, the business, its owner, the administrator, the licence), `upgrade.sh`, `backup.sh`, `restore.sh`, `status.sh`, and `build-bundle.sh` for the supplier. Server commands `create-business` and `install-licence` in the API.
+- One set of images serves every customer: the web image can be built with `NEXT_PUBLIC_API_URL=same-origin`, and the API takes `S3_INTERNAL_ENDPOINT` for its own calls to the file store while links are signed for the public address.
+- **No production signing key exists yet.** `PRODUCTION_PUBLIC_KEYS` in `packages/licensing/src/keys.ts` is empty, so a production build accepts no licence and `build-bundle.sh` refuses to build until the supplier creates a key and adds its public half. The committed development key is trusted only in development and test.
+- Docs: `docs/deployment/on-premises.md`, `docs/modules/licensing.md`.
+
+### Added — Icons, share image and search-engine basics (2026-12-11)
+
+- Brand assets in `apps/web/public`: `favicon.ico`, PNG icons (32, 192, 512, maskable, Apple), the share image `og.png` and `site.webmanifest`, all drawn by `infrastructure/scripts/make-brand-assets.py` from the mark in the header.
+- RentFlow's own pages: a site address for metadata (`APP_URL`), Open Graph and Twitter cards, theme colours, a canonical address and schema.org data on the landing page, `/robots.txt` (staff app, platform admin and sign-in helper pages kept out) and `/sitemap.xml`.
+- Each business's public site: its own `robots.txt` and `sitemap.xml` (home, catalogue and every visible product; at the root of its own domain), schema.org `LocalBusiness` on the home page and `Product` with rental prices on product pages, and the business's logo as the tab icon when it has one. On a custom domain RentFlow's icons are served for a business without a logo.
+
+### Fixed — CI started tasks without the job's settings (2026-12-11)
+
+- The checks job passes its settings as environment variables, which Turborepo hid from `pnpm db:seed` (`DATABASE_PLATFORM_URL is not set`). The job now sets `TURBO_ENV_MODE: loose`.
+
+### Added — Loading screens and motion (2026-12-11)
+
+- Each area (staff app, platform admin, public site, sign-in pages) has a route loading screen shaped like the page that is coming, and every `Suspense` boundary has the same placeholder as its fallback (`components/page-skeleton.tsx`).
+- Placeholders shimmer instead of pulsing. Pages ease in when the address changes, dialogs, menus, the search results and the notifications panel pop in, and toasts slide up. The styles are in `globals.css`; people who ask their device for less motion get none of it except the spinner.
+
+### Changed — The public site is an Enterprise feature (2026-12-11)
+
+- New plan feature `public_site`. Without it a business's site address (and any custom domain) answers as if nothing were there, the customer portal with it, and the business cannot change the site's settings or pictures (`403 FEATURE_NOT_IN_PLAN`). The Public site page and menu entry say so.
+- Migration `20261211130000_public_site_feature` adds the key to the existing Enterprise plan only. **Businesses on every other plan lose their public site**, including those in a trial, which starts on Professional by default. `online_booking` on Basic and Professional has no effect until a plan also lists `public_site`. The platform administrator can add the feature to any plan.
+- The demo seed now puts Demo Rentals on Enterprise.
+
+### Changed — Setup and Business pages, password fields, calendar key (2026-12-11)
+
+- The Setup and Business pages (Pricing, Rental rules, Agreement wording, Public site, Notification settings, Settings, Branches, Team, Roles) now open only for people who can change what they show, which by default is Owner and Administrator. Day-to-day roles keep the read permissions the rest of the app needs. Branch manager and Rental manager no longer hold `contracts.manage` by default; `pnpm db:seed` applies that to built-in roles a business has not changed.
+- Every password field has a button that shows or hides what was typed.
+- The month calendar's status key moved to the top and filters: picking Pending, Confirmed or Checked out shows only those bookings.
+- Fixed the "Encountered a script tag" console error from the theme script on not-found pages, and the saved theme being lost on those pages.
+
+### Added — Editable built-in roles and more plan features (2026-12-11)
+
+- An owner or administrator (anyone holding `roles.manage`) can change what a built-in role may do: `PUT /roles/:id/permissions`, and `POST /roles/:id/reset` to put it back. Open on every plan. Owner, Administrator and Customer cannot be changed (`409 SYSTEM_ROLE`), managing owners can never be put into another role, and nobody can grant or take away more than they hold. A changed role is marked (`roles.customized_at`) and the catalogue sync on deploy leaves it alone, so it does not pick up permissions added to the template later. Renaming or deleting a built-in role is still refused; creating custom roles is still the `custom_roles` plan feature.
+- Four more plan features, checked by the API: `maintenance` (the whole maintenance module), `online_booking` (booking through the public site and portal; the catalogue stays visible), `pricing_rules` (creating and changing pricing rules and discount codes, and applying them to prices) and `notification_templates` (a business's own notification wording). Without a feature, what was set up earlier stays on record and readable but is not used: prices come from plain rates, notifications use the built-in wording, the site is browse-only.
+- Migration `20261211100000_role_editing_and_module_features` adds the new keys to the plans that exist: none to Starter, online booking and pricing rules to Basic, all four to every other plan. **Businesses on Starter lose those four modules; Basic loses maintenance and notification wording.** The platform administrator can change any plan's list.
+- The Roles, Maintenance, Pricing, Notification settings and Booking site screens say when something is outside the plan.
+
 ### Changed — Public booking site redesign (2026-12-11)
 
 - The customer-facing site of each business (`/<slug>` and custom domains) has a new look that matches the staff dashboard and the landing page: a sticky header with a real menu on phones, a footer with contact details, opening hours and branches, a hero that uses the business's banner when it has one, category tiles, new product cards, a category column and removable filter chips in the catalogue, a sticky booking panel on the product page, a two-column checkout, sign-in and register pages branded for the business, and a customer portal with side navigation. A business without a logo gets a tile with its initials; a product without a picture gets a tinted placeholder.

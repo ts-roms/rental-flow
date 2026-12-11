@@ -230,7 +230,7 @@ export function Branches() {
           )
         }
       />
-      <RequirePermission permission="branches.read">
+      <RequirePermission permission="branches.manage">
         <Card>
           <BranchesTable canManage={canManage} onOpen={setPanel} />
         </Card>

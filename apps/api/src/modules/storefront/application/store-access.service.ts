@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { planFeatures } from '@rentflow/database';
+import { entitledFeatures, entitledStatus } from '@rentflow/database';
 import {
   StorefrontErrorCodes,
   USABLE_SUBSCRIPTION_STATUSES,
@@ -82,8 +82,13 @@ export class StoreAccess {
     if (!tenant || tenant.status !== 'ACTIVE' || !tenant.businessSettings?.storefrontEnabled) {
       throw storeNotFound();
     }
-    const status = tenant.subscription?.status ?? null;
+    // The plan decides, or on-premises the licence: see entitlements.ts.
+    const status = tenant.subscription ? entitledStatus(tenant.subscription.status) : null;
     const usable = status !== null && USABLE_SUBSCRIPTION_STATUSES.includes(status);
+    const features = tenant.subscription ? entitledFeatures(tenant.subscription.plan) : [];
+    // The site is a plan feature. Without it the address answers as if nothing
+    // were there, exactly as when the business switches the site off.
+    if (!features.includes('public_site')) throw storeNotFound();
     return {
       id: tenant.id,
       slug: tenant.slug,
@@ -91,8 +96,13 @@ export class StoreAccess {
       currency: tenant.currency,
       timezone: tenant.timezone,
       subscriptionStatus: status,
-      features: tenant.subscription ? planFeatures(tenant.subscription.plan) : [],
-      canBook: usable && tenant.businessSettings.onlineBookingEnabled,
+      features,
+      // Booking online needs all three: a usable subscription, a plan that
+      // includes it, and the business having it switched on.
+      canBook:
+        usable &&
+        features.includes('online_booking') &&
+        tenant.businessSettings.onlineBookingEnabled,
       onlineHoldMinutes: tenant.businessSettings.onlineHoldMinutes,
     };
   }
@@ -119,7 +129,8 @@ export class StoreAccess {
     if (!row?.verifiedAt || row.tenant.status !== 'ACTIVE') return null;
     if (!row.tenant.businessSettings?.storefrontEnabled) return null;
     // A plan change takes the domain away without deleting the record.
-    const features = row.tenant.subscription ? planFeatures(row.tenant.subscription.plan) : [];
+    const features = row.tenant.subscription ? entitledFeatures(row.tenant.subscription.plan) : [];
+    if (!features.includes('public_site')) return null;
     return features.includes('custom_domain') ? row.tenant.slug : null;
   }
 
