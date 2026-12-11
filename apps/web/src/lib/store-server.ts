@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { cache } from 'react';
 import { API_URL } from '@/lib/api';
+import { APP_URL } from '@/lib/site';
 import { storeHref, storeImageUrl } from '@/lib/store';
 import { STORE_DOMAIN_HEADER } from '@/lib/store-domain';
 
@@ -74,10 +75,25 @@ export interface StoreRequest {
   appUrl: string;
 }
 
+/** The most products a store's sitemap lists: ten calls of a hundred. */
+const SITEMAP_PAGES = 10;
+
+/** The address part of every visible product, for the sitemap. Null when the API could not say. */
+export async function getStoreProductSlugs(slug: string): Promise<string[] | null> {
+  const slugs: string[] = [];
+  for (let page = 1; page <= SITEMAP_PAGES; page += 1) {
+    const result = await lookup(() => serverApi.store(slug).products({ page, pageSize: 100 }));
+    if (result.state !== 'found') return page === 1 ? null : slugs;
+    slugs.push(...result.value.items.map((product) => product.slug));
+    if (page >= result.value.pagination.totalPages) break;
+  }
+  return slugs;
+}
+
 /** How this request reached the store, as the proxy reported it. */
 export async function storeRequest(): Promise<StoreRequest> {
   const list = await headers();
-  const appUrl = (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+  const appUrl = APP_URL;
   const host = list.get('host');
   const customDomain = list.get(STORE_DOMAIN_HEADER) === '1' && Boolean(host);
   return { customDomain, appUrl, origin: customDomain ? `https://${host}` : appUrl };
@@ -121,6 +137,10 @@ export async function storeMetadata(
     title: page.title,
     description,
     robots,
+    applicationName: store.name,
+    // The browser tab shows the business's own logo when it has one.
+    icons: store.logoPath ? { icon: storeImageUrl(store.logoPath) } : undefined,
+    twitter: { card: image ? 'summary_large_image' : 'summary' },
     alternates: page.noindex ? undefined : { canonical },
     openGraph: {
       type: 'website',
@@ -130,5 +150,69 @@ export async function storeMetadata(
       url: canonical,
       images: image ? [{ url: storeImageUrl(image) }] : undefined,
     },
+  };
+}
+
+/** A page of the store as a full address, for sitemaps and structured data. */
+export function storeUrl(slug: string, path: string, request: StoreRequest): string {
+  const href = storeHref(slug, path, request.customDomain);
+  return `${request.origin}${href === '/' ? '' : href}` || request.origin;
+}
+
+/** The business itself, as schema.org describes one. */
+export function storeStructuredData(store: StoreInfo, url: string): Record<string, unknown> {
+  const image = store.bannerPath ?? store.logoPath;
+  const hasAddress = Boolean(store.addressLine || store.city || store.province);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    name: store.name,
+    url,
+    description: clip(store.tagline) ?? clip(store.about, 300),
+    image: image ? storeImageUrl(image) : undefined,
+    logo: store.logoPath ? storeImageUrl(store.logoPath) : undefined,
+    telephone: store.contactPhone || undefined,
+    email: store.contactEmail || undefined,
+    address: hasAddress
+      ? {
+          '@type': 'PostalAddress',
+          streetAddress: store.addressLine || undefined,
+          addressLocality: store.city || undefined,
+          addressRegion: store.province || undefined,
+        }
+      : undefined,
+  };
+}
+
+/** One product, with what it costs to rent per unit of time. */
+export function productStructuredData(
+  store: StoreInfo,
+  product: StoreProductDetail,
+  url: string,
+): Record<string, unknown> {
+  const images = product.images.map((image) => storeImageUrl(image.path));
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    url,
+    description: clip(product.description, 500) ?? clip(product.summary),
+    category: product.category.name,
+    image: images.length > 0 ? images : undefined,
+    brand: { '@type': 'Organization', name: store.name },
+    offers:
+      product.prices.length > 0
+        ? product.prices.map((price) => ({
+            '@type': 'Offer',
+            url,
+            businessFunction: 'http://purl.org/goodrelations/v1#LeaseOut',
+            priceSpecification: {
+              '@type': 'UnitPriceSpecification',
+              price: price.amount,
+              priceCurrency: store.currency,
+              unitText: price.unit.toLowerCase(),
+            },
+          }))
+        : undefined,
   };
 }

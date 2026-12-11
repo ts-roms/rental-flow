@@ -103,6 +103,8 @@ export async function proxy(request: NextRequest) {
   if (slug === null) return plain(404, 'There is no site at this address.');
 
   const { pathname, search } = request.nextUrl;
+  // RentFlow's own icons, for a business that has not uploaded a logo.
+  if (pathname === '/favicon.ico' || pathname.startsWith('/icons/')) return NextResponse.next();
   // An address copied from the RentFlow site still carries the prefix: drop it.
   if (pathname === `/${slug}` || pathname.startsWith(`/${slug}/`)) {
     const inner = pathname.slice(slug.length + 1) || '/';

@@ -4,6 +4,16 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Icons, share image and search-engine basics (2026-12-11)
+
+- Brand assets in `apps/web/public`: `favicon.ico`, PNG icons (32, 192, 512, maskable, Apple), the share image `og.png` and `site.webmanifest`, all drawn by `infrastructure/scripts/make-brand-assets.py` from the mark in the header.
+- RentFlow's own pages: a site address for metadata (`APP_URL`), Open Graph and Twitter cards, theme colours, a canonical address and schema.org data on the landing page, `/robots.txt` (staff app, platform admin and sign-in helper pages kept out) and `/sitemap.xml`.
+- Each business's public site: its own `robots.txt` and `sitemap.xml` (home, catalogue and every visible product; at the root of its own domain), schema.org `LocalBusiness` on the home page and `Product` with rental prices on product pages, and the business's logo as the tab icon when it has one. On a custom domain RentFlow's icons are served for a business without a logo.
+
+### Fixed — CI started tasks without the job's settings (2026-12-11)
+
+- The checks job passes its settings as environment variables, which Turborepo hid from `pnpm db:seed` (`DATABASE_PLATFORM_URL is not set`). The job now sets `TURBO_ENV_MODE: loose`.
+
 ### Added — Loading screens and motion (2026-12-11)
 
 - Each area (staff app, platform admin, public site, sign-in pages) has a route loading screen shaped like the page that is coming, and every `Suspense` boundary has the same placeholder as its fallback (`components/page-skeleton.tsx`).

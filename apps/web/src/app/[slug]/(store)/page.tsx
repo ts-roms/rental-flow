@@ -1,6 +1,13 @@
 import type { Metadata } from 'next';
+import { JsonLd } from '@/components/json-ld';
 import { StoreHome } from '@/components/store/home';
-import { storeMetadata } from '@/lib/store-server';
+import {
+  getStoreInfo,
+  storeMetadata,
+  storeRequest,
+  storeStructuredData,
+  storeUrl,
+} from '@/lib/store-server';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -12,6 +19,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return page;
 }
 
-export default function StoreHomePage() {
-  return <StoreHome />;
+export default async function StoreHomePage({ params }: Props) {
+  const { slug } = await params;
+  const [info, request] = await Promise.all([getStoreInfo(slug), storeRequest()]);
+  return (
+    <>
+      {info.state === 'found' && (
+        <JsonLd data={storeStructuredData(info.value, storeUrl(slug, '/', request))} />
+      )}
+      <StoreHome />
+    </>
+  );
 }

@@ -2,7 +2,15 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { ProductDetail } from '@/components/store/product-detail';
-import { getStoreProduct, storeMetadata } from '@/lib/store-server';
+import { JsonLd } from '@/components/json-ld';
+import {
+  getStoreInfo,
+  getStoreProduct,
+  productStructuredData,
+  storeMetadata,
+  storeRequest,
+  storeUrl,
+} from '@/lib/store-server';
 import { StorePageSkeleton } from '@/components/page-skeleton';
 
 interface Props {
@@ -21,10 +29,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const { slug, productSlug } = await params;
   // A product that does not exist is a real 404. When the API cannot be asked, the browser tries.
-  if ((await getStoreProduct(slug, productSlug)).state === 'missing') notFound();
+  const [product, info, request] = await Promise.all([
+    getStoreProduct(slug, productSlug),
+    getStoreInfo(slug),
+    storeRequest(),
+  ]);
+  if (product.state === 'missing') notFound();
   return (
-    <Suspense fallback={<StorePageSkeleton />}>
-      <ProductDetail productSlug={productSlug} />
-    </Suspense>
+    <>
+      {product.state === 'found' && info.state === 'found' && (
+        <JsonLd
+          data={productStructuredData(
+            info.value,
+            product.value,
+            storeUrl(slug, `/products/${productSlug}`, request),
+          )}
+        />
+      )}
+      <Suspense fallback={<StorePageSkeleton />}>
+        <ProductDetail productSlug={productSlug} />
+      </Suspense>
+    </>
   );
 }
