@@ -4,6 +4,10 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed — Web health check on Railway (2026-12-11)
+
+- The web service answers `/healthz` for any host name. Railway's health check arrives as `healthcheck.railway.app`, which the custom-domain lookup answered with 404, so the first web deploy never became healthy. `.railway/railway.ts` now checks `/healthz`.
+
 ### Added — Railway deployment, prepared (2026-12-11)
 
 - `.railway/railway.ts` describes the whole project for `railway config plan` / `apply`: `edge` (Caddy, the one public address), `web`, `api`, `worker`, PostgreSQL, Redis and a file bucket. No secret is in the file; Railway generates the database role passwords and signing secrets.

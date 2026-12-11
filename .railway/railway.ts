@@ -105,7 +105,8 @@ export default defineRailway(() => {
   const web = service('web', {
     source,
     build: { builder: 'DOCKERFILE', dockerfilePath: DOCKERFILE },
-    healthcheck: '/',
+    // Answered whatever host name the check uses; "/" is not (see apps/web/src/proxy.ts).
+    healthcheck: '/healthz',
     healthcheckTimeout: 120,
     env: {
       RENTFLOW_SERVICE: 'web',

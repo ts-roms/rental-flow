@@ -93,6 +93,7 @@ These depend on Railway behaviour that could not be tried from here.
 - **Uploads from the browser.** Photos and documents go from the browser straight to the bucket with a short-lived signed link, which needs the bucket to accept cross-origin `PUT`, `GET` and `HEAD` from the site's address with `ETag` exposed. Railway's documentation does not say how a bucket's cross-origin rule is set. If an upload fails in the browser with a CORS error, set the rule with any S3 client (`PutBucketCors`) using the bucket's credentials.
 - **Visitor addresses.** Rate limits are per visitor address. The API trusts two proxies (`TRUST_PROXY=2`: Railway's and the edge). Sign in with a wrong password a few times from two networks: only the one that tried should be slowed down. If everyone is, the count is wrong for Railway's proxy chain.
 - **`RENTFLOW_SERVICE` as a build argument.** Railway passes service variables to the build. If a build fails at the last line of the Dockerfile with an empty stage name, the variable did not arrive.
+- **Health checks.** Railway calls each service under its own host name, `healthcheck.railway.app`. The web service answers `/healthz` for any host; other pages answer 404 to a host that is not the site's address or a verified custom domain.
 - **Private networking.** The edge reaches `web` and `api` by their private names. A 502 from the edge with healthy services means one of them is not listening on the private network.
 
 ## A domain of your own

@@ -69,7 +69,16 @@ function plain(status: number, message: string, headers: Record<string, string> 
   });
 }
 
+/**
+ * Answered before any host is looked at: a platform's health check calls the
+ * server under a host name of its own (Railway's is healthcheck.railway.app),
+ * which would otherwise be taken for a custom domain nobody has verified.
+ */
+const HEALTH_PATH = '/healthz';
+
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === HEALTH_PATH) return plain(200, 'ok');
+
   const own = ownHostname();
   const host = (request.headers.get('host') ?? '')
     .toLowerCase()
