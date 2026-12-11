@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { BillingOverview, InvoiceInfo, PlanInfo } from '@rentflow/types';
+import type { BillingOverview, InvoiceInfo, PlanInfo, PricingNotice } from '@rentflow/types';
 import { changePlanSchema, type ChangePlanInput } from '@rentflow/validation';
 import type { Principal } from '../../../common/http/request-context.js';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
@@ -30,6 +30,14 @@ export class PublicPlansController {
   @ApiOperation({ summary: 'The plans offered to new businesses, for the pricing page.' })
   list(): Promise<PlanInfo[]> {
     return this.billing.publicPlans();
+  }
+
+  @Get('notice')
+  @Public()
+  @RateLimit(PRICING)
+  @ApiOperation({ summary: 'Whether the plan prices shown are demo prices.' })
+  notice(): Promise<PricingNotice> {
+    return this.billing.pricingNotice();
   }
 }
 

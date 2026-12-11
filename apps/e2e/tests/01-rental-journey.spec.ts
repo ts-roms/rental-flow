@@ -111,6 +111,8 @@ test('01 registers a tenant', async () => {
     lastName: 'Owner',
     email: ownerEmail,
     password,
+    // What this business rents out: sets up that category and no other.
+    businessTypes: ['Dress and fashion'],
   });
   await expect(main(owner)).toContainText(`Welcome back, Olivia!`);
   await expect(main(owner)).toContainText(business);
@@ -242,6 +244,10 @@ test('05 configures roles: a custom role, given to the employee', async () => {
 
 test('06 creates a category', async () => {
   await owner.goto('/app/categories');
+  // Only the business type chosen at sign-up was set up.
+  await expect(main(owner)).toContainText('Dress and fashion');
+  await expect(main(owner)).not.toContainText('Cars and vehicles');
+  await expect(main(owner)).not.toContainText('Sports courts');
   await owner.getByRole('button', { name: 'New category' }).click();
   const dialog = await openDialog(owner, 'New category');
   await dialog.getByLabel('Name', { exact: true }).fill(CATEGORY);

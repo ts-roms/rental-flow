@@ -4,6 +4,36 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Unpaid trials are removed for good after 30 days archived (2026-12-11)
+
+- A business archived after an unpaid trial is **deleted permanently** once it has stayed archived for **Remove archived unpaid trials after (days)** (Admin → Settings, default 30): every record, its stored files, and the sign-ins of people who belonged to nothing else, so the same email can register again. A business that ever paid a subscription invoice is never removed.
+- The database does it, in one routine: `purge_unpaid_trial_tenant` (migration `20261211170000_purge_unpaid_trials`). It checks for itself that the business qualifies, is callable by the platform role only, and writes one line to `tenant_purges`. The never-delete triggers on payments, refunds, the ledger, movements and audit history now let a row go only when its business has such a line; for every other business they refuse as before, and no runtime role can write that line.
+- Files are queued in `storage_deletions`; the API deletes them (every ten minutes, and straight after a cycle run from Admin).
+- The billing cycle runs it as step 5 and reports `trialsPurged`.
+
+### Changed — An unpaid trial is locked, then archived (2026-12-11)
+
+- When a free trial ends on a priced plan, the first invoice is issued and the business is **locked** (read-only) until it is paid, instead of carrying on as active. Paying the invoice unlocks it. A plan priced by agreement still becomes active.
+- A trial still unpaid after **Archive unpaid trials after (days)** (Admin → Settings, default 1) is **archived**: nobody can sign in, and nothing is deleted. The billing cycle does this (step 4) and records `tenant.archived` with the reason.
+- Administrators can **restore** an archived business (`POST /platform/tenants/:id/restore`, a Restore button on the tenant page). A restored unpaid trial gets its days again before the cycle archives it.
+- The business is told when the trial lock starts, with the number of days before archiving. No message is sent when it is archived.
+
+### Added — Business types limited by plan, and demo-price labels (2026-12-11)
+
+- **One business type at sign-up, more by plan.** Step 2 of sign-up is a set of cards; choosing one replaces the other, and the API refuses more than one. Each plan has a new limit, **Business types** (Starter 1, Basic 2, Professional 5, Enterprise unlimited; editable under Admin → Plans). It counts categories made from a template; categories a business writes itself are not counted. `POST /categories/from-template` answers `PLAN_LIMIT_REACHED` past the limit, under the same lock as the other limits. `GET /categories/business-type-allowance` feeds the Add-from-template dialog, which shows what is used and links to Billing when full. A change of plan is not blocked by business types already in use.
+- Migration `20261211150000_business_type_limit` adds `subscription_plans.max_business_types` and `rental_categories.template_key`; the seed marks categories that were made from a template before this.
+- Licences carry `maxBusinessTypes` (`--max-business-types`); a licence issued before this reads as unlimited.
+- **Demo prices.** A platform setting, on by default, marks plan prices as demo prices on the pricing page and on each business's Billing page. Switch it off under Admin → Settings once prices are final. `GET /public/plans/notice` tells the pages.
+
+### Changed — Sign-up in three steps (2026-12-11)
+
+- Creating a business account is now three steps: business name, business type, your details. Each step is checked before the next opens, Back keeps what was entered, and an answer the server refuses (an email already in use) reopens the step that holds it.
+
+### Added — Business types at sign-up (2026-12-11)
+
+- The sign-up form asks what the business rents out. Each type chosen sets up that ready-made category and its details; nothing else is created, so a boutique does not start with vehicle or court categories. Choosing none is allowed, and more can be added later from Categories → Add from template.
+- `GET /public/business-types` (no session, hosted service only) lists the choices; `POST /auth/register` accepts an optional `businessTypes` list and refuses a key that is not offered. The categories are created in the same transaction as the business.
+
 ### Fixed — Web health check on Railway (2026-12-11)
 
 - The web service answers `/healthz` for any host name. Railway's health check arrives as `healthcheck.railway.app`, which the custom-domain lookup answered with 404, so the first web deploy never became healthy. `.railway/railway.ts` now checks `/healthz`.

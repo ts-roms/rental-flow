@@ -7,6 +7,7 @@ import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { DemoPriceBadge, DemoPriceNotice, useDemoPrices } from '@/components/demo-price';
 import { formatLimit, formatMoney } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -30,6 +31,7 @@ function includedIn(plan: PlanInfo): string[] {
     `${formatLimit(limits.maxUsers)} ${limits.maxUsers === 1 ? 'user' : 'users'}`,
     `${formatLimit(limits.maxBranches)} ${limits.maxBranches === 1 ? 'branch' : 'branches'}`,
     `${formatLimit(limits.maxBookingsPerMonth)} bookings a month`,
+    `${formatLimit(limits.maxBusinessTypes)} ${limits.maxBusinessTypes === 1 ? 'business type' : 'business types'}`,
     storage(limits.maxStorageMb),
     ...plan.features.map((feature) => FEATURES[feature]),
   ];
@@ -45,6 +47,7 @@ function PlanCard({
   featured: boolean;
 }) {
   const price = interval === 'annual' ? plan.annualPrice : plan.monthlyPrice;
+  const demo = useDemoPrices();
   // A plan priced by agreement has no trial to start from this page.
   const trial = plan.trialDays > 0 && plan.monthlyPrice !== null;
   return (
@@ -65,7 +68,7 @@ function PlanCard({
         </div>
         <p className="min-h-10 text-sm text-muted-foreground">{plan.description}</p>
       </div>
-      <p className="flex items-baseline gap-1.5">
+      <p className="flex flex-wrap items-baseline gap-x-1.5 gap-y-2">
         {price === null ? (
           <span className="text-3xl font-bold tracking-tight">Custom pricing</span>
         ) : (
@@ -76,6 +79,11 @@ function PlanCard({
             <span className="text-sm text-muted-foreground">
               {interval === 'annual' ? 'a year' : 'a month'}
             </span>
+            {demo && (
+              <span className="basis-full">
+                <DemoPriceBadge />
+              </span>
+            )}
           </>
         )}
       </p>
@@ -160,6 +168,7 @@ export function Pricing() {
           onChange={setInterval}
         />
       )}
+      <DemoPriceNotice className="w-full text-center" />
       <ul
         className={cn(
           'grid w-full gap-5 md:grid-cols-2',

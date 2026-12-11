@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  BusinessTypeAllowance,
+  BusinessTypeInfo,
   CategoryDetail,
   CategoryInfo,
   CategorySettings,
@@ -15,6 +17,7 @@ import {
 } from '@rentflow/validation';
 import { TenantDb, type TenantTx } from '../../../common/database/tenant-db.service.js';
 import { AuditService } from '../../audit/application/audit.service.js';
+import { EntitlementsService } from '../../entitlements/entitlements.service.js';
 import {
   asJson,
   conflict,
@@ -24,6 +27,7 @@ import {
   notFound,
   uniqueSlug,
 } from './catalog.support.js';
+import { createCategoryFromTemplate, findCategoryTemplate } from './apply-category-template.js';
 import { CATEGORY_TEMPLATES } from './category-templates.js';
 
 const MAX_ATTRIBUTES_PER_CATEGORY = 60;
@@ -72,6 +76,7 @@ export class CategoriesService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   list(): Promise<CategoryInfo[]> {
@@ -131,41 +136,25 @@ export class CategoriesService {
     });
   }
 
+  /** What a new business can pick at sign-up: the templates, without their detail. */
+  businessTypes(): BusinessTypeInfo[] {
+    return CATEGORY_TEMPLATES.map(({ key, name, description }) => ({ key, name, description }));
+  }
+
+  /** How many business types the business has used of what its plan allows. */
+  businessTypeAllowance(): Promise<BusinessTypeAllowance> {
+    return this.tenantDb.run(async (tx, tenantId) => {
+      const { limits, usage } = await this.entitlements.current(tx, tenantId);
+      return { used: usage.businessTypes, limit: limits.maxBusinessTypes };
+    });
+  }
+
   createFromTemplate(input: CategoryFromTemplateInput): Promise<CategoryDetail> {
-    const template = CATEGORY_TEMPLATES.find((candidate) => candidate.key === input.templateKey);
+    const template = findCategoryTemplate(input.templateKey);
     if (!template) throw invalid('templateKey', 'That template does not exist');
     return this.tenantDb.run(async (tx, tenantId) => {
-      const row = await tx.rentalCategory.create({
-        data: {
-          tenantId,
-          slug: await this.freeSlug(tx, tenantId, template.name),
-          name: template.name,
-          description: template.description,
-          inventoryModel: template.inventoryModel,
-          settings: asJson({
-            inspectionRequired: template.inspectionRequired,
-            requiredDocuments: template.requiredDocuments,
-          } satisfies CategorySettings),
-        },
-      });
-      await tx.categoryAttribute.createMany({
-        data: template.attributes.map((attribute, index) => ({
-          tenantId,
-          categoryId: row.id,
-          key: attributeKeyFromLabel(attribute.label),
-          label: attribute.label,
-          dataType: attribute.dataType,
-          scope: attribute.scope,
-          isRequired: attribute.isRequired ?? false,
-          options: asJson(attribute.options ?? []),
-          validation: asJson({
-            ...(attribute.min !== undefined ? { min: attribute.min } : {}),
-            ...(attribute.max !== undefined ? { max: attribute.max } : {}),
-          }),
-          unit: attribute.unit ?? '',
-          sortOrder: index * 10,
-        })),
-      });
+      await this.entitlements.assertCanAddBusinessType(tx, tenantId);
+      const row = await createCategoryFromTemplate(tx, tenantId, template);
       await this.audit.record(tx, {
         action: 'category.created',
         entityType: 'category',

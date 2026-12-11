@@ -121,25 +121,25 @@ Unversioned and outside `/api/v1`.
 
 Details in [authentication](authentication.md). Customers of a business sign in with the same `/auth/login`.
 
-| Method   | Path                        | Access  | Plan feature | Rate limit                              | Purpose                                                             |
-| -------- | --------------------------- | ------- | ------------ | --------------------------------------- | ------------------------------------------------------------------- |
-| `POST`   | `/auth/register`            | Public  | —            | 10/hour per IP                          | Create a business and its owner account, and sign in.               |
-| `POST`   | `/auth/login`               | Public  | —            | 30/5 min per IP; 10/15 min per IP+email | Sign in with email and password.                                    |
-| `POST`   | `/auth/refresh`             | Public  | —            | 120/min per IP                          | Exchange the refresh cookie for a new access token (rotation).      |
-| `POST`   | `/auth/logout`              | Public  | —            | —                                       | End the current session. Works even after the access token expired. |
-| `GET`    | `/auth/me`                  | Session | —            | —                                       | The signed-in user, current business, roles, and permissions.       |
-| `PATCH`  | `/auth/me`                  | Session | —            | 20/15 min per user                      | Change the name on your own account. Returns the updated session.   |
-| `POST`   | `/auth/switch-tenant`       | Session | —            | —                                       | Act in another business the user belongs to.                        |
-| `POST`   | `/auth/verify-email`        | Public  | —            | 30/15 min per IP                        | Confirm an email address with the emailed token.                    |
-| `POST`   | `/auth/resend-verification` | Session | —            | 3/15 min per user                       | Send the email-verification message again.                          |
-| `POST`   | `/auth/forgot-password`     | Public  | —            | 10/15 min per IP; 3/hour per IP+email   | Request a password-reset email. Always answers 204.                 |
-| `POST`   | `/auth/reset-password`      | Public  | —            | 20/15 min per IP                        | Set a new password with the emailed token. Ends every session.      |
-| `POST`   | `/auth/change-password`     | Session | —            | 10/15 min per user                      | Change the password. Ends every other session.                      |
-| `GET`    | `/auth/sessions`            | Session | —            | —                                       | Devices where the user is signed in.                                |
-| `DELETE` | `/auth/sessions`            | Session | —            | —                                       | Sign out every other device.                                        |
-| `DELETE` | `/auth/sessions/:id`        | Session | —            | —                                       | Sign out one device.                                                |
-| `GET`    | `/auth/invitations/:token`  | Public  | —            | 30/15 min per IP                        | What an invitation offers, before accepting it.                     |
-| `POST`   | `/auth/invitations/accept`  | Public  | —            | 20/15 min per IP                        | Accept an invitation and sign in.                                   |
+| Method   | Path                        | Access  | Plan feature | Rate limit                              | Purpose                                                                                                                                           |
+| -------- | --------------------------- | ------- | ------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/auth/register`            | Public  | —            | 10/hour per IP                          | Create a business and its owner account, and sign in. Optional `businessTypes` (keys from `GET /public/business-types`) sets up those categories. |
+| `POST`   | `/auth/login`               | Public  | —            | 30/5 min per IP; 10/15 min per IP+email | Sign in with email and password.                                                                                                                  |
+| `POST`   | `/auth/refresh`             | Public  | —            | 120/min per IP                          | Exchange the refresh cookie for a new access token (rotation).                                                                                    |
+| `POST`   | `/auth/logout`              | Public  | —            | —                                       | End the current session. Works even after the access token expired.                                                                               |
+| `GET`    | `/auth/me`                  | Session | —            | —                                       | The signed-in user, current business, roles, and permissions.                                                                                     |
+| `PATCH`  | `/auth/me`                  | Session | —            | 20/15 min per user                      | Change the name on your own account. Returns the updated session.                                                                                 |
+| `POST`   | `/auth/switch-tenant`       | Session | —            | —                                       | Act in another business the user belongs to.                                                                                                      |
+| `POST`   | `/auth/verify-email`        | Public  | —            | 30/15 min per IP                        | Confirm an email address with the emailed token.                                                                                                  |
+| `POST`   | `/auth/resend-verification` | Session | —            | 3/15 min per user                       | Send the email-verification message again.                                                                                                        |
+| `POST`   | `/auth/forgot-password`     | Public  | —            | 10/15 min per IP; 3/hour per IP+email   | Request a password-reset email. Always answers 204.                                                                                               |
+| `POST`   | `/auth/reset-password`      | Public  | —            | 20/15 min per IP                        | Set a new password with the emailed token. Ends every session.                                                                                    |
+| `POST`   | `/auth/change-password`     | Session | —            | 10/15 min per user                      | Change the password. Ends every other session.                                                                                                    |
+| `GET`    | `/auth/sessions`            | Session | —            | —                                       | Devices where the user is signed in.                                                                                                              |
+| `DELETE` | `/auth/sessions`            | Session | —            | —                                       | Sign out every other device.                                                                                                                      |
+| `DELETE` | `/auth/sessions/:id`        | Session | —            | —                                       | Sign out one device.                                                                                                                              |
+| `GET`    | `/auth/invitations/:token`  | Public  | —            | 30/15 min per IP                        | What an invitation offers, before accepting it.                                                                                                   |
+| `POST`   | `/auth/invitations/accept`  | Public  | —            | 20/15 min per IP                        | Accept an invitation and sign in.                                                                                                                 |
 
 ### Team, roles and audit log
 

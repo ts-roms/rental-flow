@@ -152,6 +152,9 @@ export function slugify(name: string): string {
 // Authentication
 // ---------------------------------------------------------------------------
 
+/** A new business starts with one business type; its plan decides how many more. */
+export const MAX_BUSINESS_TYPES_AT_SIGN_UP = 1;
+
 export const registerSchema = z
   .object({
     businessName: z.string().trim().min(2, 'Enter your business name').max(120),
@@ -159,6 +162,15 @@ export const registerSchema = z
     lastName: personName,
     email: emailSchema,
     password: passwordSchema,
+    /**
+     * What the business rents out: a key from the public list of business types.
+     * It sets up a ready-made category. None is fine. More can be added later,
+     * as far as the plan allows.
+     */
+    businessTypes: z
+      .array(z.string().trim().min(1).max(60))
+      .max(MAX_BUSINESS_TYPES_AT_SIGN_UP, 'Choose one business type')
+      .optional(),
   })
   .superRefine((data, ctx) => refinePasswordAgainstEmail(data, ctx, 'password'));
 export type RegisterInput = z.infer<typeof registerSchema>;

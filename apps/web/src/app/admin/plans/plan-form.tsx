@@ -34,6 +34,7 @@ const FIELDS = [
   'maxBranches',
   'maxStorageMb',
   'maxBookingsPerMonth',
+  'maxBusinessTypes',
   'features',
   'isPublic',
   'isActive',
@@ -45,6 +46,7 @@ const LIMITS = [
   { name: 'maxBranches', label: 'Branches' },
   { name: 'maxStorageMb', label: 'Storage (MB)' },
   { name: 'maxBookingsPerMonth', label: 'Bookings per month' },
+  { name: 'maxBusinessTypes', label: 'Business types' },
 ] as const;
 
 function defaults(plan: PlanInfo | undefined): FormValues {
@@ -60,6 +62,7 @@ function defaults(plan: PlanInfo | undefined): FormValues {
     maxBranches: plan?.limits.maxBranches ?? null,
     maxStorageMb: plan?.limits.maxStorageMb ?? null,
     maxBookingsPerMonth: plan?.limits.maxBookingsPerMonth ?? null,
+    maxBusinessTypes: plan?.limits.maxBusinessTypes ?? null,
     features: plan?.features ?? [],
     isPublic: plan?.isPublic ?? true,
     isActive: plan?.isActive ?? true,

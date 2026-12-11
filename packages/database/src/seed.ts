@@ -38,6 +38,23 @@ try {
   if (incomplete.length > 0) {
     process.stdout.write(`Completed defaults for ${incomplete.length} existing tenants.\n`);
   }
+
+  // Categories made from a template before categories remembered which one:
+  // the audit entry did. Counted towards the plan's business-type limit.
+  const marked = await prisma.$executeRaw`
+    UPDATE rental_categories AS c
+    SET template_key = a.metadata ->> 'template'
+    FROM audit_logs AS a
+    WHERE c.template_key IS NULL
+      AND a.tenant_id = c.tenant_id
+      AND a.entity_type = 'category'
+      AND a.action = 'category.created'
+      AND a.entity_id = c.id::text
+      AND jsonb_typeof(a.metadata) = 'object'
+      AND a.metadata ? 'template'`;
+  if (marked > 0) {
+    process.stdout.write(`Marked ${marked} existing categories with their business type.\n`);
+  }
 } finally {
   await prisma.$disconnect();
 }

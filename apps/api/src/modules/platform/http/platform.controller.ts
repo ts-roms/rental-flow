@@ -109,9 +109,16 @@ export class PlatformController {
 
   @Post('tenants/:id/archive')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Archive a business: permanent lockout, data kept.' })
+  @ApiOperation({ summary: 'Archive a business: locked out until restored, data kept.' })
   archive(@Param('id', id()) tenantId: string): Promise<PlatformTenantDetail> {
     return this.tenants.archive(tenantId);
+  }
+
+  @Post('tenants/:id/restore')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Bring an archived business back.' })
+  restore(@Param('id', id()) tenantId: string): Promise<PlatformTenantDetail> {
+    return this.tenants.restore(tenantId);
   }
 
   @Put('tenants/:id/subscription')

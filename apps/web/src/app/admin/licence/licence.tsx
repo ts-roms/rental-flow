@@ -145,6 +145,11 @@ function EntitlementsCard({ status }: { status: LicenceStatus }) {
             used={Math.ceil((usage?.storageBytes ?? 0) / (1024 * 1024))}
             limit={licence.limits.maxStorageMb}
           />
+          <UsageMeter
+            label="Business types"
+            used={usage?.businessTypes ?? 0}
+            limit={licence.limits.maxBusinessTypes}
+          />
         </div>
         <ul className="grid gap-2 text-sm sm:grid-cols-2">
           {FEATURE_KEYS.map((key) => {

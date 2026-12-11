@@ -26,6 +26,8 @@ Validation is one pure function, `validateAttributeValues` in `@rentflow/validat
 
 `GET /categories/templates` lists thirteen starting points (dress, car, motorcycle, sports court, sports facility, equipment, machinery, camera, venue, furniture, appliances, event equipment, construction tools). `POST /categories/from-template` creates an ordinary category with those attributes; the business can then change anything. Nothing in the engine depends on a template.
 
+The same templates are the business types offered on the sign-up form (`GET /public/business-types`, names and descriptions only). A new business chooses at most one and gets that category and no others; a business that chooses none starts with no categories. How many more it may add from templates is its plan's business-type limit (see `docs/modules/saas.md`).
+
 ## Three inventory models
 
 A product has exactly one, fixed once anything is stocked under it.

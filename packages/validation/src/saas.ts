@@ -172,6 +172,7 @@ export const planSchema = z.object({
   maxBranches: limit,
   maxStorageMb: allowance,
   maxBookingsPerMonth: allowance,
+  maxBusinessTypes: allowance,
   features: z
     .array(z.enum(FEATURE_KEYS as [FeatureKey, ...FeatureKey[]]))
     .refine((keys) => new Set(keys).size === keys.length, { message: 'Duplicate features' }),
@@ -237,6 +238,9 @@ export const platformSettingsSchema = z.object({
   invoiceDueDays: z.number().int().min(0).max(90),
   gracePeriodDays: z.number().int().min(0).max(90),
   taxRate: percentSchema,
+  trialArchiveDays: z.number().int().min(0).max(90),
+  trialPurgeDays: z.number().int().min(1).max(365),
+  demoPrices: z.boolean(),
 });
 export type PlatformSettingsInput = z.infer<typeof platformSettingsSchema>;
 

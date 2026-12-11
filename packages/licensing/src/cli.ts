@@ -7,7 +7,7 @@
  *   licence issue   --key <private key file> --kid <key id> --customer <name>
  *                   --expires <YYYY-MM-DD> [--edition <name>] [--features all|a,b,c]
  *                   [--max-users N] [--max-branches N] [--max-bookings N]
- *                   [--max-storage-mb N] [--grace-days N] [--starts <YYYY-MM-DD>]
+ *                   [--max-storage-mb N] [--max-business-types N] [--grace-days N] [--starts <YYYY-MM-DD>]
  *                   [--reference <text>] [--note <text>] [--out <licence file>]
  *   licence issue   --dev ...        sign with the committed development key
  *   licence inspect <licence file>   show what a licence says and whether this
@@ -89,6 +89,7 @@ function issue(args: string[]): void {
       'max-branches': { type: 'string' },
       'max-bookings': { type: 'string' },
       'max-storage-mb': { type: 'string' },
+      'max-business-types': { type: 'string' },
       note: { type: 'string' },
       out: { type: 'string' },
     },
@@ -148,6 +149,7 @@ function issue(args: string[]): void {
       maxBranches: count(values['max-branches'], 'max-branches'),
       maxBookingsPerMonth: count(values['max-bookings'], 'max-bookings'),
       maxStorageMb: count(values['max-storage-mb'], 'max-storage-mb'),
+      maxBusinessTypes: count(values['max-business-types'], 'max-business-types'),
     },
     ...(values.note ? { note: values.note } : {}),
   };
@@ -198,6 +200,7 @@ function inspect(args: string[]): void {
   out(`Branches       ${unlimited(licence.limits.maxBranches)}`);
   out(`Bookings/month ${unlimited(licence.limits.maxBookingsPerMonth)}`);
   out(`Storage (MB)   ${unlimited(licence.limits.maxStorageMb)}`);
+  out(`Business types ${unlimited(licence.limits.maxBusinessTypes)}`);
   out(`Features       ${licence.features.join(', ') || '(none)'}`);
   if (licence.note) out(`Note           ${licence.note}`);
 }

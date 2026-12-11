@@ -43,17 +43,19 @@ import { SubscriptionForm } from './subscription-form';
 
 const PARENTS = [{ href: '/admin/tenants', label: 'Tenants' }];
 
-type QuickAction = 'approve' | 'reactivate';
+type QuickAction = 'approve' | 'reactivate' | 'restore';
 type Panel = 'suspend' | 'archive' | 'subscription';
 
 const QUICK_SUCCESS: Record<QuickAction, string> = {
   approve: 'Business approved',
   reactivate: 'Business reactivated',
+  restore: 'Business restored',
 };
 
 const QUICK_FAILURE: Record<QuickAction, string> = {
   approve: 'Could not approve the business',
   reactivate: 'Could not reactivate the business',
+  restore: 'Could not restore the business',
 };
 
 /** Platform screens show dates in the administrator's own time zone. */
@@ -166,6 +168,12 @@ function TenantView({ tenant }: { tenant: PlatformTenantDetail }) {
               <Button disabled={quick.isPending} onClick={() => quick.mutate('reactivate')}>
                 {quick.isPending && <Spinner />}
                 Reactivate
+              </Button>
+            )}
+            {tenant.status === 'ARCHIVED' && (
+              <Button disabled={quick.isPending} onClick={() => quick.mutate('restore')}>
+                {quick.isPending && <Spinner />}
+                Restore
               </Button>
             )}
             {tenant.status !== 'ARCHIVED' && (
@@ -332,7 +340,7 @@ function TenantView({ tenant }: { tenant: PlatformTenantDetail }) {
         open={panel === 'archive'}
         destructive
         title="Archive this business?"
-        description={`${tenant.name} will be locked out permanently. Nobody will be able to sign in to it, and an archived business cannot be reactivated.`}
+        description={`${tenant.name} will be locked out and nobody will be able to sign in to it. Its data is kept, and an administrator can restore it later.`}
         confirmLabel="Archive business"
         pending={archive.isPending}
         error={archive.isError ? errorMessage(archive.error) : undefined}

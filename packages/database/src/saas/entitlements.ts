@@ -42,7 +42,13 @@ export function entitlementsAreLicensed(): boolean {
 export const NO_ENTITLEMENTS: EntitlementGrant = {
   usable: false,
   features: [],
-  limits: { maxUsers: 0, maxBranches: 0, maxStorageMb: 0, maxBookingsPerMonth: 0 },
+  limits: {
+    maxUsers: 0,
+    maxBranches: 0,
+    maxStorageMb: 0,
+    maxBookingsPerMonth: 0,
+    maxBusinessTypes: 0,
+  },
 };
 
 export function entitledFeatures(plan: Pick<SubscriptionPlan, 'features'>): FeatureKey[] {

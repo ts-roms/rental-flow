@@ -28,7 +28,13 @@ function payload(overrides: Partial<LicencePayload> = {}): LicencePayload {
     expiresAt: inDays(365),
     graceDays: 14,
     features: ['maintenance', 'custom_roles'],
-    limits: { maxUsers: 2, maxBranches: 2, maxStorageMb: null, maxBookingsPerMonth: null },
+    limits: {
+      maxUsers: 2,
+      maxBranches: 2,
+      maxStorageMb: null,
+      maxBookingsPerMonth: null,
+      maxBusinessTypes: null,
+    },
     ...overrides,
   };
 }
@@ -261,7 +267,13 @@ describe('on-premises mode: the licence decides', () => {
           reference: 'IT-1',
           edition: 'Test',
           features: ['custom_roles', 'maintenance'],
-          limits: { maxUsers: 2, maxBranches: 2, maxStorageMb: null, maxBookingsPerMonth: null },
+          limits: {
+            maxUsers: 2,
+            maxBranches: 2,
+            maxStorageMb: null,
+            maxBookingsPerMonth: null,
+            maxBusinessTypes: null,
+          },
         },
       });
       expect(current.usage).not.toBeNull();
@@ -355,7 +367,13 @@ describe('on-premises mode: the licence decides', () => {
 
     it('raises the limit when a larger licence is installed', async () => {
       const larger = issue({
-        limits: { maxUsers: 5, maxBranches: 3, maxStorageMb: null, maxBookingsPerMonth: null },
+        limits: {
+          maxUsers: 5,
+          maxBranches: 3,
+          maxStorageMb: null,
+          maxBookingsPerMonth: null,
+          maxBusinessTypes: null,
+        },
       });
       expect((await install(larger)).status).toBe(200);
       expect((await owner.post('/branches', branch('THIRD'))).status).toBe(201);

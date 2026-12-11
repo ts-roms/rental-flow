@@ -12,6 +12,8 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
+  BusinessTypeAllowance,
+  BusinessTypeInfo,
   CategoryDetail,
   CategoryInfo,
   CategoryTemplateInfo,
@@ -48,13 +50,38 @@ import type { Principal } from '../../../common/http/request-context.js';
 import { withMeta } from '../../../common/http/response-envelope.interceptor.js';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
 import {
+  CloudOnly,
   CurrentPrincipal,
+  Public,
   RateLimit,
   RequirePermissions,
 } from '../../../common/security/decorators.js';
 import { CategoriesService } from '../application/categories.service.js';
 import { ProductsTransferService } from '../application/products-transfer.service.js';
 import { ProductsService } from '../application/products.service.js';
+
+const BUSINESS_TYPES = {
+  name: 'public-business-types',
+  by: 'ip',
+  limit: 120,
+  windowSeconds: 60,
+} as const;
+
+/** For the sign-up form, before anyone has an account. Sign-up exists only on the hosted service. */
+@ApiTags('Public site')
+@CloudOnly()
+@Controller('public/business-types')
+export class PublicBusinessTypesController {
+  constructor(private readonly categories: CategoriesService) {}
+
+  @Get()
+  @Public()
+  @RateLimit(BUSINESS_TYPES)
+  @ApiOperation({ summary: 'The kinds of rental business a new business can choose from.' })
+  list(): BusinessTypeInfo[] {
+    return this.categories.businessTypes();
+  }
+}
 
 const id = () => new ZodValidationPipe(idParamSchema);
 const body = <S extends ZodType>(schema: S) => new ZodValidationPipe(schema);
@@ -76,6 +103,13 @@ export class CategoriesController {
   @ApiOperation({ summary: 'Ready-made categories that can be added in one step.' })
   templates(): CategoryTemplateInfo[] {
     return this.categories.templates();
+  }
+
+  @Get('business-type-allowance')
+  @RequirePermissions('catalog.read')
+  @ApiOperation({ summary: 'How many business types are in use and how many the plan allows.' })
+  businessTypeAllowance(): Promise<BusinessTypeAllowance> {
+    return this.categories.businessTypeAllowance();
   }
 
   @Post()

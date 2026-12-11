@@ -35,6 +35,11 @@ export function UsageCard({
           used={Math.ceil(overview.usage.storageBytes / (1024 * 1024))}
           limit={overview.limits.maxStorageMb}
         />
+        <UsageMeter
+          label="Business types"
+          used={overview.usage.businessTypes}
+          limit={overview.limits.maxBusinessTypes}
+        />
       </CardContent>
     </Card>
   );

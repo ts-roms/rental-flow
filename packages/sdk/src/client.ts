@@ -13,6 +13,8 @@ import type {
   AvailabilityInfo,
   BillingCycleResult,
   BillingOverview,
+  BusinessTypeAllowance,
+  BusinessTypeInfo,
   BlackoutInfo,
   BlockInfo,
   BookingDetail,
@@ -38,6 +40,7 @@ import type {
   PaginationMeta,
   PermissionInfo,
   PlanInfo,
+  PricingNotice,
   PlatformDashboard,
   PlatformSettings,
   DeploymentMode,
@@ -559,8 +562,14 @@ export function createApiClient(options: ApiClientOptions) {
     /** Hosted service or self-hosted installation. Needs no session. */
     deployment: (init?: Signal) => data<{ mode: DeploymentMode }>('GET', `${V1}/deployment`, init),
 
+    /** The kinds of rental business the sign-up form offers. Needs no session. */
+    businessTypes: (init?: Signal) =>
+      data<BusinessTypeInfo[]>('GET', `${V1}/public/business-types`, init),
+
     /** The plans offered to new businesses. Needs no session. */
     publicPlans: (init?: Signal) => data<PlanInfo[]>('GET', `${V1}/public/plans`, init),
+    /** Whether the plan prices shown are demo prices. Needs no session. */
+    pricingNotice: (init?: Signal) => data<PricingNotice>('GET', `${V1}/public/plans/notice`, init),
 
     billing: {
       overview: (init?: Signal) => data<BillingOverview>('GET', `${V1}/billing`, init),
@@ -586,6 +595,9 @@ export function createApiClient(options: ApiClientOptions) {
       /** Ready-made categories that can be added in one step. */
       templates: (init?: Signal) =>
         data<CategoryTemplateInfo[]>('GET', `${V1}/categories/templates`, init),
+      /** Business types in use and how many the plan allows. */
+      businessTypeAllowance: (init?: Signal) =>
+        data<BusinessTypeAllowance>('GET', `${V1}/categories/business-type-allowance`, init),
       get: (id: string, init?: Signal) =>
         data<CategoryDetail>('GET', `${V1}/categories/${id}`, init),
       create: (body: CategoryInput) => data<CategoryDetail>('POST', `${V1}/categories`, { body }),
@@ -1245,6 +1257,8 @@ export function createApiClient(options: ApiClientOptions) {
           data<PlatformTenantDetail>('POST', `${V1}/platform/tenants/${id}/reactivate`),
         archive: (id: string) =>
           data<PlatformTenantDetail>('POST', `${V1}/platform/tenants/${id}/archive`),
+        restore: (id: string) =>
+          data<PlatformTenantDetail>('POST', `${V1}/platform/tenants/${id}/restore`),
         setSubscription: (id: string, body: AdminSubscriptionInput) =>
           data<PlatformTenantDetail>('PUT', `${V1}/platform/tenants/${id}/subscription`, { body }),
       },

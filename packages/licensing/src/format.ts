@@ -114,7 +114,9 @@ export function parsePayload(raw: unknown): Licence | string {
     !limit(limits.maxUsers) ||
     !limit(limits.maxBranches) ||
     !limit(limits.maxStorageMb) ||
-    !limit(limits.maxBookingsPerMonth)
+    !limit(limits.maxBookingsPerMonth) ||
+    // Licences issued before business types were limited do not have it: unlimited.
+    !(limits.maxBusinessTypes === undefined || limit(limits.maxBusinessTypes))
   ) {
     return 'The licence has unreadable limits.';
   }
@@ -135,6 +137,7 @@ export function parsePayload(raw: unknown): Licence | string {
       maxBranches: limits.maxBranches,
       maxStorageMb: limits.maxStorageMb,
       maxBookingsPerMonth: limits.maxBookingsPerMonth,
+      maxBusinessTypes: limits.maxBusinessTypes ?? null,
     },
     note: text(raw.note, 500) ? raw.note : null,
   };

@@ -1018,4 +1018,137 @@ describe('Payments, deposits, refunds, and the ledger', () => {
       await everyEntryBalances(b.tenantId);
     });
   });
+  describe('removing an unpaid trial for good', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const purge = async (tenantId: string): Promise<boolean> =>
+      (
+        await t.platform.$queryRaw<{ purged: boolean }[]>`
+          SELECT purge_unpaid_trial_tenant(${tenantId}::uuid) AS purged`
+      )[0]!.purged;
+    const archive = (tenantId: string, daysAgo: number) =>
+      t.platform.tenant.update({
+        where: { id: tenantId },
+        data: { status: 'ARCHIVED', archivedAt: new Date(Date.now() - daysAgo * DAY) },
+      });
+    const unpaidTrial = (tenantId: string) =>
+      t.platform.subscription.update({
+        where: { tenantId },
+        data: { status: 'EXPIRED', trialEndsAt: new Date(Date.now() - 40 * DAY) },
+      });
+
+    it('removes every record, the files and the sign-in, and touches nobody else', async () => {
+      // A business that used its trial fully: money taken, a deposit held, files, subcategories.
+      const gone = await business('Purged Trial Rentals', { taxRate: '12' });
+      const email = gone.owner.context!.user.email;
+      const booking = await gone.book();
+      await ok(pay(gone.owner, { bookingId: booking.id, method: 'CASH', amount: '2740' }), 201);
+      await created(gone.owner, '/categories/from-template', { templateKey: 'dress' });
+      const parent = await created<CategoryDetail>(gone.owner, '/categories', {
+        name: unique('Parent'),
+        inventoryModel: 'SERIALIZED',
+      });
+      await created(gone.owner, '/categories', {
+        name: unique('Child'),
+        inventoryModel: 'SERIALIZED',
+        parentId: parent.id,
+      });
+      const fileKey = `tenants/${gone.tenantId}/store/${randomUUID()}.png`;
+      await t.platform.storeImage.create({
+        data: {
+          tenantId: gone.tenantId,
+          kind: 'LOGO',
+          storageKey: fileKey,
+          fileName: 'logo.png',
+          mimeType: 'image/png',
+          sizeBytes: 1234,
+        },
+      });
+
+      // A neighbour that must not be touched.
+      const kept = await business('Kept Rentals', { taxRate: '12' });
+      const keptBooking = await kept.book();
+      await ok(pay(kept.owner, { bookingId: keptBooking.id, method: 'CASH', amount: '2740' }), 201);
+      const keptBalances = await balances(kept.owner);
+      const keptAudit = await t.platform.auditLog.count({ where: { tenantId: kept.tenantId } });
+
+      const where = { tenantId: gone.tenantId };
+      expect(await t.platform.payment.count({ where })).toBe(1);
+      expect(await t.platform.ledgerLine.count({ where })).toBeGreaterThan(0);
+
+      // It qualifies only when archived long enough after an unpaid trial.
+      expect(await purge(gone.tenantId)).toBe(false); // not archived
+      await archive(gone.tenantId, 31);
+      expect(await purge(gone.tenantId)).toBe(false); // archived, but not an unpaid trial
+      await unpaidTrial(gone.tenantId);
+      await archive(gone.tenantId, 5);
+      expect(await purge(gone.tenantId)).toBe(false); // not archived long enough
+      expect(await t.platform.payment.count({ where })).toBe(1);
+
+      await archive(gone.tenantId, 31);
+      expect(await purge(gone.tenantId)).toBe(true);
+
+      // Nothing of the business is left, in the protected tables included.
+      expect(await t.platform.tenant.count({ where: { id: gone.tenantId } })).toBe(0);
+      for (const count of [
+        t.platform.payment.count({ where }),
+        t.platform.paymentAllocation.count({ where }),
+        t.platform.ledgerLine.count({ where }),
+        t.platform.depositMovement.count({ where }),
+        t.platform.auditLog.count({ where }),
+        t.platform.booking.count({ where }),
+        t.platform.rentalCategory.count({ where }),
+        t.platform.asset.count({ where }),
+        t.platform.customer.count({ where }),
+        t.platform.subscription.count({ where }),
+        t.platform.tenantMembership.count({ where }),
+      ]) {
+        expect(await count).toBe(0);
+      }
+      // One line says it happened, and the file is queued for deletion.
+      const record = await t.platform.tenantPurge.findUniqueOrThrow({ where });
+      expect(record).toMatchObject({
+        name: 'Purged Trial Rentals',
+        reason: 'trial_unpaid',
+        usersRemoved: 1,
+        filesQueued: 1,
+      });
+      expect(await t.platform.storageDeletion.count({ where: { storageKey: fileKey } })).toBe(1);
+      // A second call finds nothing to do.
+      expect(await purge(gone.tenantId)).toBe(false);
+
+      // The owner's account went with it: the same address can sign up again.
+      expect(await t.platform.user.count({ where: { email } })).toBe(0);
+      await new Browser(t).register('Second Try Rentals', email);
+
+      // The neighbour is exactly as it was.
+      expect(await balances(kept.owner)).toEqual(keptBalances);
+      await everyEntryBalances(kept.tenantId);
+      expect(await t.platform.auditLog.count({ where: { tenantId: kept.tenantId } })).toBe(
+        keptAudit,
+      );
+    });
+
+    it('still refuses to delete the records of any other business', async () => {
+      const { owner, tenantId, book } = await business('Protected Rentals');
+      const booking = await book();
+      await ok(pay(owner, { bookingId: booking.id, method: 'CASH', amount: '2500' }), 201);
+      await expect(t.platform.payment.deleteMany({ where: { tenantId } })).rejects.toThrow();
+      await expect(t.platform.ledgerLine.deleteMany({ where: { tenantId } })).rejects.toThrow();
+      await expect(t.platform.auditLog.deleteMany({ where: { tenantId } })).rejects.toThrow();
+      // Nor can the platform role mark a business as purged to get round that.
+      await expect(
+        t.platform.$executeRaw`
+          INSERT INTO tenant_purges (tenant_id, slug, name, reason, registered_at, archived_at)
+          VALUES (${tenantId}::uuid, 'x', 'x', 'x', now(), now())`,
+      ).rejects.toThrow();
+      // A paying business is never removed, however long it is archived.
+      await t.platform.subscription.update({
+        where: { tenantId },
+        data: { status: 'CANCELLED', trialEndsAt: null },
+      });
+      await archive(tenantId, 400);
+      expect(await purge(tenantId)).toBe(false);
+      expect(await t.platform.payment.count({ where: { tenantId } })).toBe(1);
+    });
+  });
 });

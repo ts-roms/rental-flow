@@ -206,7 +206,7 @@ export class PlatformTenantsService {
     return this.get(id);
   }
 
-  /** Permanent lockout. Data is kept; the subscription stops billing. */
+  /** Lockout until an administrator restores the business. Data is kept; the subscription stops billing. */
   async archive(id: string): Promise<PlatformTenantDetail> {
     const now = new Date();
     await this.transition(id, ['PENDING', 'ACTIVE', 'SUSPENDED'], 'tenant.archived', async (tx) => {
@@ -218,6 +218,25 @@ export class PlatformTenantsService {
       await tx.session.updateMany({
         where: { tenantId: id, revokedAt: null },
         data: { tenantId: null },
+      });
+    });
+    return this.get(id);
+  }
+
+  /**
+   * Brings an archived business back. Its data was kept; its subscription is
+   * left as it was (ended, or locked on an unpaid trial), so the business is
+   * read-only until an invoice is paid or an administrator sets a subscription.
+   */
+  async restore(id: string): Promise<PlatformTenantDetail> {
+    const now = new Date();
+    await this.transition(id, ['ARCHIVED'], 'tenant.restored', async (tx) => {
+      await tx.tenant.update({ where: { id }, data: { status: 'ACTIVE', archivedAt: null } });
+      // An unpaid trial gets its days before archiving again, counted from now;
+      // otherwise the next billing cycle would archive it straight back.
+      await tx.subscription.updateMany({
+        where: { tenantId: id, status: 'EXPIRED', trialEndsAt: { not: null } },
+        data: { trialEndsAt: now },
       });
     });
     return this.get(id);
