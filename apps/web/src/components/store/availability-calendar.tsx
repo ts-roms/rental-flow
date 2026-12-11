@@ -35,6 +35,9 @@ const STATUS_CLASSES: Record<DayStatus, string> = {
   PAST: 'border-transparent text-muted-foreground opacity-50',
 };
 
+/** The chosen day keeps its status colour and gains a ring, so its status stays readable. */
+const CHOSEN_CLASSES = 'font-bold ring-2 ring-primary ring-offset-1 ring-offset-card';
+
 const LEGEND: readonly DayStatus[] = ['FREE', 'LIMITED', 'FULL', 'CLOSED', 'PAST'];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** How far ahead the calendar can be turned. */
@@ -148,11 +151,7 @@ export function AvailabilityCalendar({
                 aria-pressed={chosen}
                 aria-label={`${formatLongDate(dateKey)}: ${STATUS_LABELS[status]}`}
                 onClick={() => onPick(dateKey)}
-                className={`flex aspect-square items-center justify-center rounded-lg border text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed ${
-                  chosen
-                    ? 'border-primary bg-primary font-bold text-primary-foreground shadow-sm'
-                    : STATUS_CLASSES[status]
-                }`}
+                className={`flex aspect-square items-center justify-center rounded-lg border text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed ${STATUS_CLASSES[status]} ${chosen ? CHOSEN_CLASSES : ''}`}
               >
                 {Number(dateKey.slice(8))}
               </button>
@@ -174,6 +173,13 @@ export function AvailabilityCalendar({
             {STATUS_LABELS[status]}
           </li>
         ))}
+        <li className="flex items-center gap-1.5 text-muted-foreground">
+          <span
+            aria-hidden="true"
+            className="inline-block size-3 rounded border border-border ring-2 ring-primary ring-offset-1 ring-offset-card"
+          />
+          Your choice
+        </li>
       </ul>
     </div>
   );
