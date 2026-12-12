@@ -86,7 +86,9 @@ Recording a payment that leaves no overdue invoice returns `PAST_DUE` or `EXPIRE
 | Cheaper plan                                | Scheduled for the period end; can be withdrawn                                                                                                                    |
 | Subscription ended                          | Starts a new period now with an invoice                                                                                                                           |
 
-Usage must fit the target plan. Hidden, inactive, and by-agreement plans are refused; an administrator sets those directly (`PUT /platform/tenants/:id/subscription`), which issues no invoice.
+| Plan priced by agreement, while **demo prices** are on | Switches now (a trial stays a trial); no invoice; an unpaid invoice for the current period is voided |
+
+Usage must fit the target plan. Hidden and inactive plans are refused, and so are by-agreement plans (Enterprise) once demo prices are switched off; an administrator sets those directly (`PUT /platform/tenants/:id/subscription`), which issues no invoice. A business that took Enterprise during the demo keeps it when demo prices are switched off; its renewals issue no invoice, like any plan priced by agreement.
 
 ## Invoices and payments
 

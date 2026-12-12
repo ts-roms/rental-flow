@@ -249,6 +249,9 @@ export type PlanChangeOutcome = 'SWITCHED_IN_TRIAL' | 'UPGRADED' | 'SCHEDULED' |
  *   for the old period is credited.
  * - To a cheaper plan: waits for the end of the paid period.
  * - From an ended subscription: starts a new period now and issues an invoice.
+ * - To a plan priced by agreement: refused, unless the platform marks its prices
+ *   as demo prices. Then the plan switches at once and nothing is invoiced, the
+ *   same as an administrator putting the business on it.
  *
  * In every case current usage must fit the new plan.
  */
@@ -263,8 +266,9 @@ export async function changePlan(
   if (!plan || !plan.isActive || !plan.isPublic) {
     throw new BillingError('NOT_FOUND', 'That plan is not available.');
   }
+  const settings = await loadPlatformSettings(tx);
   const price = planPrice(plan, target.interval);
-  if (price === null) {
+  if (price === null && !settings.demoPrices) {
     throw new BillingError(
       'INVALID_STATE',
       `${plan.name} is priced by agreement. Contact us to switch to it.`,
@@ -281,7 +285,6 @@ export async function changePlan(
     plan.name,
   );
 
-  const settings = await loadPlatformSettings(tx);
   const clearPending = { pendingPlanId: null, pendingInterval: null };
 
   if (subscription.status === 'TRIALING') {
@@ -293,6 +296,36 @@ export async function changePlan(
   }
 
   const ended = !USABLE_SUBSCRIPTION_STATUSES.includes(subscription.status);
+
+  if (price === null) {
+    // Demo prices only. Nothing is charged for it; any unpaid invoice for the
+    // period it replaces is owed no longer.
+    await tx.invoice.updateMany({
+      where: {
+        subscriptionId: subscription.id,
+        status: 'OPEN',
+        payments: { none: {} },
+        periodEnd: { gte: subscription.currentPeriodStart },
+      },
+      data: { status: 'VOID', voidedAt: now, voidReason: 'Superseded by a plan change' },
+    });
+    const periodEnd = addInterval(now, target.interval);
+    await tx.subscription.update({
+      where: { id: subscription.id },
+      data: {
+        planId: plan.id,
+        interval: target.interval,
+        status: 'ACTIVE',
+        ...(ended ? { currentPeriodStart: now, currentPeriodEnd: periodEnd } : {}),
+        trialEndsAt: null,
+        cancelAtPeriodEnd: false,
+        cancelledAt: null,
+        ...clearPending,
+      },
+    });
+    return ended ? 'REACTIVATED' : 'UPGRADED';
+  }
+
   const currentMonthly = monthlyEquivalent(subscription.plan, subscription.interval);
   const targetMonthly = monthlyEquivalent(plan, target.interval)!;
   const isUpgrade =

@@ -4,6 +4,10 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — Enterprise during the demo (2026-12-12)
+
+- While the platform marks its prices as demo prices (Platform settings), a business owner can switch to Enterprise themselves from Billing. It applies at once and nothing is invoiced; an unpaid invoice for the current period is voided. Once demo prices are switched off, Enterprise is "Contact us" again and is set by an administrator.
+
 ### Changed — Calendar (2026-12-12)
 
 - The calendar is redesigned around a **Month | Week | Day** switch. Week and Day are new: bookings sit at their hours, overlapping ones side by side, multi-day rentals run as bars across the top, and a line marks the time now. The day timeline is now **By unit**, beside **Blocked time**.

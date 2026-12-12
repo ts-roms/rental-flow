@@ -765,8 +765,15 @@ describe('SaaS administration and subscriptions', () => {
         interval: 'MONTHLY',
       });
       expect(sneaky.status).toBe(404);
-      expect((await changePlan(owner, 'ENTERPRISE')).status).toBe(409);
-      expect((await overview(owner)).subscription.plan.key).not.toBe('ENTERPRISE');
+      // Once prices are final, a plan priced by agreement is arranged with the platform.
+      const settings = (await admin.get('/platform/settings').expect(200)).body.data;
+      try {
+        await admin.put('/platform/settings', { ...settings, demoPrices: false }).expect(200);
+        expect((await changePlan(owner, 'ENTERPRISE')).status).toBe(409);
+        expect((await overview(owner)).subscription.plan.key).not.toBe('ENTERPRISE');
+      } finally {
+        await admin.put('/platform/settings', settings).expect(200);
+      }
 
       // The key of a plan cannot be changed afterwards.
       await admin.put(`/platform/plans/${hidden.id}`, planBody(hidden)).expect(200);
@@ -779,6 +786,58 @@ describe('SaaS administration and subscriptions', () => {
       await admin
         .put(`/platform/plans/${hidden.id}`, { ...planBody(hidden), isActive: false })
         .expect(200);
+    });
+
+    it('lets an owner take a plan priced by agreement while prices are demo prices, free', async () => {
+      const settings = (await admin.get('/platform/settings').expect(200)).body.data;
+      expect(settings.demoPrices).toBe(true);
+
+      // In a trial: the trial carries on, on the new plan.
+      const trial = await business('Demo Trial Rentals');
+      const inTrial = await changePlan(trial.owner, 'ENTERPRISE');
+      expect(inTrial.status, JSON.stringify(inTrial.body)).toBe(200);
+      expect(inTrial.body.data.subscription).toMatchObject({
+        status: 'TRIALING',
+        plan: expect.objectContaining({ key: 'ENTERPRISE' }),
+      });
+      expect(await invoices(trial.owner)).toEqual([]);
+
+      // In a paid period: it applies now, nothing new is invoiced, and the
+      // unpaid invoice for the period it replaces is owed no longer.
+      const paid = await business('Demo Paid Rentals');
+      await setPlan(paid.tenantId, 'BASIC');
+      await startPaidPeriod(paid.tenantId);
+      expect((await changePlan(paid.owner, 'PROFESSIONAL')).status).toBe(200);
+      const [owed] = await invoices(paid.owner);
+      expect(owed).toMatchObject({ status: 'OPEN', subtotal: '3999.00' });
+
+      const switched = await changePlan(paid.owner, 'ENTERPRISE');
+      expect(switched.status, JSON.stringify(switched.body)).toBe(200);
+      expect(switched.body.data.subscription).toMatchObject({
+        status: 'ACTIVE',
+        plan: expect.objectContaining({ key: 'ENTERPRISE' }),
+      });
+      expect(switched.body.data.outstandingBalance).toBe('0.00');
+      const after = await invoices(paid.owner);
+      expect(after).toHaveLength(1);
+      expect(after[0]).toMatchObject({ id: owed!.id, status: 'VOID' });
+      expect(switched.body.data.limits.maxBranches).toBeNull();
+      expect((await changePlan(paid.owner, 'ENTERPRISE')).status).toBe(409);
+
+      // Renewal on it issues nothing and keeps it active.
+      await t.platform.subscription.update({
+        where: { tenantId: paid.tenantId },
+        data: {
+          currentPeriodStart: new Date(Date.now() - 31 * DAY),
+          currentPeriodEnd: new Date(Date.now() - 60_000),
+        },
+      });
+      expect((await runCycle()).status).toBe(200);
+      expect((await overview(paid.owner)).subscription).toMatchObject({
+        status: 'ACTIVE',
+        plan: expect.objectContaining({ key: 'ENTERPRISE' }),
+      });
+      expect(await invoices(paid.owner)).toHaveLength(1);
     });
 
     it('needs billing.manage', async () => {
