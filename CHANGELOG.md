@@ -4,6 +4,10 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — Form inputs (2026-12-12)
+
+- Text boxes, dropdowns and text areas across the app share a new look: a softly tinted field with a clearer border that darkens on hover, turns to the card colour with a wider focus ring when active, and is tinted red when its value is refused. Disabled fields are greyed, and a file input's button reads as part of the field. Sizes are unchanged, so no form's layout moves. Checkboxes use the same focus ring.
+
 ### Added — Houses and rooms business type (2026-12-12)
 
 - A new business type and category template, **Houses and rooms** (houses, apartments, rooms and bed spaces rented by the night or month). Each house or room is one unit with its own calendar; the template records property type, bedrooms, bathrooms, how many it sleeps, furnishing and amenities on the listing, unit or room number, address and floor area on the unit, and occupants on the booking, with an inspection at hand-over and return and a valid ID required. It appears on sign-up step 2 and under Add from template. The landing page's list of rentals names it.
