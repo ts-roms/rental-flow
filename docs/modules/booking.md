@@ -109,6 +109,15 @@ A block cannot be placed over an existing booking of that unit (409).
 
 A member limited to certain branches sees and changes only the bookings, timeline and blocks of those branches; another branch's booking answers 404. Customers belong to the business, not to a branch.
 
+## Calendar
+
+The Calendar page shows one branch at a time, in the branch's time zone.
+
+- **Month, Week and Day** sit in one switch. Month shows six weeks, at most three bookings a day; "+n more" and the day number open that day. Week (Sunday to Saturday) and Day lay bookings out hour by hour. Bookings that overlap share the width, and those running over more than one day are drawn as bars across the top. A red line marks the time now. The hour grid opens at 7:00, or earlier if something starts earlier.
+- **By unit** is the earlier day timeline: one row per asset, resource and stock line. **Blocked time** lists and adds time taken out of booking.
+- The side panel has **New booking**, a small month to jump to any day, the branch, and a status filter. The filter hides pending, confirmed, out on rent, or completed and draft bookings; cancelled, rejected, expired and no-show bookings are hidden unless asked for. The view, day, branch and filter are kept in the address, so a link opens the same calendar.
+- Those who may manage bookings can add on a day from the **+** beside it, or by clicking an empty part of the day in Week or Day.
+
 ## Not built yet
 
 | Item                                                 | Planned                                                                             |

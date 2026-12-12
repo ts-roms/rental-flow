@@ -117,8 +117,8 @@ export function DayActions({ day, today, timezone, branchId, onClose }: DayActio
           <Action
             href={withQuery('/app/calendar', { view: 'timeline', branch: branchId, date: day })}
             icon={<Clock />}
-            title="Open the day timeline"
-            detail="Shows what is booked on this day, hour by hour."
+            title="See the day by unit"
+            detail="Shows each asset, resource and stock row on this day, hour by hour."
           />
         </ul>
       )}

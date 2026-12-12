@@ -4,6 +4,11 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — Calendar (2026-12-12)
+
+- The calendar is redesigned around a **Month | Week | Day** switch. Week and Day are new: bookings sit at their hours, overlapping ones side by side, multi-day rentals run as bars across the top, and a line marks the time now. The day timeline is now **By unit**, beside **Blocked time**.
+- A side panel holds **New booking**, a small month to jump to any day or week, the branch, and a status filter with each status's colour. The filter can hide several statuses at once and is kept in the address. Today, previous and next step by the month, week or day shown.
+
 ### Added — Inventory dashboard (2026-12-12)
 
 - The Inventory page opens on a dashboard, above the stock list and movement history. It shows units free, in use and out of service (a ring chart), the replacement value of the stock, products short of units, units added and removed month by month (3, 6 or 12 months, with a table view), recent movements, the most booked products of the last 30 days, each branch's share of units in use, stock by category, and the units most recently taken out of service. The assistant panel sits beside the charts. Receive stock and Register an asset are on the dashboard; a refresh button recounts.

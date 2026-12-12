@@ -487,6 +487,28 @@ test('13 creates a staff-assisted booking', async () => {
   await expect(main(staff)).toContainText('Walk-in booking');
   await expect(main(staff)).toContainText('Confirmed');
   await expect(main(staff)).toContainText(/Holding: CAM-00[12]/);
+
+  // The calendar shows it in its day, its week and its month.
+  await owner.goto(`/app/calendar?view=day&date=${start.iso}`);
+  const booking = (view: string) =>
+    owner
+      .getByRole('tabpanel', { name: view })
+      .getByRole('link', { name: new RegExp(`Walter Walkin.*${staffReference}`) })
+      .first();
+  await expect(booking('Day')).toBeVisible();
+  await owner.getByRole('tab', { name: 'Week' }).click();
+  await expect(booking('Week')).toBeVisible();
+  await owner.getByRole('tab', { name: 'Month' }).click();
+  await expect(booking('Month')).toBeVisible();
+  // Hiding confirmed bookings takes it away.
+  // The choice is kept in the address, so the box changes once the page has followed it.
+  const confirmed = owner.getByRole('checkbox', { name: 'Confirmed' });
+  await confirmed.click();
+  await expect(confirmed).not.toBeChecked();
+  await expect(booking('Month')).toBeHidden();
+  await confirmed.click();
+  await expect(confirmed).toBeChecked();
+  await expect(booking('Month')).toBeVisible();
 });
 
 test('14 refuses an overlapping reservation when every unit is taken', async () => {
