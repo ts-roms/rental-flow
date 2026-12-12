@@ -90,20 +90,24 @@ test('32a the first business records a customer and a category', async () => {
   categoryPathOfA = new URL(a.url()).pathname;
 });
 
-test('32b a second business starts empty and cannot find the first one’s records', async () => {
+test('32b a second business starts with only its own category and cannot find the first one’s records', async () => {
   await registerBusiness(b, {
     businessName: `E2E Beta ${run}`,
     firstName: 'Ben',
     lastName: 'Beta',
     email: testEmail('beta', run),
     password,
+    businessType: 'Cars and vehicles',
   });
   expect((await session(b)).tenant.id).not.toBe(tenantIdOfA);
 
   await b.goto('/app/customers');
   await expect(main(b)).toContainText('No customers yet');
   await b.goto('/app/categories');
-  await expect(main(b)).toContainText('No categories yet');
+  // Only the category of the type it chose at sign-up: nothing of the first business.
+  await expect(main(b)).toContainText('Cars and vehicles');
+  await expect(main(b)).not.toContainText(SECRET_CATEGORY);
+  await expect(main(b)).not.toContainText('Dress and fashion');
   await b.goto('/app/bookings');
   await expect(main(b)).not.toContainText('BK-');
 

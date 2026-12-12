@@ -112,7 +112,7 @@ test('01 registers a tenant', async () => {
     email: ownerEmail,
     password,
     // What this business rents out: sets up that category and no other.
-    businessTypes: ['Dress and fashion'],
+    businessType: 'Dress and fashion',
   });
   await expect(main(owner)).toContainText(`Welcome back, Olivia!`);
   await expect(main(owner)).toContainText(business);
@@ -291,6 +291,28 @@ test('08 registers assets', async () => {
     await expectToast(owner, 'Asset registered', tag);
     await expect(owner.getByRole('heading', { name: tag, level: 1 })).toBeVisible();
   }
+
+  // A product that does not exist yet is added from the picker, without leaving the form.
+  await owner.goto('/app/assets/new');
+  await owner.getByLabel('Asset tag').fill('TRI-001');
+  await owner.getByLabel('Product', { exact: true }).selectOption({ label: '+ Add product…' });
+  const adding = await openDialog(owner, 'Add product');
+  await expect(adding.getByLabel('How it is tracked')).toBeDisabled();
+  await expect(adding.getByLabel('How it is tracked')).toHaveValue('SERIALIZED');
+  // An empty form says what is missing and saves nothing, here or behind the dialog.
+  await adding.getByRole('button', { name: 'Create product' }).click();
+  await expect(adding).toContainText('Choose a category');
+  await adding.getByLabel('Name', { exact: true }).fill(`Tripod ${run}`);
+  await adding.getByLabel('Category', { exact: true }).selectOption({ label: CATEGORY });
+  await adding.getByRole('button', { name: 'Create product' }).click();
+  await expectToast(owner, 'Product created', `Tripod ${run}`);
+  await expect(adding).toBeHidden();
+  // Still on the asset form, with the new product chosen and what was typed kept.
+  await expect(owner).toHaveURL(/\/app\/assets\/new$/);
+  await expect(owner.getByLabel('Product', { exact: true }).locator('option:checked')).toHaveText(
+    `Tripod ${run}`,
+  );
+  await expect(owner.getByLabel('Asset tag')).toHaveValue('TRI-001');
 
   await owner.goto('/app/assets');
   for (const tag of ['CAM-001', 'CAM-002']) {

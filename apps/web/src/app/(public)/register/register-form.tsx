@@ -137,7 +137,16 @@ export function RegisterForm() {
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     if (step === LAST_STEP) return submit(event);
     event.preventDefault();
-    if (await trigger(STEPS[step]!.fields)) setStep(step + 1);
+    if (!(await trigger(STEPS[step]!.fields))) return;
+    // One business type is required whenever there are types to choose from.
+    if (step === 1 && (businessTypes.data?.length ?? 0) > 0 && chosen.length === 0) {
+      setError('businessTypes', {
+        type: 'required',
+        message: 'Choose a business type to continue',
+      });
+      return;
+    }
+    setStep(step + 1);
   };
 
   return (
@@ -174,7 +183,7 @@ export function RegisterForm() {
             <legend className="text-sm font-medium">What do you rent out?</legend>
             <p className="text-xs text-muted-foreground">
               Choose the one that fits best. It sets up a category with the usual details for it.
-              You can skip this, and add more types later as your plan allows.
+              You can add more types later as your plan allows.
             </p>
             {businessTypes.isPending && (
               <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
@@ -185,8 +194,8 @@ export function RegisterForm() {
               <Alert variant="warning">
                 <div className="flex flex-col items-start gap-2">
                   <span>
-                    The business types could not be loaded. You can continue and add categories
-                    after signing up.
+                    The business types could not be loaded. Try again, or continue and add your
+                    categories after signing up.
                   </span>
                   <Button
                     type="button"
@@ -202,7 +211,17 @@ export function RegisterForm() {
               </Alert>
             )}
             {businessTypes.data && (
-              <div className="grid gap-2 sm:grid-cols-2">
+              // The list scrolls inside its own box and takes the height the window has
+              // left (32.5rem is everything above and below it), so the page itself
+              // stays still. On a very short window it keeps 11rem and the page scrolls.
+              // The padding keeps focus rings visible.
+              <div
+                role="radiogroup"
+                aria-required="true"
+                aria-label="Business types"
+                tabIndex={0}
+                className="-mx-1 grid max-h-[max(11rem,calc(100dvh-32.5rem))] gap-2 scrollbar-visible overscroll-contain rounded-lg p-1 pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-2"
+              >
                 {businessTypes.data.map((type) => {
                   const selected = chosen.includes(type.key);
                   return (
@@ -215,14 +234,16 @@ export function RegisterForm() {
                           : 'border-border hover:border-primary/40 hover:bg-muted/50',
                       )}
                     >
-                      {/* The card is the control: one type at sign-up, so choosing another replaces it. */}
+                      {/* The card is the control: exactly one type, so choosing another replaces it. */}
                       <input
-                        type="checkbox"
+                        type="radio"
+                        name="businessType"
                         className="sr-only"
                         checked={selected}
                         onChange={() =>
-                          setValue('businessTypes', selected ? [] : [type.key], {
+                          setValue('businessTypes', [type.key], {
                             shouldDirty: true,
+                            shouldValidate: true,
                           })
                         }
                       />

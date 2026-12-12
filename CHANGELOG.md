@@ -4,6 +4,12 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — Sign-up, asset form and landing page (2026-12-12)
+
+- **Sign-up, step 2.** The business-type cards scroll inside their own box with an always-visible scrollbar, so the page itself stays still (on windows shorter than about 700px the page still scrolls). One type is now **required**: Continue stays on the step and says so until a card is chosen, and a chosen card can be swapped but not cleared. The web form enforces this; the sign-up API still accepts a registration without a type (the administrator and on-premises paths create businesses that way).
+- **Register asset.** The Product picker ends with **+ Add product…** for people who may manage the catalogue. It opens the product form in a dialog, fixed to item-by-item tracking, and selects the new product on the asset form without losing what was typed.
+- **Landing page.** A new **AI Assistant** section lists what the assistant answers (availability and bookings, overdue rentals, revenue, inventory and utilisation, demand and pricing suggestions, maintenance, customer questions and how-to, daily summary), each with an example question the assistant recognises, and what it never does.
+
 ### Changed — Photographs at hand-over and return (2026-12-11)
 
 - The photograph control on each item at hand-over and at return has two buttons: **Take photo**, which opens the camera on a phone or tablet, and **Upload photos**, which picks existing pictures. Pictures added on the screen show as thumbnails before the hand-over or return is saved. Limits are unchanged (JPEG, PNG or WebP, 10 MB each, 20 per item).

@@ -232,6 +232,16 @@
   }
 }
 
+/* A scrollbar that is always drawn and easy to see in both themes, for a list
+   that scrolls inside a page: it shows there is more before anyone scrolls. */
+@utility scrollbar-visible {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, currentColor 45%, transparent)
+    color-mix(in oklch, currentColor 8%, transparent);
+}
+
 /* A thin scrollbar for the navigation column, which scrolls on short screens. */
 @utility scrollbar-thin {
   scrollbar-width: thin;
