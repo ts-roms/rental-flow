@@ -10,7 +10,6 @@ import {
 } from '@rentflow/types';
 import {
   Alert,
-  Button,
   Card,
   CardContent,
   CardHeader,
@@ -27,14 +26,7 @@ import {
 } from '@rentflow/ui';
 import { bookingCreateSchema, type BookingCreateBody, type QuoteBody } from '@rentflow/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  BookOpenCheck,
-  CalendarClock,
-  Package,
-  Plus,
-  SlidersHorizontal,
-  UserRound,
-} from 'lucide-react';
+import { BookOpenCheck, CalendarClock, Package, SlidersHorizontal, UserRound } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { CustomerPicker } from '@/components/bookings/customer-picker';
@@ -66,6 +58,7 @@ import {
 } from './draft';
 import { ItemRow } from './item-row';
 import { PricePanel } from './price-panel';
+import { ProductAdder } from './product-adder';
 import { StepHeader } from './step-header';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -93,17 +86,15 @@ function initialDraft(params: URLSearchParams): BookingDraft {
   const givenEnd = instant(params.get('endsAt'));
   const end = givenEnd && givenEnd > start ? givenEnd : new Date(start.getTime() + DAY_MS);
   const unitId = parseId(params.get('unitId'));
+  const productId = parseId(params.get('productId'));
   return {
     branchId: parseId(params.get('branchId')) ?? '',
     start: toLocalInputValue(start),
     end: toLocalInputValue(end),
-    items: [
-      emptyItem(0, {
-        productId: parseId(params.get('productId')) ?? '',
-        chooseUnits: Boolean(unitId),
-        unitIds: unitId ? [unitId] : [],
-      }),
-    ],
+    // A product named in the link starts the list; otherwise products are added from the search.
+    items: productId
+      ? [emptyItem(0, { productId, chooseUnits: Boolean(unitId), unitIds: unitId ? [unitId] : [] })]
+      : [],
     discountCode: '',
     customerNote: '',
     channel: 'STAFF',
@@ -236,6 +227,7 @@ export function NewBooking() {
     if (!branchId) found.branchId = 'Choose a branch';
     if (!draft.start) found.startsAt = 'Enter when the booking starts';
     if (!draft.end) found.endsAt = 'Enter when the booking ends';
+    if (draft.items.length === 0) found.items = 'Add at least one product';
     draft.items.forEach((item, index) => {
       if (!item.productId) found[`items.${index}.productId`] = 'Choose a product';
       if (item.chooseUnits && item.unitIds.length === 0) {
@@ -458,10 +450,25 @@ export function NewBooking() {
               step={3}
               icon={Package}
               title="Items"
-              description="What is rented. List each product once and set its quantity."
+              description="What is rented. Search for a product to add it, then set its quantity."
               done={draft.items.some((item) => item.productId)}
             />
             <CardContent className="flex flex-col gap-4">
+              <ProductAdder
+                products={products.data?.items ?? []}
+                loading={products.isPending}
+                added={new Set(draft.items.map((item) => item.productId))}
+                full={draft.items.length >= MAX_ITEMS}
+                error={errors.items}
+                onAdd={(product) =>
+                  change({
+                    items: [
+                      ...draft.items,
+                      emptyItem(nextKey.current++, { productId: product.id }),
+                    ],
+                  })
+                }
+              />
               {products.isError && (
                 <Alert variant="danger" title="We could not load the products">
                   {errorMessage(products.error)}
@@ -472,23 +479,28 @@ export function NewBooking() {
                   The first 100 active products by name are listed.
                 </p>
               )}
+              {draft.items.length === 0 && (
+                <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-border px-4 py-8 text-center">
+                  <Package aria-hidden="true" className="size-6 text-muted-foreground" />
+                  <p className="text-sm font-medium">No products yet</p>
+                  <p className="text-xs text-muted-foreground">
+                    Search above and pick a product to add it to the booking.
+                  </p>
+                </div>
+              )}
               {draft.items.map((item, index) => (
                 <ItemRow
                   key={item.key}
                   index={index}
                   item={item}
                   products={products.data?.items ?? []}
-                  productsLoading={products.isPending}
                   branchId={branchId}
                   period={period}
                   slotDate={slotDate}
                   errors={rowErrors(errors, index)}
                   onChange={(patch) => changeItem(item.key, patch)}
-                  onRemove={
-                    draft.items.length > 1
-                      ? () =>
-                          change({ items: draft.items.filter((other) => other.key !== item.key) })
-                      : undefined
+                  onRemove={() =>
+                    change({ items: draft.items.filter((other) => other.key !== item.key) })
                   }
                   onPickPeriod={(startsAt, endsAt) =>
                     change({
@@ -498,24 +510,6 @@ export function NewBooking() {
                   }
                 />
               ))}
-              {errors.items && (
-                <p role="alert" className="text-sm font-medium text-destructive">
-                  {errors.items}
-                </p>
-              )}
-              {draft.items.length < MAX_ITEMS && (
-                <div>
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      change({ items: [...draft.items, emptyItem(nextKey.current++)] })
-                    }
-                  >
-                    <Plus aria-hidden="true" />
-                    Add another product
-                  </Button>
-                </div>
-              )}
             </CardContent>
           </Card>
 
@@ -527,7 +521,6 @@ export function NewBooking() {
               description="A discount, a note, repeats, and how the booking is held."
             />
             <CardContent className="flex flex-col gap-4">
-              <h3 className="text-sm font-semibold">Discount and note</h3>
               <Field
                 label="Discount code (optional)"
                 error={errors.discountCode}
@@ -609,84 +602,86 @@ export function NewBooking() {
             </CardContent>
             <CardContent className="flex flex-col gap-4 border-t border-border pt-5">
               <h3 className="text-sm font-semibold">How to book</h3>
-              <Field
-                label="Where the booking came from"
-                error={errors.channel}
-                className="sm:max-w-xs"
-              >
-                {(props) => (
-                  <Select
-                    {...props}
-                    value={draft.channel}
-                    onChange={(event) =>
-                      change({ channel: event.target.value as BookingDraft['channel'] })
-                    }
-                  >
-                    {CHANNELS.map((channel) => (
-                      <option key={channel} value={channel}>
-                        {channel === 'STAFF'
-                          ? 'Taken by staff (phone or message)'
-                          : BOOKING_CHANNEL_LABELS[channel]}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              {canManage ? (
-                <RadioGroup
-                  legend="Booking status"
-                  showLegend
-                  options={statusOptions}
-                  value={draft.status}
-                  onChange={(status) => change({ status })}
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  The booking is held as pending until someone who can manage bookings confirms it.
-                  Your role cannot confirm bookings.
-                </p>
-              )}
-              {(draft.status === 'PENDING' || !canManage) && (
-                <Field
-                  label="Hold for (minutes, optional)"
-                  hint="After this long without a decision the booking expires and its units are freed. Leave empty to hold until someone decides."
-                  error={errors.holdMinutes}
-                  className="sm:max-w-xs"
-                >
-                  {(props) => (
-                    <Input
-                      type="number"
-                      min={5}
-                      max={43200}
-                      step={1}
-                      className="tabular-nums"
-                      {...props}
-                      value={draft.holdMinutes}
-                      onChange={(event) => change({ holdMinutes: event.target.value })}
-                    />
+              {/* What the booking is and how long it waits on the left; its status on the right. */}
+              <div className="grid items-start gap-x-8 gap-y-4 md:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-4">
+                  <Field label="Where the booking came from" error={errors.channel}>
+                    {(props) => (
+                      <Select
+                        {...props}
+                        value={draft.channel}
+                        onChange={(event) =>
+                          change({ channel: event.target.value as BookingDraft['channel'] })
+                        }
+                      >
+                        {CHANNELS.map((channel) => (
+                          <option key={channel} value={channel}>
+                            {channel === 'STAFF'
+                              ? 'Taken by staff (phone or message)'
+                              : BOOKING_CHANNEL_LABELS[channel]}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                  {(draft.status === 'PENDING' || !canManage) && (
+                    <Field
+                      label="Hold for (minutes, optional)"
+                      hint="After this long without a decision the booking expires and its units are freed. Leave empty to hold until someone decides."
+                      error={errors.holdMinutes}
+                    >
+                      {(props) => (
+                        <Input
+                          type="number"
+                          min={5}
+                          max={43200}
+                          step={1}
+                          className="tabular-nums"
+                          {...props}
+                          value={draft.holdMinutes}
+                          onChange={(event) => change({ holdMinutes: event.target.value })}
+                        />
+                      )}
+                    </Field>
                   )}
-                </Field>
-              )}
-              {canManage && (
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id={`${formId}-override`}
-                    className="mt-0.5"
-                    checked={draft.overrideRules}
-                    aria-describedby={`${formId}-override-hint`}
-                    onChange={(event) => change({ overrideRules: event.target.checked })}
-                  />
-                  <div className="flex flex-col gap-0.5 text-sm">
-                    <label htmlFor={`${formId}-override`} className="font-medium">
-                      Book outside the rental rules
-                    </label>
-                    <span id={`${formId}-override-hint`} className="text-muted-foreground">
-                      Allows a period the rental rules would refuse, such as one that is too short,
-                      too soon, or outside opening times. Units must still be free.
-                    </span>
-                  </div>
                 </div>
-              )}
+                <div className="flex min-w-0 flex-col gap-4">
+                  {canManage ? (
+                    <RadioGroup
+                      legend="Booking status"
+                      showLegend
+                      options={statusOptions}
+                      value={draft.status}
+                      onChange={(status) => change({ status })}
+                    />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      The booking is held as pending until someone who can manage bookings confirms
+                      it. Your role cannot confirm bookings.
+                    </p>
+                  )}
+                  {canManage && (
+                    <div className="flex items-start gap-3">
+                      <Checkbox
+                        id={`${formId}-override`}
+                        className="mt-0.5"
+                        checked={draft.overrideRules}
+                        aria-describedby={`${formId}-override-hint`}
+                        onChange={(event) => change({ overrideRules: event.target.checked })}
+                      />
+                      <div className="flex flex-col gap-0.5 text-sm">
+                        <label htmlFor={`${formId}-override`} className="font-medium">
+                          Book outside the rental rules
+                        </label>
+                        <span id={`${formId}-override-hint`} className="text-muted-foreground">
+                          Allows a period the rental rules would refuse, such as one that is too
+                          short, too soon, or outside opening times. Units must still be free.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             </CardContent>
           </Card>
         </form>

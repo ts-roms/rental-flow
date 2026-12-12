@@ -10,6 +10,7 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 - **The assistant from any page.** A round button at the bottom right opens a chat over the page, for people whose plan and role include the assistant. The conversation stays open from page to page; the expand button opens it on the full page; Escape closes it. It is not shown on the assistant's own page.
 - **No breadcrumbs.** Page headings no longer show a "Dashboard ›" trail. A page below another, such as one booking below Bookings, has a "← Bookings" link back instead.
 - **New booking redesigned** as four numbered steps (Customer, Where and when, Items, Options), each marked once filled in. Discount, note, repeat and how to book share one Options card. The summary says who, where and when above the price.
+- **Adding products** is a search box in the Items step, like finding a customer: each product picked is added as a line of its own, shown as a card with its name and SKU, and its quantity box (Qty) beside the remove button, and products already on the booking are marked Added. The Product dropdown on each line and the Add another product button are gone. How to book is laid out in two columns.
 - **Finding a customer** lists nobody until something is typed. The matches open in a list under the search box, which the arrow keys and Enter move through, and **Add customer** is the last choice in that list, with what was typed already filled in as the name, email or phone.
 
 ### Changed — Enterprise during the demo (2026-12-12)

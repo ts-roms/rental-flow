@@ -3,7 +3,7 @@
 import { INVENTORY_MODEL_LABELS, type ProductSummary } from '@rentflow/types';
 import { Alert, Button, Checkbox, Field, Input, Select } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, Trash2 } from 'lucide-react';
+import { CalendarClock, Package, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AvailabilityNote, useAvailability } from '@/components/bookings/availability';
 import { SlotPicker } from '@/components/bookings/slot-picker';
@@ -21,7 +21,6 @@ interface ItemRowProps {
   index: number;
   item: ItemDraft;
   products: readonly ProductSummary[];
-  productsLoading: boolean;
   branchId: string;
   /** The booking period as ISO instants, once it is entered and in order. */
   period: { startsAt: string; endsAt: string } | null;
@@ -30,8 +29,7 @@ interface ItemRowProps {
   /** Messages for this row, keyed without the "items.N." prefix. "" is the row as a whole. */
   errors: FieldErrors;
   onChange: (patch: Partial<ItemDraft>) => void;
-  /** Leave out when the row cannot be removed. */
-  onRemove?: () => void;
+  onRemove: () => void;
   /** Sets the booking period, when a slot is picked. */
   onPickPeriod: (startsAt: string, endsAt: string) => void;
 }
@@ -41,7 +39,6 @@ export function ItemRow({
   index,
   item,
   products,
-  productsLoading,
   branchId,
   period,
   slotDate,
@@ -63,14 +60,8 @@ export function ItemRow({
     enabled: canSeeAddOns && Boolean(item.productId),
   });
 
-  // A product opened from a link stays selectable when it is beyond the first hundred.
-  const options =
-    product.data && !products.some((option) => option.id === product.data.id)
-      ? [product.data, ...products]
-      : products;
-  const model =
-    product.data?.inventoryModel ??
-    products.find((option) => option.id === item.productId)?.inventoryModel;
+  const listed = products.find((option) => option.id === item.productId);
+  const model = product.data?.inventoryModel ?? listed?.inventoryModel;
   const variants = product.data?.variants.filter((variant) => variant.isActive) ?? [];
   const needsVariant = model === 'QUANTITY' && variants.length > 0;
   const quantity = quantityOf(item);
@@ -92,7 +83,8 @@ export function ItemRow({
       : null,
   );
   const units = model === 'QUANTITY' ? [] : (availability.data?.units ?? []);
-  const name = product.data?.name ?? `Item ${index + 1}`;
+  const name = product.data?.name ?? listed?.name ?? `Item ${index + 1}`;
+  const sku = product.data?.sku ?? listed?.sku;
 
   function toggleUnit(unitId: string, checked: boolean) {
     onChange({
@@ -103,79 +95,92 @@ export function ItemRow({
   }
 
   return (
-    <fieldset className="flex min-w-0 flex-col gap-4 rounded-md border border-border p-4">
+    <fieldset className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-sm">
       <legend className="sr-only">Item {index + 1}</legend>
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+        >
+          <Package className="size-5" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate font-semibold">
+            {product.isPending && !listed ? 'Loading the product…' : name}
+          </span>
+          <span className="truncate text-xs text-muted-foreground">
+            {[sku, model ? INVENTORY_MODEL_LABELS[model] : null].filter(Boolean).join(' · ')}
+          </span>
+          {errors.productId && (
+            <span role="alert" className="text-xs font-medium text-destructive">
+              {errors.productId}
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor={`${baseId}-quantity`} className="sr-only">
+              Quantity
+            </label>
+            <Input
+              id={`${baseId}-quantity`}
+              type="number"
+              min={1}
+              step={1}
+              placeholder="Qty"
+              aria-invalid={errors.quantity ? true : undefined}
+              aria-describedby={errors.quantity ? `${baseId}-quantity-error` : undefined}
+              className="h-9 w-20 text-center tabular-nums"
+              value={item.quantity}
+              onChange={(event) => onChange({ quantity: event.target.value })}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="size-9 shrink-0 p-0 text-muted-foreground hover:text-destructive"
+              aria-label={`Remove ${name}`}
+              title="Remove"
+              onClick={onRemove}
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          </div>
+          {errors.quantity && (
+            <span
+              id={`${baseId}-quantity-error`}
+              role="alert"
+              className="max-w-48 text-right text-xs font-medium text-destructive"
+            >
+              {errors.quantity}
+            </span>
+          )}
+        </div>
+      </div>
       {errors[''] && <Alert variant="danger">{errors['']}</Alert>}
-      <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_6rem]">
+      {variants.length > 0 && (
         <Field
-          label="Product"
-          hint={model ? INVENTORY_MODEL_LABELS[model] : undefined}
-          error={errors.productId}
+          label="Variant"
+          hint={needsVariant ? 'Stock is counted per variant.' : undefined}
+          error={errors.variantId}
+          className="sm:max-w-sm"
         >
           {(props) => (
             <Select
-              key={options.length}
+              key={variants.length}
               {...props}
-              value={item.productId}
-              disabled={productsLoading}
-              onChange={(event) =>
-                onChange({
-                  productId: event.target.value,
-                  variantId: '',
-                  chooseUnits: false,
-                  unitIds: [],
-                  addOns: {},
-                })
-              }
+              value={item.variantId}
+              onChange={(event) => onChange({ variantId: event.target.value, unitIds: [] })}
             >
-              <option value="">{productsLoading ? 'Loading…' : 'Choose…'}</option>
-              {options.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.sku ? `${option.name} (${option.sku})` : option.name}
+              <option value="">{needsVariant ? 'Choose…' : 'Any variant'}</option>
+              {variants.map((variant) => (
+                <option key={variant.id} value={variant.id}>
+                  {variant.name}
                 </option>
               ))}
             </Select>
           )}
         </Field>
-        {variants.length > 0 ? (
-          <Field
-            label="Variant"
-            hint={needsVariant ? 'Stock is counted per variant.' : undefined}
-            error={errors.variantId}
-          >
-            {(props) => (
-              <Select
-                key={variants.length}
-                {...props}
-                value={item.variantId}
-                onChange={(event) => onChange({ variantId: event.target.value, unitIds: [] })}
-              >
-                <option value="">{needsVariant ? 'Choose…' : 'Any variant'}</option>
-                {variants.map((variant) => (
-                  <option key={variant.id} value={variant.id}>
-                    {variant.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        ) : (
-          <div className="hidden sm:block" />
-        )}
-        <Field label="Quantity" error={errors.quantity}>
-          {(props) => (
-            <Input
-              type="number"
-              min={1}
-              step={1}
-              className="tabular-nums"
-              {...props}
-              value={item.quantity}
-              onChange={(event) => onChange({ quantity: event.target.value })}
-            />
-          )}
-        </Field>
-      </div>
+      )}
       {product.isError && (
         <Alert variant="danger" title="We could not load this product">
           {errorMessage(product.error)}
@@ -309,21 +314,6 @@ export function ItemRow({
         <p role="alert" className="text-xs font-medium text-destructive">
           {errors.addOns}
         </p>
-      )}
-
-      {onRemove && (
-        <div className="flex justify-end">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-destructive"
-            aria-label={`Remove ${name}`}
-            onClick={onRemove}
-          >
-            <Trash2 aria-hidden="true" />
-            Remove item
-          </Button>
-        </div>
       )}
     </fieldset>
   );

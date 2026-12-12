@@ -477,7 +477,8 @@ test('13 creates a staff-assisted booking', async () => {
   await staff.getByLabel('Starts', { exact: true }).fill(start.at('09:00'));
   await staff.getByLabel('Ends', { exact: true }).fill(end.at('09:00'));
   const item = staff.getByRole('group', { name: 'Item 1' });
-  await item.getByLabel('Product', { exact: true }).selectOption({ label: PRODUCT });
+  await staff.getByLabel('Add a product').fill(PRODUCT);
+  await staff.getByRole('option', { name: PRODUCT }).click();
   // One of the two units is already held by the online booking.
   await expect(item.getByRole('status')).toHaveText('1 of 2 free');
   await staff.getByLabel('Where the booking came from').selectOption({ label: 'Walk-in' });
@@ -519,12 +520,15 @@ test('13 creates a staff-assisted booking', async () => {
 
 test('14 refuses an overlapping reservation when every unit is taken', async () => {
   await staff.goto('/app/bookings/new');
-  await staff.getByRole('button', { name: /^Walter Walkin/ }).click();
+  await staff.getByLabel('Find a customer').fill('Walkin');
+  await staff.getByRole('option', { name: /^Walter Walkin/ }).click();
+  await expect(staff.getByRole('button', { name: 'Change customer' })).toBeVisible();
   // Inside the period both units are already booked for.
   await staff.getByLabel('Starts', { exact: true }).fill(start.at('12:00'));
   await staff.getByLabel('Ends', { exact: true }).fill(start.at('18:00'));
   const item = staff.getByRole('group', { name: 'Item 1' });
-  await item.getByLabel('Product', { exact: true }).selectOption({ label: PRODUCT });
+  await staff.getByLabel('Add a product').fill(PRODUCT);
+  await staff.getByRole('option', { name: PRODUCT }).click();
   await expect(item.getByRole('status')).toHaveText('Not available: 0 of 2 free.');
 
   // The screen does not stop the attempt; the API and the database refuse it.
@@ -813,7 +817,8 @@ test('27 verifies inventory: the damaged unit is held back, the other stays book
   await staff.getByLabel('Starts', { exact: true }).fill(start.at('09:00'));
   await staff.getByLabel('Ends', { exact: true }).fill(end.at('09:00'));
   const item = staff.getByRole('group', { name: 'Item 1' });
-  await item.getByLabel('Product', { exact: true }).selectOption({ label: PRODUCT });
+  await staff.getByLabel('Add a product').fill(PRODUCT);
+  await staff.getByRole('option', { name: PRODUCT }).click();
   await expect(item.getByRole('status')).toContainText('Not available');
 
   // The inventory dashboard counts the same units: the two cameras, one of them damaged.
