@@ -7,6 +7,7 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 ### Changed — Calendar (2026-12-12)
 
 - The calendar is redesigned around a **Month | Week | Day** switch. Week and Day are new: bookings sit at their hours, overlapping ones side by side, multi-day rentals run as bars across the top, and a line marks the time now. The day timeline is now **By unit**, beside **Blocked time**.
+- In Month view each booking is a small card: when it holds that day ("9 AM – 5 PM", "From 1 PM", "Until 10 AM" or "All day"), the customer, and what is booked. Two fit a day before "+n more".
 - A side panel holds **New booking**, a small month to jump to any day or week, the branch, and a status filter with each status's colour. The filter can hide several statuses at once and is kept in the address. Today, previous and next step by the month, week or day shown.
 
 ### Added — Inventory dashboard (2026-12-12)

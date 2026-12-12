@@ -19,7 +19,8 @@ import type { ViewProps } from './calendar';
 import { WindowNotes } from './window-notes';
 import { passes, useBookingWindow } from './use-booking-window';
 
-const SHOWN_PER_DAY = 3;
+/** Each booking is a card of up to three lines, so two fit a day before "+n more". */
+const SHOWN_PER_DAY = 2;
 
 /** A month of bookings at one branch, each shown on every day it touches. */
 export function MonthView({ state, timezone, go, filter, today, onAdd }: ViewProps) {
@@ -40,11 +41,20 @@ export function MonthView({ state, timezone, go, filter, today, onAdd }: ViewPro
   }
   const month = state.date.slice(0, 7);
 
-  /** The time a booking starts on this day, or a mark that it began earlier. */
-  const chipTime = (booking: BookingSummary, day: string) =>
-    dateKeyOf(new Date(booking.startsAt), timezone) === day
-      ? formatTime(booking.startsAt, timezone)
-      : 'cont.';
+  /** When the booking holds this day: its hours, when it starts or ends, or all day. */
+  const whenOn = (booking: BookingSummary, day: string) => {
+    const starts = dateKeyOf(new Date(booking.startsAt), timezone) === day;
+    // A booking that ends at midnight does not touch the next day.
+    const ends = dateKeyOf(new Date(Date.parse(booking.endsAt) - 1), timezone) === day;
+    // "9 AM" rather than "9:00 AM", so a whole period fits a narrow day.
+    const short = (iso: string) => formatTime(iso, timezone).replace(':00', '');
+    const start = short(booking.startsAt);
+    const end = short(booking.endsAt);
+    if (starts && ends) return `${start} – ${end}`;
+    if (starts) return `From ${start}`;
+    if (ends) return `Until ${end}`;
+    return 'All day';
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -111,16 +121,21 @@ export function MonthView({ state, timezone, go, filter, today, onAdd }: ViewPro
                           <Link
                             key={booking.id}
                             href={`/app/bookings/${booking.id}`}
-                            title={`${booking.reference} · ${booking.customer.displayName} · ${BOOKING_STATUS_LABELS[booking.status]} · ${formatPeriod(booking.startsAt, booking.endsAt, timezone)}`}
+                            title={`${booking.reference} · ${booking.customer.displayName} · ${BOOKING_STATUS_LABELS[booking.status]} · ${formatPeriod(booking.startsAt, booking.endsAt, timezone)}${booking.itemSummary ? ` · ${booking.itemSummary}` : ''}`}
                             className={cn(
-                              'block truncate rounded-md border px-1.5 py-0.5 text-xs font-medium hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                              'flex min-w-0 flex-col gap-px rounded-md border border-l-[3px] px-1.5 py-1 text-xs leading-tight hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                               bookingBarClasses(booking.status),
                             )}
                           >
-                            <span className="tabular-nums opacity-80">
-                              {chipTime(booking, day)}
-                            </span>{' '}
-                            {booking.customer.displayName}
+                            <span className="truncate text-[0.6875rem] tabular-nums opacity-80">
+                              {whenOn(booking, day)}
+                            </span>
+                            <span className="truncate font-semibold">
+                              {booking.customer.displayName}
+                            </span>
+                            <span className="truncate text-[0.6875rem] opacity-75">
+                              {booking.itemSummary || booking.reference}
+                            </span>
                             <span className="sr-only">
                               , {booking.reference}, {BOOKING_STATUS_LABELS[booking.status]}
                             </span>
