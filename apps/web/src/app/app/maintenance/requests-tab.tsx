@@ -12,15 +12,16 @@ import {
   TableHeader,
   TableRow,
 } from '@rentflow/ui';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ClipboardList, Plus } from 'lucide-react';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
+import { CircleAlert, ClipboardList, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { FilterForm, FilterSelect } from '@/components/list/filter-form';
+import { initialsOf } from '@/components/avatar';
 import { PagedList } from '@/components/list/paged-list';
 import { useUrlView } from '@/components/list/use-url-view';
 import {
   PriorityBadge,
+  PRIORITY_TILE_TONES,
   REQUEST_STATUS_LABELS,
   REQUEST_STATUSES,
   RequestStatusBadge,
@@ -28,6 +29,7 @@ import {
   WORK_ORDER_STATUS_LABELS,
 } from '@/components/maintenance/labels';
 import { CloseRequestDialog, ReportProblemDialog } from '@/components/maintenance/request-forms';
+import { StatusTabs } from '@/components/list/status-tabs';
 import { useBranchTimezone } from '@/components/maintenance/use-maintenance';
 import { PlanWorkDialog } from '@/components/maintenance/work-order-form';
 import { TextLink } from '@/components/text-link';
@@ -38,6 +40,12 @@ import { parseChoice, parsePage } from '@/lib/url-state';
 
 const PAGE_SIZE = 20;
 const TAB = 'requests';
+
+type StatusChoice = (typeof REQUEST_STATUSES)[number] | 'all';
+const STATUS_TABS: readonly { value: StatusChoice; label: string }[] = [
+  ...REQUEST_STATUSES.map((status) => ({ value: status, label: REQUEST_STATUS_LABELS[status] })),
+  { value: 'all', label: 'All' },
+];
 
 function isOpen(request: MaintenanceRequestInfo): boolean {
   return request.status === 'OPEN' || request.status === 'IN_PROGRESS';
@@ -60,7 +68,7 @@ function RequestsTable({
   return (
     <Table className={stale ? 'opacity-60' : undefined}>
       <TableHeader>
-        <TableRow>
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
           <TableHead>Request</TableHead>
           <TableHead>Unit</TableHead>
           <TableHead>Status</TableHead>
@@ -73,19 +81,29 @@ function RequestsTable({
         {requests.map((request) => (
           <TableRow key={request.id}>
             <TableCell className="max-w-sm">
-              <span className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">{request.number}</span>
-                <span className="break-words font-medium">{request.title}</span>
-                {request.description && (
-                  <span className="line-clamp-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                    {request.description}
+              <span className="flex items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg ${PRIORITY_TILE_TONES[request.priority]}`}
+                >
+                  <CircleAlert className="size-4" />
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-mono text-xs font-semibold text-muted-foreground">
+                    {request.number}
                   </span>
-                )}
-                {request.resolution && (
-                  <span className="break-words text-xs text-muted-foreground">
-                    Decided: {request.resolution}
-                  </span>
-                )}
+                  <span className="break-words font-medium">{request.title}</span>
+                  {request.description && (
+                    <span className="line-clamp-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                      {request.description}
+                    </span>
+                  )}
+                  {request.resolution && (
+                    <span className="break-words text-xs text-muted-foreground">
+                      Decided: {request.resolution}
+                    </span>
+                  )}
+                </span>
               </span>
             </TableCell>
             <TableCell>
@@ -106,9 +124,19 @@ function RequestsTable({
               <span className="whitespace-nowrap">
                 {formatDateTime(request.createdAt, branchTimezone(request.branch.id))}
               </span>
-              <span className="block text-xs text-muted-foreground">
-                {request.reportedBy?.name ?? 'Someone no longer on the team'} ·{' '}
-                {SOURCE_LABELS[request.source]}
+              <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                {request.reportedBy && (
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary"
+                  >
+                    {initialsOf(request.reportedBy.name)}
+                  </span>
+                )}
+                <span>
+                  {request.reportedBy?.name ?? 'Someone no longer on the team'} ·{' '}
+                  {SOURCE_LABELS[request.source]}
+                </span>
               </span>
             </TableCell>
             <TableCell>
@@ -118,7 +146,10 @@ function RequestsTable({
                 <ul className="flex flex-col gap-0.5 text-sm">
                   {request.workOrders.map((order) => (
                     <li key={order.id}>
-                      <TextLink href={`/app/maintenance/work-orders/${order.id}`}>
+                      <TextLink
+                        href={`/app/maintenance/work-orders/${order.id}`}
+                        className="font-mono font-semibold"
+                      >
                         {order.number}
                       </TextLink>{' '}
                       <span className="text-xs text-muted-foreground">
@@ -178,6 +209,21 @@ export function RequestsTab({ canManage }: { canManage: boolean }) {
   const filtered = Boolean(view.status);
 
   const query = { page: view.page, pageSize: PAGE_SIZE, status: view.status };
+  const counts = useQueries({
+    queries: STATUS_TABS.map((tab) => {
+      const countQuery = {
+        page: 1,
+        pageSize: 1,
+        status: tab.value === 'all' ? undefined : tab.value,
+      };
+      return {
+        queryKey: queryKeys.maintenance.requests(countQuery),
+        queryFn: ({ signal }: { signal: AbortSignal }) =>
+          api.maintenance.requests.list(countQuery, { signal }),
+        placeholderData: keepPreviousData,
+      };
+    }),
+  });
   const requests = useQuery({
     queryKey: queryKeys.maintenance.requests(query),
     queryFn: ({ signal }) => api.maintenance.requests.list(query, { signal }),
@@ -195,24 +241,16 @@ export function RequestsTab({ canManage }: { canManage: boolean }) {
           </Button>
         )}
       </div>
-      <FilterForm
-        resetKey={view.status ?? 'all'}
-        filtered={filtered}
-        searchable={false}
-        onClear={() => show({ tab: TAB })}
-        onApply={(read) => go({ page: 1, status: parseChoice(read('status'), REQUEST_STATUSES) })}
-      >
-        <FilterSelect
-          name="status"
-          label="Status"
-          allLabel="All statuses"
-          defaultValue={view.status}
-          options={REQUEST_STATUSES.map((status) => ({
-            value: status,
-            label: REQUEST_STATUS_LABELS[status],
-          }))}
+      <div className="border-b border-border px-5 py-4">
+        <StatusTabs
+          label="Show requests by status"
+          tabs={STATUS_TABS}
+          selected={view.status ?? 'all'}
+          counts={counts.map((count) => count.data?.pagination.total)}
+          urgent={['OPEN']}
+          onSelect={(value) => go({ page: 1, status: value === 'all' ? undefined : value })}
         />
-      </FilterForm>
+      </div>
       <PagedList
         query={requests}
         subject="the maintenance requests"

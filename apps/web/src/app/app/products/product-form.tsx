@@ -1,13 +1,18 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { INVENTORY_MODEL_LABELS, INVENTORY_MODELS, type ProductDetail } from '@rentflow/types';
+import {
+  INVENTORY_MODEL_LABELS,
+  INVENTORY_MODELS,
+  type InventoryModel,
+  type ProductDetail,
+} from '@rentflow/types';
 import { Alert, Button, Field, Input, Select, Skeleton, Textarea, useToast } from '@rentflow/ui';
 import { productSchema, type ProductInput } from '@rentflow/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo } from 'react';
+import { useMemo, type FormEvent } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { AttributeFields } from '@/components/catalog/attribute-fields';
@@ -26,6 +31,16 @@ interface ProductFormProps {
   /** The product being edited. Leave out to create one. */
   product?: ProductDetail;
   readOnly?: boolean;
+  /**
+   * Set when the form is shown inside another screen (a dialog) to create a
+   * product without leaving it: the tracking is fixed to what that screen
+   * needs, and the new product is handed back instead of being opened.
+   */
+  embedded?: {
+    inventoryModel: InventoryModel;
+    onCreated: (product: ProductDetail) => void;
+    onCancel: () => void;
+  };
 }
 
 const FIELDS = [
@@ -39,7 +54,7 @@ const FIELDS = [
 
 const NO_DEFINITIONS = [] as const;
 
-export function ProductForm({ product, readOnly = false }: ProductFormProps) {
+export function ProductForm({ product, readOnly = false, embedded }: ProductFormProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -63,7 +78,7 @@ export function ProductForm({ product, readOnly = false }: ProductFormProps) {
       name: product?.name ?? '',
       sku: product?.sku ?? '',
       description: product?.description ?? '',
-      inventoryModel: product?.inventoryModel ?? 'SERIALIZED',
+      inventoryModel: product?.inventoryModel ?? embedded?.inventoryModel ?? 'SERIALIZED',
       replacementValue: product?.replacementValue ?? null,
     },
   });
@@ -85,8 +100,9 @@ export function ProductForm({ product, readOnly = false }: ProductFormProps) {
     activeOnly: true,
     keep: product?.category.id,
   });
+  const fixedModel = modelLocked && product ? product.inventoryModel : embedded?.inventoryModel;
 
-  const onSubmit = handleSubmit(
+  const save = handleSubmit(
     async (values) => {
       const checked = attributes.validate();
       if (!checked) return;
@@ -101,7 +117,8 @@ export function ProductForm({ product, readOnly = false }: ProductFormProps) {
           const saved = await api.products.create(body);
           queryClient.setQueryData(queryKeys.catalog.product(saved.id), saved);
           toast({ title: 'Product created', description: saved.name });
-          router.push(`/app/products/${saved.id}`);
+          if (embedded) embedded.onCreated(saved);
+          else router.push(`/app/products/${saved.id}`);
         }
         await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.all });
       } catch (error) {
@@ -112,6 +129,12 @@ export function ProductForm({ product, readOnly = false }: ProductFormProps) {
     // Attribute problems are shown together with the other fields' problems.
     () => void attributes.validate(),
   );
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    // Inside a dialog this form sits within another screen's form in React's
+    // tree; its submit must not reach that one.
+    if (embedded) event.stopPropagation();
+    void save(event);
+  };
 
   if (categories.isSuccess && options.length === 0) {
     return (
@@ -155,7 +178,9 @@ export function ProductForm({ product, readOnly = false }: ProductFormProps) {
                   onChange: (event: { target: { value: string } }) => {
                     // A new product takes its tracking from the category; an existing one keeps its own.
                     const chosen = categories.data?.find((item) => item.id === event.target.value);
-                    if (chosen && !product) setValue('inventoryModel', chosen.inventoryModel);
+                    if (chosen && !product && !embedded) {
+                      setValue('inventoryModel', chosen.inventoryModel);
+                    }
                   },
                 })}
               >
@@ -180,24 +205,19 @@ export function ProductForm({ product, readOnly = false }: ProductFormProps) {
           <Field
             label="How it is tracked"
             hint={
-              modelLocked
-                ? 'Fixed while the product has stock, assets, or resources.'
-                : 'Individually tracked items, counted stock, or time slots.'
+              embedded
+                ? 'Fixed: this is the kind of product you are adding here.'
+                : modelLocked
+                  ? 'Fixed while the product has stock, assets, or resources.'
+                  : 'Individually tracked items, counted stock, or time slots.'
             }
             error={errors.inventoryModel?.message}
           >
             {(props) =>
-              modelLocked && product ? (
-                // Not registered: the saved value stays in the form and is sent unchanged.
-                <Select
-                  {...props}
-                  disabled
-                  value={product.inventoryModel}
-                  onChange={() => undefined}
-                >
-                  <option value={product.inventoryModel}>
-                    {INVENTORY_MODEL_LABELS[product.inventoryModel]}
-                  </option>
+              fixedModel ? (
+                // Not registered: the value stays in the form and is sent unchanged.
+                <Select {...props} disabled value={fixedModel} onChange={() => undefined}>
+                  <option value={fixedModel}>{INVENTORY_MODEL_LABELS[fixedModel]}</option>
                 </Select>
               ) : (
                 <Select {...props} {...register('inventoryModel')}>
@@ -260,10 +280,16 @@ export function ProductForm({ product, readOnly = false }: ProductFormProps) {
 
         {!readOnly && (
           <div className="flex justify-end gap-2">
-            {!product && (
-              <Button asChild variant="outline">
-                <Link href="/app/products">Cancel</Link>
+            {embedded ? (
+              <Button variant="outline" onClick={embedded.onCancel} disabled={isSubmitting}>
+                Cancel
               </Button>
+            ) : (
+              !product && (
+                <Button asChild variant="outline">
+                  <Link href="/app/products">Cancel</Link>
+                </Button>
+              )
             )}
             <SubmitButton
               pending={isSubmitting}

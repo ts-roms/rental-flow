@@ -4,6 +4,87 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added - Voice questions for the assistant (2026-12-12)
+
+- **Ask by voice.** A microphone button beside the question box (assistant page and the floating assistant) listens, shows what it hears, asks the question and reads the answer aloud. It uses the browser's own speech, so it is free; it is hidden in browsers without it, such as Firefox.
+- **Spoken questions are tidied first** on the server (`source: 'voice'` on `POST /ai/chat`): filler sounds removed, spoken numbers and spelled-out booking references turned into digits and references. Typed questions are untouched, and permissions are checked exactly as before.
+- **Reusable packages.** `@rentflow/voice-core` (adapter contract, transcript clean-up, spoken-text helper; no framework) and `@rentflow/voice-react` (speech hooks), so other Next.js and NestJS products can plug in their own adapter. `RentflowVoiceAdapter` is RentFlow's.
+
+### Changed — Assistant, page headings and New booking (2026-12-12)
+
+- **Assistant page redesigned.** A Questions | Suggestions switch; conversations grouped by Today, Yesterday, Previous 7 days and Older, with New conversation on top; a greeting with ready-made questions as cards; answers beside the assistant's mark; one rounded box to write in.
+- **The assistant from any page.** A round button at the bottom right opens a chat over the page, for people whose plan and role include the assistant. The conversation stays open from page to page; the expand button opens it on the full page; Escape closes it. It is not shown on the assistant's own page.
+- **No breadcrumbs.** Page headings no longer show a "Dashboard ›" trail. A page below another, such as one booking below Bookings, has a "← Bookings" link back instead.
+- **New booking redesigned** as four numbered steps (Customer, Where and when, Items, Options), each marked once filled in. Discount, note, repeat and how to book share one Options card. The summary says who, where and when above the price.
+- **Team** opens with figures for members, active and suspended members, and invitations waiting. Each member shows their initials (filled for you) with their email under their name as a link, their branch access with a pin, and actions with icons; suspended members are dimmed. Inviting a person sits in its own card beside the invitations, each of which has a mail tile coloured by its status and its role as a chip.
+- **Roles** opens with figures for built-in and custom roles, built-in roles your business changed, and roles nobody holds. Each role has a tile (a lock for Owner and Administrator, a shield for the other built-in roles, a person for custom ones), its member count with an icon, and its permissions as a count over a bar of how many of all permissions it grants; View carries an eye, and Edit and Delete are icons. A role's details group its permissions into cards with a tick beside each.
+- **Branches** opens with figures for active and inactive branches, cities, and the default branch. Each branch has a store tile, its code as a tag, its city with a pin, and a new Contact column with its phone and email as links and its own time zone when it has one; the actions carry icons, Edit is a pencil, and inactive branches are dimmed.
+- **The resources list** is filtered by status tabs with counts (In maintenance in amber when any), beside the search, product, and branch filters. Each row leads with the name beside a tile coloured by status, then the code as a tag, the branch with a pin, and the capacity with a people icon; inactive resources are dimmed, and clicking a row opens the resource. A product's page shows its resources the same way.
+- **The assets list** is filtered by status tabs with counts (Damaged and Lost in amber when any), beside the search, product, branch, and condition filters. Each row has a tile coloured by status, the tag in monospace, the variant as a tag, the branch with a pin, and the condition beside a five-mark meter; retired assets are dimmed, and clicking a row opens the asset. A product's page shows its assets the same way.
+- **Categories** opens with figures for main categories, subcategories, the products in them, and archived ones. Main categories have a folder tile and a tinted row, and subcategories sit indented under them with a smaller tile; each shows an icon for how it is tracked, a product count that opens its products, and quieter Archive and Delete buttons; archived categories are dimmed.
+- **The products list** is filtered by status tabs with counts (All, Active, Draft, Archived) beside the search, category, and tracking filters. Each row has a product tile with its variant count, the SKU as a tag, the category as a chip, an icon for how it is tracked, and a bar of what can be rented now against the total, red when none can; archived products are dimmed, and clicking a row opens the product.
+- **Inventory**'s stock and movements card has its two views as a segmented switch with icons and a line saying what each shows. Stock rows show a product tile, the variant as a tag, the branch with a pin, held-back counts in amber, nothing to rent in red, and a bar of rentable against held back. Movements show an icon for each kind of change, gains in green and losses in red, and who made them with initials. The same tables appear on a product's and an asset's page.
+- **Maintenance** has its three tabs as one bar with icons, and the open work and open requests counted on them. Work orders and requests are filtered by status tabs with counts in place of a dropdown; each row has an icon tile for the kind of work, coloured by priority; work orders show who they are assigned to with initials and open when the row is clicked, and requests show the reporter's initials.
+- **Reports** has its tabs as one bar with an icon for each report, and its ready-made periods as buttons that apply at once beside the custom dates and filters. Each report names its period in a tag above the figures, its panels have a ruled heading, and its bars are thicker and highlight on hover.
+- **The ledger** opens its trial balance with a banner saying whether debits equal credits, with both totals; accounts show their code as a tag and their kind as a coloured badge, with the balance in bold. Each entry has an icon for a payment, a refund, or a deposit used, and its credit lines are indented under its debit lines.
+- **Finance** offers one-click periods (Today, Last 7 days, This month, Last month, This year) beside the custom dates. Collections by day is a column chart (by month for periods over two months) whose figures are also read out to screen readers; collections by method show each method's icon and share of the total; income is split in a bar with a legend; deposits show what came in and went out beside what is held now; and the bookings that still owe money show the customer's initials.
+- **The refunds list** has status tabs with counts and a branch choice that apply at once, an icon for whether a payment or a deposit was paid back, the method icon coloured by status as on payments, amounts in bold (struck through when the refund failed), and who recorded it with their initials.
+- **The payments list** has status tabs with counts that apply at once (the count awaiting confirmation stands out), and the method, branch and date filters beside the search. Each payment shows an icon for its method, coloured by its status, and its amount in bold; a failed payment's amount is struck through. A booking's payments use the same table.
+- **The rentals list** has its tabs as a segmented control, with the overdue count in red, a search with an icon, and richer rows: the reference with its branch, the customer with initials, the products, the period with a bar showing how much of it has gone and how long until it is due or how late it is, the status, and the charges still owed in red. Overdue rows are tinted, and a click anywhere on a row opens the rental.
+- **The customers list** has status tabs with counts that apply at once, a search on its own, and richer rows: initials or a building for a company, the email and phone together, the group as a tag, and Bookings, Edit and Delete as compact buttons. A click anywhere on a row opens the customer.
+- **The bookings list** has its status tabs as a segmented control with counts, and richer rows: the reference with the day it was made, the customer with initials and where the booking came from, the products, the period with its branch and length, the status, and the total. A click anywhere on a row opens the booking.
+- **A booking's page** shows a progress strip (Requested, Confirmed, Handed over, Returned, or where it was closed) and keeps a summary column beside the details: the total, charges, deposit, discount code and dates, and a Manage booking card with Reschedule, No-show, Reject and Cancel. Confirm, Hand over and the rental link stay at the top. The customer, the period with how long it runs, and each product with the units it holds are shown as cards, and the history is a timeline.
+- **Customer requests** is an inbox: the number waiting, status tabs and type chips that apply at once, and one card per request with its type, booking, message, new time, customer and how long it has waited. The same type icons are used in the requests shown on a booking.
+- **Adding products** is a search box in the Items step, like finding a customer: each product picked is added as a line of its own, shown as a card with its name and SKU, and its quantity box (Qty) beside the remove button, and products already on the booking are marked Added. The Product dropdown on each line and the Add another product button are gone. How to book is laid out in two columns.
+- **Finding a customer** lists nobody until something is typed. The matches open in a list under the search box, which the arrow keys and Enter move through, and **Add customer** is the last choice in that list, with what was typed already filled in as the name, email or phone.
+
+### Changed — Enterprise during the demo (2026-12-12)
+
+- While the platform marks its prices as demo prices (Platform settings), a business owner can switch to Enterprise themselves from Billing. It applies at once and nothing is invoiced; an unpaid invoice for the current period is voided. Once demo prices are switched off, Enterprise is "Contact us" again and is set by an administrator.
+
+### Changed — Calendar (2026-12-12)
+
+- The calendar is redesigned around a **Month | Week | Day** switch. Week and Day are new: bookings sit at their hours, overlapping ones side by side, multi-day rentals run as bars across the top, and a line marks the time now. The day timeline is now **By unit**, beside **Blocked time**.
+- In Month view each booking is a small card: when it holds that day ("9 AM – 5 PM", "From 1 PM", "Until 10 AM" or "All day"), the customer, and what is booked. Two fit a day before "+n more".
+- Week and Day use the same three lines: the hours, the customer and what is booked; a short booking shows what fits, and Day adds the reference and status. Multi-day bars show their dates and times, the customer and what is booked.
+- A side panel holds **New booking**, a small month to jump to any day or week, the branch, and a status filter with each status's colour. The filter can hide several statuses at once and is kept in the address. Today, previous and next step by the month, week or day shown.
+
+### Added — Inventory dashboard (2026-12-12)
+
+- The Inventory page opens on a dashboard, above the stock list and movement history. It shows units free, in use and out of service (a ring chart), the replacement value of the stock, products short of units, units added and removed month by month (3, 6 or 12 months, with a table view), recent movements, the most booked products of the last 30 days, each branch's share of units in use, stock by category, and the units most recently taken out of service. The assistant panel sits beside the charts. Receive stock and Register an asset are on the dashboard; a refresh button recounts.
+- `GET /api/v1/inventory/dashboard` (`inventory.read`) returns every figure in one answer, limited to the reader's branches. Booking demand is included only for those who may read bookings.
+
+### Changed — Form inputs (2026-12-12)
+
+- Text boxes, dropdowns and text areas across the app share a new look: a softly tinted field with a clearer border that darkens on hover, turns to the card colour with a wider focus ring when active, and is tinted red when its value is refused. Disabled fields are greyed, and a file input's button reads as part of the field. Sizes are unchanged, so no form's layout moves. Checkboxes use the same focus ring.
+
+### Added — Houses and rooms business type (2026-12-12)
+
+- A new business type and category template, **Houses and rooms** (houses, apartments, rooms and bed spaces rented by the night or month). Each house or room is one unit with its own calendar; the template records property type, bedrooms, bathrooms, how many it sleeps, furnishing and amenities on the listing, unit or room number, address and floor area on the unit, and occupants on the booking, with an inspection at hand-over and return and a valid ID required. It appears on sign-up step 2 and under Add from template. The landing page's list of rentals names it.
+
+### Changed — Main categories are limited by plan, with extra categories as an add-on (2026-12-12)
+
+- **Every main category counts.** The plan's category limit (Starter 1, Basic 2, Professional 5, Enterprise none) now covers every active main category, whether it came from a template or was created blank. Before, only template categories counted and a blank one went round the limit. Subcategories and archived categories are not counted. The API checks the limit when a main category is created, restored from the archive, or made out of a subcategory.
+- **Extra categories.** A business can pay for main categories beyond its plan's on Billing → Extra categories (`POST /billing/extra-categories`, needs `billing.manage`). The price is one platform setting, per category per month (Admin → Settings, default ₱299.00 as a proposal; a year is twelve times it; empty means extras are not sold).
+  - In a trial an extra applies at once and is on the first invoice.
+  - On a paid subscription it applies at once and an invoice is issued for the rest of the current period.
+  - Every renewal invoice carries a line for the extras held.
+  - Fewer extras apply at once if the categories in use still fit; nothing paid for the current period is returned.
+- **Screens.** Categories and the template dialog show "N of M main categories used" and, when full, link to upgrading or to the add-on. An administrator can set a business's extras in its subscription form.
+- Migration `20261212090000_extra_categories` adds `subscriptions.extra_business_types`.
+- A business already over its limit keeps its categories and cannot add another until it upgrades, buys extras, or archives some.
+
+### Changed — Dropdown lists and navigation font (2026-12-12)
+
+- **Dropdowns.** The list a dropdown opens is drawn in the app's own look (rounded card, soft highlight on hover, the chosen line tinted with a tick) in light and dark themes, instead of the operating system's list. The control is still a native select, so keyboard, screen-reader and phone behaviour are unchanged. This uses the browser's customisable select, available in Chrome and Edge; Firefox and Safari keep the platform's list until they support it.
+- **Navigation.** Links in the app's side navigation and the landing page's top menu use a regular weight; the current page in the side navigation is medium rather than semibold.
+
+### Changed — Sign-up, asset form and landing page (2026-12-12)
+
+- **Sign-up, step 2.** The business-type cards scroll inside their own box with an always-visible scrollbar, so the page itself stays still (on windows shorter than about 700px the page still scrolls). One type is now **required**: Continue stays on the step and says so until a card is chosen, and a chosen card can be swapped but not cleared. The web form enforces this; the sign-up API still accepts a registration without a type (the administrator and on-premises paths create businesses that way).
+- **Register asset.** The Product picker ends with **+ Add product…** for people who may manage the catalogue. It opens the product form in a dialog, fixed to item-by-item tracking, and selects the new product on the asset form without losing what was typed.
+- **Landing page.** A new **AI Assistant** section lists what the assistant answers (availability and bookings, overdue rentals, revenue, inventory and utilisation, demand and pricing suggestions, maintenance, customer questions and how-to, daily summary), each with an example question the assistant recognises, and what it never does.
+
 ### Changed — Photographs at hand-over and return (2026-12-11)
 
 - The photograph control on each item at hand-over and at return has two buttons: **Take photo**, which opens the camera on a phone or tablet, and **Upload photos**, which picks existing pictures. Pictures added on the screen show as thumbnails before the hand-over or return is saved. Limits are unchanged (JPEG, PNG or WebP, 10 MB each, 20 per item).

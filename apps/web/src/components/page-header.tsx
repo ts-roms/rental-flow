@@ -1,23 +1,24 @@
-import { ChevronRight } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { APP_HOME } from '@/lib/navigation';
 
 export interface Crumb {
   href: string;
   label: string;
 }
 
-const APP_ROOT: Crumb = { href: APP_HOME, label: 'Dashboard' };
-
+/*
+ * There is no breadcrumb trail: the side navigation already says where a page
+ * is. A page below another (a booking below Bookings) keeps a link back to it.
+ */
 interface PageHeaderProps {
   title: string;
   description?: ReactNode;
-  /** Adds a breadcrumb trail back to the area's home page. Leave off on the home page itself. */
+  /** Set false to leave out the link back to the page above, where there is one. */
   breadcrumb?: boolean;
-  /** The first crumb. Defaults to the business dashboard. */
+  /** Kept for callers; the area's home page is never linked back to. */
   root?: Crumb;
-  /** Pages between the root and this one. */
+  /** The pages above this one, outermost first. The nearest is linked back to. */
   parents?: readonly Crumb[];
   /** Shown next to the title, for example a status badge. */
   badge?: ReactNode;
@@ -30,33 +31,22 @@ export function PageHeader({
   title,
   description,
   breadcrumb = true,
-  root = APP_ROOT,
   parents = [],
   badge,
   actions,
   size = 'default',
 }: PageHeaderProps) {
+  const back = parents.at(-1);
   return (
     <div className="flex flex-col gap-2">
-      {breadcrumb && (
-        <nav aria-label="Breadcrumb">
-          <ol className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
-            {[root, ...parents].map((crumb) => (
-              <li key={crumb.href} className="flex items-center gap-1">
-                <Link
-                  href={crumb.href}
-                  className="rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {crumb.label}
-                </Link>
-                <ChevronRight aria-hidden="true" className="size-3.5 opacity-60" />
-              </li>
-            ))}
-            <li aria-current="page" className="font-medium text-foreground">
-              {title}
-            </li>
-          </ol>
-        </nav>
+      {breadcrumb && back && (
+        <Link
+          href={back.href}
+          className="inline-flex items-center gap-1.5 self-start rounded text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          {back.label}
+        </Link>
       )}
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">

@@ -313,6 +313,19 @@ export const balanceQuerySchema = paginationQuerySchema
   });
 export type BalanceQuery = z.infer<typeof balanceQuerySchema>;
 
+/** How far back the inventory dashboard's month-by-month chart reaches. */
+export const INVENTORY_DASHBOARD_MONTHS = [3, 6, 12] as const;
+export const inventoryDashboardQuerySchema = z.object({
+  months: z.coerce
+    .number()
+    .int()
+    .refine((value) => (INVENTORY_DASHBOARD_MONTHS as readonly number[]).includes(value), {
+      message: 'Choose 3, 6 or 12 months',
+    })
+    .default(12),
+});
+export type InventoryDashboardQuery = z.infer<typeof inventoryDashboardQuerySchema>;
+
 export const movementQuerySchema = paginationQuerySchema
   .pick({ page: true, pageSize: true })
   .extend({

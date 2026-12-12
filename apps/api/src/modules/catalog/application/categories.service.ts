@@ -15,6 +15,13 @@ import {
   type CreateAttributeInput,
   type UpdateAttributeInput,
 } from '@rentflow/validation';
+import {
+  entitlementsAreLicensed,
+  extraCategoryPrice,
+  loadPlatformSettings,
+  money,
+} from '@rentflow/database';
+import { PlatformPrismaService } from '../../../common/database/platform-prisma.service.js';
 import { TenantDb, type TenantTx } from '../../../common/database/tenant-db.service.js';
 import { AuditService } from '../../audit/application/audit.service.js';
 import { EntitlementsService } from '../../entitlements/entitlements.service.js';
@@ -77,6 +84,7 @@ export class CategoriesService {
     private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
     private readonly entitlements: EntitlementsService,
+    private readonly platform: PlatformPrismaService,
   ) {}
 
   list(): Promise<CategoryInfo[]> {
@@ -111,6 +119,8 @@ export class CategoriesService {
   create(input: CategoryInput): Promise<CategoryDetail> {
     return this.tenantDb.run(async (tx, tenantId) => {
       if (input.parentId) await this.requireTopLevel(tx, tenantId, input.parentId);
+      // A main category counts against the plan; a subcategory does not.
+      else await this.entitlements.assertCanAddBusinessType(tx, tenantId);
       const row = await tx.rentalCategory.create({
         data: {
           tenantId,
@@ -141,11 +151,30 @@ export class CategoriesService {
     return CATEGORY_TEMPLATES.map(({ key, name, description }) => ({ key, name, description }));
   }
 
-  /** How many business types the business has used of what its plan allows. */
-  businessTypeAllowance(): Promise<BusinessTypeAllowance> {
+  /** How many main categories the business has, of how many it may have, and what one more costs. */
+  async businessTypeAllowance(): Promise<BusinessTypeAllowance> {
+    // Platform settings are not readable on the tenant connection.
+    const settings = await loadPlatformSettings(this.platform.client);
     return this.tenantDb.run(async (tx, tenantId) => {
       const { limits, usage } = await this.entitlements.current(tx, tenantId);
-      return { used: usage.businessTypes, limit: limits.maxBusinessTypes };
+      const subscription = await tx.subscription.findUniqueOrThrow({
+        where: { tenantId },
+        include: { plan: true },
+      });
+      const limit = limits.maxBusinessTypes;
+      // On-premises the licence sets the limit and nothing is sold on top of it.
+      const sold = limit !== null && !entitlementsAreLicensed();
+      const extras = sold ? subscription.extraBusinessTypes : 0;
+      const price = sold ? extraCategoryPrice(settings, subscription.interval) : null;
+      return {
+        used: usage.businessTypes,
+        limit,
+        included: limit === null ? null : limit - extras,
+        extras,
+        extraPrice: price === null ? null : money(price),
+        interval: subscription.interval,
+        currency: subscription.plan.currency,
+      };
     });
   }
 
@@ -170,6 +199,10 @@ export class CategoriesService {
       const current = await this.require(tx, tenantId, id);
       if (input.parentId !== current.parentId) {
         await this.assertCanMove(tx, tenantId, id, input.parentId);
+        // A subcategory that becomes a main one starts to count.
+        if (input.parentId === null && current.status === 'ACTIVE') {
+          await this.entitlements.assertCanAddBusinessType(tx, tenantId);
+        }
       }
       await tx.rentalCategory.updateMany({
         where: { tenantId, id },
@@ -199,6 +232,10 @@ export class CategoriesService {
     return this.tenantDb.run(async (tx, tenantId) => {
       const current = await this.require(tx, tenantId, id);
       if (current.status !== input.status) {
+        // Restoring a main category brings it back into the count.
+        if (input.status === 'ACTIVE' && current.parentId === null) {
+          await this.entitlements.assertCanAddBusinessType(tx, tenantId);
+        }
         await tx.rentalCategory.updateMany({
           where: { tenantId, id },
           data: { status: input.status },

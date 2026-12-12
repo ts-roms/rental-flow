@@ -112,7 +112,7 @@ test('01 registers a tenant', async () => {
     email: ownerEmail,
     password,
     // What this business rents out: sets up that category and no other.
-    businessTypes: ['Dress and fashion'],
+    businessType: 'Dress and fashion',
   });
   await expect(main(owner)).toContainText(`Welcome back, Olivia!`);
   await expect(main(owner)).toContainText(business);
@@ -292,6 +292,28 @@ test('08 registers assets', async () => {
     await expect(owner.getByRole('heading', { name: tag, level: 1 })).toBeVisible();
   }
 
+  // A product that does not exist yet is added from the picker, without leaving the form.
+  await owner.goto('/app/assets/new');
+  await owner.getByLabel('Asset tag').fill('TRI-001');
+  await owner.getByLabel('Product', { exact: true }).selectOption({ label: '+ Add product…' });
+  const adding = await openDialog(owner, 'Add product');
+  await expect(adding.getByLabel('How it is tracked')).toBeDisabled();
+  await expect(adding.getByLabel('How it is tracked')).toHaveValue('SERIALIZED');
+  // An empty form says what is missing and saves nothing, here or behind the dialog.
+  await adding.getByRole('button', { name: 'Create product' }).click();
+  await expect(adding).toContainText('Choose a category');
+  await adding.getByLabel('Name', { exact: true }).fill(`Tripod ${run}`);
+  await adding.getByLabel('Category', { exact: true }).selectOption({ label: CATEGORY });
+  await adding.getByRole('button', { name: 'Create product' }).click();
+  await expectToast(owner, 'Product created', `Tripod ${run}`);
+  await expect(adding).toBeHidden();
+  // Still on the asset form, with the new product chosen and what was typed kept.
+  await expect(owner).toHaveURL(/\/app\/assets\/new$/);
+  await expect(owner.getByLabel('Product', { exact: true }).locator('option:checked')).toHaveText(
+    `Tripod ${run}`,
+  );
+  await expect(owner.getByLabel('Asset tag')).toHaveValue('TRI-001');
+
   await owner.goto('/app/assets');
   for (const tag of ['CAM-001', 'CAM-002']) {
     await expect(
@@ -436,8 +458,14 @@ test('12 submits an online booking', async () => {
 
 test('13 creates a staff-assisted booking', async () => {
   await staff.goto('/app/bookings/new');
-  await staff.getByRole('button', { name: 'Add customer' }).click();
+  // Nobody is listed until a search; adding a customer is the last choice in the list.
+  await expect(staff.getByRole('listbox', { name: 'Matching customers' })).toBeHidden();
+  await staff.getByLabel('Find a customer').fill('Walter Walkin');
+  await expect(staff.getByText('No active customer matches “Walter Walkin”.')).toBeVisible();
+  await staff.getByRole('option', { name: 'Add customer “Walter Walkin”' }).click();
   const dialog = await openDialog(staff, 'Add customer');
+  // What was searched for is already filled in.
+  await expect(dialog.getByLabel('First name')).toHaveValue('Walter');
   await dialog.getByLabel('First name').fill('Walter');
   await dialog.getByLabel('Last name (optional)').fill('Walkin');
   await dialog.getByLabel('Phone (optional)').fill('09191234567');
@@ -449,7 +477,8 @@ test('13 creates a staff-assisted booking', async () => {
   await staff.getByLabel('Starts', { exact: true }).fill(start.at('09:00'));
   await staff.getByLabel('Ends', { exact: true }).fill(end.at('09:00'));
   const item = staff.getByRole('group', { name: 'Item 1' });
-  await item.getByLabel('Product', { exact: true }).selectOption({ label: PRODUCT });
+  await staff.getByLabel('Add a product').fill(PRODUCT);
+  await staff.getByRole('option', { name: PRODUCT }).click();
   // One of the two units is already held by the online booking.
   await expect(item.getByRole('status')).toHaveText('1 of 2 free');
   await staff.getByLabel('Where the booking came from').selectOption({ label: 'Walk-in' });
@@ -465,16 +494,41 @@ test('13 creates a staff-assisted booking', async () => {
   await expect(main(staff)).toContainText('Walk-in booking');
   await expect(main(staff)).toContainText('Confirmed');
   await expect(main(staff)).toContainText(/Holding: CAM-00[12]/);
+
+  // The calendar shows it in its day, its week and its month.
+  await owner.goto(`/app/calendar?view=day&date=${start.iso}`);
+  const booking = (view: string) =>
+    owner
+      .getByRole('tabpanel', { name: view })
+      .getByRole('link', { name: new RegExp(`Walter Walkin.*${staffReference}`) })
+      .first();
+  await expect(booking('Day')).toBeVisible();
+  await owner.getByRole('tab', { name: 'Week' }).click();
+  await expect(booking('Week')).toBeVisible();
+  await owner.getByRole('tab', { name: 'Month' }).click();
+  await expect(booking('Month')).toBeVisible();
+  // Hiding confirmed bookings takes it away.
+  // The choice is kept in the address, so the box changes once the page has followed it.
+  const confirmed = owner.getByRole('checkbox', { name: 'Confirmed' });
+  await confirmed.click();
+  await expect(confirmed).not.toBeChecked();
+  await expect(booking('Month')).toBeHidden();
+  await confirmed.click();
+  await expect(confirmed).toBeChecked();
+  await expect(booking('Month')).toBeVisible();
 });
 
 test('14 refuses an overlapping reservation when every unit is taken', async () => {
   await staff.goto('/app/bookings/new');
-  await staff.getByRole('button', { name: /^Walter Walkin/ }).click();
+  await staff.getByLabel('Find a customer').fill('Walkin');
+  await staff.getByRole('option', { name: /^Walter Walkin/ }).click();
+  await expect(staff.getByRole('button', { name: 'Change customer' })).toBeVisible();
   // Inside the period both units are already booked for.
   await staff.getByLabel('Starts', { exact: true }).fill(start.at('12:00'));
   await staff.getByLabel('Ends', { exact: true }).fill(start.at('18:00'));
   const item = staff.getByRole('group', { name: 'Item 1' });
-  await item.getByLabel('Product', { exact: true }).selectOption({ label: PRODUCT });
+  await staff.getByLabel('Add a product').fill(PRODUCT);
+  await staff.getByRole('option', { name: PRODUCT }).click();
   await expect(item.getByRole('status')).toHaveText('Not available: 0 of 2 free.');
 
   // The screen does not stop the attempt; the API and the database refuse it.
@@ -763,8 +817,35 @@ test('27 verifies inventory: the damaged unit is held back, the other stays book
   await staff.getByLabel('Starts', { exact: true }).fill(start.at('09:00'));
   await staff.getByLabel('Ends', { exact: true }).fill(end.at('09:00'));
   const item = staff.getByRole('group', { name: 'Item 1' });
-  await item.getByLabel('Product', { exact: true }).selectOption({ label: PRODUCT });
+  await staff.getByLabel('Add a product').fill(PRODUCT);
+  await staff.getByRole('option', { name: PRODUCT }).click();
   await expect(item.getByRole('status')).toContainText('Not available');
+
+  // The inventory dashboard counts the same units: the two cameras, one of them damaged.
+  await owner.goto('/app/inventory');
+  const dashboard = owner.getByRole('region', { name: 'Inventory dashboard' });
+  const tile = (label: string) =>
+    dashboard
+      .locator('div')
+      .filter({ has: owner.getByRole('link', { name: label, exact: true }) })
+      .last();
+  await expect(tile('Total units')).toContainText('2');
+  await expect(tile('Out of service')).toContainText('1');
+  const outOfService = dashboard.locator('#out-of-service');
+  await expect(outOfService.getByRole('listitem')).toHaveCount(1);
+  await expect(outOfService.getByRole('listitem')).toContainText(/CAM-00[12]/);
+  await expect(outOfService.getByRole('listitem')).toContainText('Damaged');
+  await expect(dashboard.getByRole('link', { name: CATEGORY })).toBeVisible();
+  await expect(dashboard.getByRole('link', { name: PRODUCT }).first()).toBeVisible();
+  // The chart can be read as a table, a month a row.
+  await dashboard.getByText('3M', { exact: true }).click();
+  await dashboard.getByRole('button', { name: 'Show as a table' }).click();
+  await expect(dashboard.getByRole('table').getByRole('row')).toHaveCount(4);
+  await dashboard.getByRole('link', { name: 'View all' }).click();
+  await expect(owner.getByRole('tab', { name: 'Movements' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 });
 
 test('28 verifies the financial ledger: balanced, with deposits kept apart from income', async () => {

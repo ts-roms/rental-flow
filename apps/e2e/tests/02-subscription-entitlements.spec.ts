@@ -111,6 +111,45 @@ test('31c Starter refuses a fourth user, counting pending invitations', async ()
   await expect(main(owner)).toContainText(/Users\s*3 \/ 3/);
 });
 
+test('31c2 Starter allows one main category; an extra one is bought in Billing', async () => {
+  // The business type chosen at sign-up is the one main category Starter includes.
+  await owner.goto('/app/categories');
+  await expect(main(owner)).toContainText('1 of 1 main category used');
+  const create = async (name: string) => {
+    await owner.getByRole('button', { name: 'New category' }).click();
+    const dialog = await openDialog(owner, 'New category');
+    await dialog.getByLabel('Name', { exact: true }).fill(name);
+    await dialog.getByRole('button', { name: 'Create category' }).click();
+    return dialog;
+  };
+  const refused = await create(`Costumes ${run}`);
+  await expect(refused.getByRole('alert')).toContainText(/Starter plan allows 1 main category/);
+  await refused.getByRole('button', { name: 'Cancel' }).click();
+
+  // The notice leads to the add-on in Billing.
+  await main(owner).getByRole('link', { name: 'add an extra category' }).click();
+  await expect(owner).toHaveURL(/\/app\/billing#extra-categories$/);
+  await expect(main(owner)).toContainText('Your plan includes 1 main category');
+  await expect(main(owner)).toContainText('₱299.00 a month');
+  const count = main(owner).getByLabel('Extra categories', { exact: true });
+  await expect(count).toHaveValue('0');
+  await count.fill('1');
+  await main(owner).getByRole('button', { name: 'Update' }).click();
+  const confirm = await openDialog(owner, 'Add 1 extra category?');
+  // In the trial nothing is charged yet.
+  await expect(confirm).toContainText('on your first invoice when the trial ends');
+  await confirm.getByRole('button', { name: 'Add', exact: true }).click();
+  await expectToast(owner, 'Extra categories updated', '1 extra category');
+  await expect(main(owner)).toContainText('1 of 2 in use (1 with the plan, 1 extra)');
+  await expect(main(owner)).toContainText(/Main categories\s*1 \/ 2/);
+
+  // Now the second main category is accepted.
+  await owner.goto('/app/categories');
+  await expect(main(owner)).toContainText('1 of 2 main categories used');
+  await create(`Costumes ${run}`);
+  await expectToast(owner, 'Category created', `Costumes ${run}`);
+});
+
 test('31d Starter has no custom roles, assistant, or analytics, on screen and in the API', async () => {
   await owner.goto('/app/roles');
   await expect(main(owner)).toContainText('Custom roles are not included in your plan.');

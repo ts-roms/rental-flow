@@ -19,8 +19,8 @@ export interface NewBusiness {
   lastName: string;
   email: string;
   password: string;
-  /** The business type to choose on the sign-up form: at most one. */
-  businessTypes?: string[];
+  /** The business type to choose on the sign-up form. One is required; "Dress and fashion" when left out. */
+  businessType?: string;
 }
 
 /** Registers a business through the sign-up page and waits for its dashboard. */
@@ -29,15 +29,17 @@ export async function registerBusiness(page: Page, business: NewBusiness): Promi
   // Step 1 of 3: the business name.
   await page.getByLabel('Business name').fill(business.businessName);
   await page.getByRole('button', { name: 'Continue' }).click();
-  // Step 2: what it rents out.
-  await expect(page.getByRole('group', { name: 'What do you rent out?' })).toBeVisible();
-  for (const type of business.businessTypes ?? []) {
-    // The cards are the controls; at most one can be chosen at sign-up.
-    const card = page.getByRole('checkbox', { name: new RegExp(`^${type}`) });
-    // The checkbox itself is hidden; its card is what people click.
-    await page.locator('label').filter({ has: card }).click();
-    await expect(card).toBeChecked();
-  }
+  // Step 2: what it rents out. A type is required: without one the form stays here.
+  const types = page.getByRole('radiogroup', { name: 'Business types' });
+  await expect(types).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('Choose a business type to continue')).toBeVisible();
+  // The radio itself is hidden; its card is what people click.
+  const card = page.getByRole('radio', {
+    name: new RegExp(`^${business.businessType ?? 'Dress and fashion'}`),
+  });
+  await page.locator('label').filter({ has: card }).click();
+  await expect(card).toBeChecked();
   await page.getByRole('button', { name: 'Continue' }).click();
   // Step 3: the owner's details.
   await page.getByLabel('First name').fill(business.firstName);

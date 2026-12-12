@@ -205,15 +205,16 @@ Modules `organization` and `billing`. See [SaaS](../modules/saas.md).
 
 #### Subscription of the business
 
-| Method | Path                             | Access           | Plan feature | Rate limit       | Purpose                                                                                                                               |
-| ------ | -------------------------------- | ---------------- | ------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/billing`                       | `billing.read`   | —            | —                | Subscription, limits, usage, and outstanding balance.                                                                                 |
-| `GET`  | `/billing/plans`                 | `billing.read`   | —            | —                | Plans the business can choose.                                                                                                        |
-| `GET`  | `/billing/invoices`              | `billing.read`   | —            | —                | Subscription invoices of the business, newest first.                                                                                  |
-| `POST` | `/billing/change-plan`           | `billing.manage` | —            | 20/hour per user | Change plan. An upgrade applies now and issues an invoice; a downgrade waits for the period end. (allowed with an ended subscription) |
-| `POST` | `/billing/cancel-pending-change` | `billing.manage` | —            | —                | Drop a downgrade that has not taken effect yet.                                                                                       |
-| `POST` | `/billing/cancel`                | `billing.manage` | —            | 20/hour per user | Stop renewal at the end of the current period.                                                                                        |
-| `POST` | `/billing/resume`                | `billing.manage` | —            | —                | Undo a cancellation that has not taken effect yet.                                                                                    |
+| Method | Path                             | Access           | Plan feature | Rate limit       | Purpose                                                                                                                                        |
+| ------ | -------------------------------- | ---------------- | ------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/billing`                       | `billing.read`   | —            | —                | Subscription, limits, usage, and outstanding balance.                                                                                          |
+| `GET`  | `/billing/plans`                 | `billing.read`   | —            | —                | Plans the business can choose.                                                                                                                 |
+| `GET`  | `/billing/invoices`              | `billing.read`   | —            | —                | Subscription invoices of the business, newest first.                                                                                           |
+| `POST` | `/billing/change-plan`           | `billing.manage` | —            | 20/hour per user | Change plan. An upgrade applies now and issues an invoice; a downgrade waits for the period end. (allowed with an ended subscription)          |
+| `POST` | `/billing/extra-categories`      | `billing.manage` | —            | 20/hour per user | Set how many extra main categories are paid for. Adding applies now and, on a paid subscription, issues an invoice for the rest of the period. |
+| `POST` | `/billing/cancel-pending-change` | `billing.manage` | —            | —                | Drop a downgrade that has not taken effect yet.                                                                                                |
+| `POST` | `/billing/cancel`                | `billing.manage` | —            | 20/hour per user | Stop renewal at the end of the current period.                                                                                                 |
+| `POST` | `/billing/resume`                | `billing.manage` | —            | —                | Undo a cancellation that has not taken effect yet.                                                                                             |
 
 ### Catalogue
 
@@ -273,15 +274,16 @@ Module `inventory`. Records in a branch the caller is not allowed in answer `404
 
 #### Counted stock
 
-| Method | Path                      | Access             | Plan feature | Rate limit | Purpose                                         |
-| ------ | ------------------------- | ------------------ | ------------ | ---------- | ----------------------------------------------- |
-| `GET`  | `/inventory/balances`     | `inventory.read`   | —            | —          | Counted stock per product, variant, and branch. |
-| `GET`  | `/inventory/movements`    | `inventory.read`   | —            | —          | History of every change to stock and assets.    |
-| `POST` | `/inventory/receive`      | `inventory.manage` | —            | —          | Add units to a branch.                          |
-| `POST` | `/inventory/adjust`       | `inventory.manage` | —            | —          | Set the total to a counted figure.              |
-| `POST` | `/inventory/write-off`    | `inventory.manage` | —            | —          | Remove units for good.                          |
-| `POST` | `/inventory/transfer`     | `inventory.manage` | —            | —          | Move units between branches.                    |
-| `POST` | `/inventory/availability` | `inventory.manage` | —            | —          | Hold units back from renting, or return them.   |
+| Method | Path                      | Access             | Plan feature | Rate limit | Purpose                                                                      |
+| ------ | ------------------------- | ------------------ | ------------ | ---------- | ---------------------------------------------------------------------------- |
+| `GET`  | `/inventory/dashboard`    | `inventory.read`   | —            | —          | Every figure on the inventory dashboard; `months` = 3, 6 or 12 (default 12). |
+| `GET`  | `/inventory/balances`     | `inventory.read`   | —            | —          | Counted stock per product, variant, and branch.                              |
+| `GET`  | `/inventory/movements`    | `inventory.read`   | —            | —          | History of every change to stock and assets.                                 |
+| `POST` | `/inventory/receive`      | `inventory.manage` | —            | —          | Add units to a branch.                                                       |
+| `POST` | `/inventory/adjust`       | `inventory.manage` | —            | —          | Set the total to a counted figure.                                           |
+| `POST` | `/inventory/write-off`    | `inventory.manage` | —            | —          | Remove units for good.                                                       |
+| `POST` | `/inventory/transfer`     | `inventory.manage` | —            | —          | Move units between branches.                                                 |
+| `POST` | `/inventory/availability` | `inventory.manage` | —            | —          | Hold units back from renting, or return them.                                |
 
 #### Bookable resources
 

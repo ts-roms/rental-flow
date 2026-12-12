@@ -11,7 +11,13 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { AssetDetail, BalanceInfo, ImportResult, ResourceDetail } from '@rentflow/types';
+import type {
+  AssetDetail,
+  BalanceInfo,
+  ImportResult,
+  InventoryDashboard,
+  ResourceDetail,
+} from '@rentflow/types';
 import {
   assetConditionSchema,
   assetQuerySchema,
@@ -23,6 +29,7 @@ import {
   createResourceSchema,
   csvImportSchema,
   idParamSchema,
+  inventoryDashboardQuerySchema,
   movementQuerySchema,
   resourceQuerySchema,
   resourceScheduleSchema,
@@ -38,6 +45,7 @@ import {
   type AssetQuery,
   type AssetRetireInput,
   type AssetStatusInput,
+  type InventoryDashboardQuery,
   type AssetTransferInput,
   type BalanceQuery,
   type CreateAssetInput,
@@ -66,6 +74,7 @@ import {
 } from '../../../common/security/decorators.js';
 import { AssetsTransferService } from '../application/assets-transfer.service.js';
 import { AssetsService } from '../application/assets.service.js';
+import { InventoryDashboardService } from '../application/inventory-dashboard.service.js';
 import { ResourcesService } from '../application/resources.service.js';
 import { StockService } from '../application/stock.service.js';
 
@@ -193,7 +202,23 @@ export class AssetsController {
 @ApiTags('Inventory')
 @Controller('inventory')
 export class StockController {
-  constructor(private readonly stock: StockService) {}
+  constructor(
+    private readonly stock: StockService,
+    private readonly overview: InventoryDashboardService,
+  ) {}
+
+  @Get('dashboard')
+  @RequirePermissions('inventory.read')
+  @ApiOperation({
+    summary:
+      'Every figure on the inventory dashboard: units by state, value, movement by month, and what needs attention.',
+  })
+  dashboard(
+    @CurrentPrincipal() principal: Principal,
+    @Query(body(inventoryDashboardQuerySchema)) query: InventoryDashboardQuery,
+  ): Promise<InventoryDashboard> {
+    return this.overview.dashboard(principal, query);
+  }
 
   @Get('balances')
   @RequirePermissions('inventory.read')

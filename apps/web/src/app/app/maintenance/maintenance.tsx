@@ -1,8 +1,18 @@
 'use client';
 
-import { Alert, StatCard, tabClasses, tabListClasses } from '@rentflow/ui';
+import { Alert, StatCard, cn } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, ClipboardList, Hammer, PackageX, TimerOff, Wallet } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarSync,
+  ClipboardList,
+  Hammer,
+  PackageX,
+  TimerOff,
+  Wallet,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import { useUrlView } from '@/components/list/use-url-view';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
@@ -23,6 +33,12 @@ const TAB_LABELS: Record<Tab, string> = {
   'work-orders': 'Work orders',
   requests: 'Requests',
   schedules: 'Schedules',
+};
+
+const TAB_ICONS: Record<Tab, LucideIcon> = {
+  'work-orders': Wrench,
+  requests: ClipboardList,
+  schedules: CalendarSync,
 };
 
 function OverviewRow() {
@@ -86,24 +102,61 @@ function MaintenanceView() {
   const { params, show } = useUrlView();
   const canManage = can('maintenance.manage');
   const tab = parseChoice(params.get('tab'), TABS) ?? 'work-orders';
+  // Shares the cache with the figures above, so the tabs cost no extra request.
+  const overview = useQuery({
+    queryKey: queryKeys.maintenance.overview,
+    queryFn: ({ signal }) => api.maintenance.overview({ signal }),
+  });
+  const tabCounts: Record<Tab, number | undefined> = {
+    'work-orders': overview.data ? overview.data.scheduled + overview.data.inProgress : undefined,
+    requests: overview.data?.openRequests,
+    schedules: undefined,
+  };
 
   return (
     <>
       <OverviewRow />
-      <div role="tablist" aria-label="Maintenance" className={tabListClasses}>
-        {TABS.map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={tab === value}
-            // Each tab has its own filters, so they are dropped on the way.
-            onClick={() => show({ tab: value === 'work-orders' ? undefined : value })}
-            className={tabClasses(tab === value)}
-          >
-            {TAB_LABELS[value]}
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="Maintenance"
+        className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 shadow-sm"
+      >
+        {TABS.map((value) => {
+          const Icon = TAB_ICONS[value];
+          const selected = tab === value;
+          const open = tabCounts[value];
+          return (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              // Each tab has its own filters, so they are dropped on the way.
+              onClick={() => show({ tab: value === 'work-orders' ? undefined : value })}
+              className={cn(
+                'inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                selected
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <Icon aria-hidden="true" className="size-4" />
+              {TAB_LABELS[value]}
+              {open !== undefined && open > 0 && (
+                <span
+                  className={cn(
+                    'rounded-full px-1.5 py-px text-xs tabular-nums',
+                    selected ? 'bg-primary-foreground/20' : 'bg-muted',
+                  )}
+                >
+                  <span className="sr-only">, </span>
+                  {open.toLocaleString()}
+                  <span className="sr-only"> open</span>
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
       <div role="tabpanel" aria-label={TAB_LABELS[tab]} className="flex flex-col gap-6">
         {!canManage && (

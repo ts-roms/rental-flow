@@ -62,9 +62,9 @@ export function SidebarNav({ items, home, id, onNavigate, collapsed = false }: S
                       title={collapsed ? item.label : undefined}
                       className={cn(
                         collapsed && 'justify-center px-0',
-                        'relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-foreground/70',
+                        'relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-foreground/70',
                         active
-                          ? 'bg-sidebar-accent font-semibold text-sidebar-foreground shadow-sm before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-full before:bg-sidebar-marker'
+                          ? 'bg-sidebar-accent font-medium text-sidebar-foreground shadow-sm before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-full before:bg-sidebar-marker'
                           : 'text-sidebar-muted hover:bg-white/5 hover:text-sidebar-foreground',
                       )}
                     >

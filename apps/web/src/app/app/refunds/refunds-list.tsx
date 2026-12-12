@@ -10,21 +10,26 @@ import {
   Button,
   Card,
   EmptyState,
+  Label,
+  Select,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  cn,
 } from '@rentflow/ui';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Undo2 } from 'lucide-react';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
+import { Receipt, ShieldCheck, Undo2 } from 'lucide-react';
+import { useId } from 'react';
+import { initialsOf } from '@/components/avatar';
 import { useBranchFilterOptions } from '@/components/inventory/use-active-branches';
-import { FilterForm, FilterSelect } from '@/components/list/filter-form';
 import { PagedList } from '@/components/list/paged-list';
 import { useUrlView } from '@/components/list/use-url-view';
 import { PageHeader } from '@/components/page-header';
 import { personName, RefundStatusBadge, targetLabel } from '@/components/payments/labels';
+import { MethodTile } from '@/components/payments/method-icon';
 import { RequirePermission } from '@/components/require-permission';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
@@ -36,6 +41,11 @@ import { parseChoice, parseId, parsePage } from '@/lib/url-state';
 const PAGE_SIZE = 20;
 const STATUSES: readonly RefundStatus[] = ['PENDING', 'SUCCEEDED', 'FAILED'];
 
+const STATUS_TABS: readonly { value: RefundStatus | undefined; label: string }[] = [
+  { value: undefined, label: 'All' },
+  ...STATUSES.map((status) => ({ value: status, label: REFUND_STATUS_LABELS[status] })),
+];
+
 function RefundsTable({ refunds, stale }: { refunds: RefundInfo[]; stale: boolean }) {
   const { can } = useAuth();
   const timezone = useTimezone();
@@ -43,7 +53,7 @@ function RefundsTable({ refunds, stale }: { refunds: RefundInfo[]; stale: boolea
   return (
     <Table aria-busy={stale}>
       <TableHeader>
-        <TableRow>
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
           <TableHead>Date</TableHead>
           <TableHead>Booking</TableHead>
           <TableHead>What was paid back</TableHead>
@@ -55,46 +65,90 @@ function RefundsTable({ refunds, stale }: { refunds: RefundInfo[]; stale: boolea
         </TableRow>
       </TableHeader>
       <TableBody className={stale ? 'opacity-60' : undefined}>
-        {refunds.map((refund) => (
-          <TableRow key={refund.id}>
-            <TableCell className="whitespace-nowrap">
-              {formatDateTime(refund.processedAt ?? refund.createdAt, timezone)}
-            </TableCell>
-            <TableCell className="whitespace-nowrap">
-              {linkBookings ? (
-                <TextLink href={`/app/bookings/${refund.booking.id}`}>
-                  {refund.booking.reference}
-                </TextLink>
-              ) : (
-                <span className="font-medium">{refund.booking.reference}</span>
-              )}
-            </TableCell>
-            <TableCell className="max-w-xs break-words">
-              {targetLabel(refund.targetType, refund.charge)}
-            </TableCell>
-            <TableCell>
-              <span className="whitespace-nowrap">{PAYMENT_METHOD_LABELS[refund.method]}</span>
-              {refund.reference && (
-                <span className="block break-all text-xs text-muted-foreground">
-                  Ref. {refund.reference}
+        {refunds.map((refund) => {
+          const deposit = refund.targetType === 'DEPOSIT';
+          const by = personName(refund.createdBy);
+          return (
+            <TableRow key={refund.id}>
+              <TableCell className="whitespace-nowrap text-sm">
+                {formatDateTime(refund.processedAt ?? refund.createdAt, timezone)}
+              </TableCell>
+              <TableCell className="whitespace-nowrap">
+                {linkBookings ? (
+                  <TextLink
+                    href={`/app/bookings/${refund.booking.id}`}
+                    className="font-mono font-semibold"
+                  >
+                    {refund.booking.reference}
+                  </TextLink>
+                ) : (
+                  <span className="font-mono font-semibold">{refund.booking.reference}</span>
+                )}
+              </TableCell>
+              <TableCell className="max-w-xs">
+                <span className="flex items-start gap-1.5 break-words">
+                  {deposit ? (
+                    <ShieldCheck
+                      aria-hidden="true"
+                      className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                    />
+                  ) : (
+                    <Receipt
+                      aria-hidden="true"
+                      className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                    />
+                  )}
+                  {targetLabel(refund.targetType, refund.charge)}
                 </span>
-              )}
-            </TableCell>
-            <TableCell>
-              <RefundStatusBadge status={refund.status} />
-              {refund.failureReason && (
-                <span className="mt-1 block max-w-xs break-words text-xs text-muted-foreground">
-                  {refund.failureReason}
+              </TableCell>
+              <TableCell>
+                <span className="flex items-start gap-2.5">
+                  <MethodTile method={refund.method} status={refund.status} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="whitespace-nowrap font-medium">
+                      {PAYMENT_METHOD_LABELS[refund.method]}
+                    </span>
+                    {refund.reference && (
+                      <span className="break-all text-xs text-muted-foreground">
+                        Ref. {refund.reference}
+                      </span>
+                    )}
+                  </span>
                 </span>
-              )}
-            </TableCell>
-            <TableCell className="whitespace-nowrap text-right tabular-nums">
-              {formatMoney(refund.amount, refund.currency)}
-            </TableCell>
-            <TableCell className="max-w-xs break-words">{refund.reason || '—'}</TableCell>
-            <TableCell className="whitespace-nowrap">{personName(refund.createdBy)}</TableCell>
-          </TableRow>
-        ))}
+              </TableCell>
+              <TableCell>
+                <RefundStatusBadge status={refund.status} />
+                {refund.failureReason && (
+                  <span className="mt-1 block max-w-xs break-words text-xs text-muted-foreground">
+                    {refund.failureReason}
+                  </span>
+                )}
+              </TableCell>
+              <TableCell
+                className={cn(
+                  'whitespace-nowrap text-right font-semibold tabular-nums',
+                  refund.status === 'FAILED' && 'text-muted-foreground line-through',
+                )}
+              >
+                {formatMoney(refund.amount, refund.currency)}
+              </TableCell>
+              <TableCell className="max-w-xs break-words text-sm">
+                {refund.reason || <span className="text-muted-foreground">—</span>}
+              </TableCell>
+              <TableCell className="whitespace-nowrap">
+                <span className="flex items-center gap-2 text-sm">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[0.625rem] font-semibold"
+                  >
+                    {initialsOf(by)}
+                  </span>
+                  {by}
+                </span>
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );
@@ -103,6 +157,7 @@ function RefundsTable({ refunds, stale }: { refunds: RefundInfo[]; stale: boolea
 function RefundsView() {
   const { params, show } = useUrlView();
   const branchOptions = useBranchFilterOptions();
+  const branchId = useId();
 
   const view = {
     page: parsePage(params.get('page')),
@@ -122,42 +177,80 @@ function RefundsView() {
     queryFn: ({ signal }) => api.refunds.list(query, { signal }),
     placeholderData: keepPreviousData,
   });
+  // Each tab's count under the same branch.
+  const counts = useQueries({
+    queries: STATUS_TABS.map((tab) => {
+      const countQuery = { ...query, page: 1, pageSize: 1, status: tab.value };
+      return {
+        queryKey: queryKeys.payments.refunds(countQuery),
+        queryFn: ({ signal }: { signal: AbortSignal }) => api.refunds.list(countQuery, { signal }),
+        placeholderData: keepPreviousData,
+      };
+    }),
+  });
 
   return (
     <Card>
-      <FilterForm
-        resetKey={`${view.status ?? ''}|${view.branch ?? ''}`}
-        filtered={filtered}
-        searchable={false}
-        onClear={() => show({})}
-        onApply={(read) =>
-          show({
-            page: 1,
-            status: parseChoice(read('status'), STATUSES),
-            branch: parseId(read('branch')),
-          })
-        }
-      >
-        <FilterSelect
-          name="status"
-          label="Status"
-          allLabel="All statuses"
-          defaultValue={view.status}
-          options={STATUSES.map((status) => ({
-            value: status,
-            label: REFUND_STATUS_LABELS[status],
-          }))}
-        />
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border p-5">
+        <div
+          role="group"
+          aria-label="Show refunds by status"
+          className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1"
+        >
+          {STATUS_TABS.map((tab, index) => {
+            const selected = view.status === tab.value;
+            const total = counts[index]?.data?.pagination.total;
+            const waiting = tab.value === 'PENDING' && total !== undefined && total > 0;
+            return (
+              <button
+                key={tab.value ?? 'all'}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => show({ ...view, page: 1, status: tab.value })}
+                className={cn(
+                  'inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  selected
+                    ? 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {tab.label}
+                {total !== undefined && (
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-px text-xs tabular-nums',
+                      waiting
+                        ? 'bg-warning text-white'
+                        : selected
+                          ? 'bg-primary/10 text-primary'
+                          : 'bg-background/70',
+                    )}
+                  >
+                    {total.toLocaleString()}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
         {branchOptions.length > 0 && (
-          <FilterSelect
-            name="branch"
-            label="Branch"
-            allLabel="All branches"
-            defaultValue={view.branch}
-            options={branchOptions}
-          />
+          <div className="flex w-full flex-col gap-1.5 sm:w-48">
+            <Label htmlFor={branchId}>Branch</Label>
+            <Select
+              id={branchId}
+              value={view.branch ?? ''}
+              onChange={(event) => show({ ...view, page: 1, branch: parseId(event.target.value) })}
+            >
+              <option value="">All branches</option>
+              {branchOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </div>
         )}
-      </FilterForm>
+      </div>
       <PagedList
         query={refunds}
         subject="the refunds"

@@ -27,7 +27,7 @@ import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { api } from '@/lib/api';
 import { useTimezone } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
-import { DemoPriceNotice } from '@/components/demo-price';
+import { DemoPriceNotice, useDemoPrices } from '@/components/demo-price';
 import { formatDate, formatLimit, formatMoney, formatPrice } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
 import { useBillingAction } from './use-billing-action';
@@ -47,7 +47,7 @@ export function planLimitLines(limits: PlanInfo['limits']): string[] {
     `Branches: ${formatLimit(limits.maxBranches)}`,
     `Storage: ${limits.maxStorageMb === null ? 'Unlimited' : `${limits.maxStorageMb.toLocaleString()} MB`}`,
     `Bookings per month: ${formatLimit(limits.maxBookingsPerMonth)}`,
-    `Business types: ${formatLimit(limits.maxBusinessTypes)}`,
+    `Main categories: ${formatLimit(limits.maxBusinessTypes)}`,
   ];
 }
 
@@ -62,6 +62,9 @@ export function PlansSection({ overview, canManage }: PlansSectionProps) {
   const { subscription } = overview;
   const [interval, setChosenInterval] = useState<BillingInterval>(subscription.interval);
   const [choosing, setChoosing] = useState<PlanInfo | null>(null);
+  // While prices are demo prices, a plan priced by agreement can be chosen, free.
+  const demoPrices = useDemoPrices();
+  const choosingPrice = choosing ? priceFor(choosing, interval) : null;
 
   const plans = useQuery({
     queryKey: queryKeys.billing.plans,
@@ -92,7 +95,11 @@ export function PlansSection({ overview, canManage }: PlansSectionProps) {
   }
 
   return (
-    <section aria-labelledby="plans-heading" className="flex flex-col gap-4">
+    <section
+      id="plans"
+      aria-labelledby="plans-heading"
+      className="flex scroll-mt-24 flex-col gap-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="plans-heading" className="text-base font-semibold">
           Plans
@@ -180,7 +187,7 @@ export function PlansSection({ overview, canManage }: PlansSectionProps) {
                     </div>
                     {canManage && !current && (
                       <div className="mt-auto pt-2">
-                        {chosenPrice === null ? (
+                        {chosenPrice === null && !demoPrices ? (
                           <p className="font-medium">Contact us</p>
                         ) : (
                           <Button
@@ -208,15 +215,24 @@ export function PlansSection({ overview, canManage }: PlansSectionProps) {
         description={
           choosing && (
             <span className="flex flex-col gap-2">
-              <span>
-                {choosing.name}, {INTERVAL_LABELS[interval].toLowerCase()} billing:{' '}
-                {formatMoney(priceFor(choosing, interval) ?? '0', choosing.currency)} per{' '}
-                {INTERVAL_UNITS[interval]}.
-              </span>
-              <span>
-                An upgrade applies immediately and issues an invoice. A downgrade applies at the end
-                of the current period, on {formatDate(subscription.currentPeriodEnd, timezone)}.
-              </span>
+              {choosingPrice === null ? (
+                <span>
+                  {choosing.name} is priced by agreement. While prices are demo prices you can
+                  switch to it now, and nothing is invoiced for it.
+                </span>
+              ) : (
+                <>
+                  <span>
+                    {choosing.name}, {INTERVAL_LABELS[interval].toLowerCase()} billing:{' '}
+                    {formatMoney(choosingPrice, choosing.currency)} per {INTERVAL_UNITS[interval]}.
+                  </span>
+                  <span>
+                    An upgrade applies immediately and issues an invoice. A downgrade applies at the
+                    end of the current period, on{' '}
+                    {formatDate(subscription.currentPeriodEnd, timezone)}.
+                  </span>
+                </>
+              )}
             </span>
           )
         }

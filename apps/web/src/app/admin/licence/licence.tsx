@@ -146,7 +146,7 @@ function EntitlementsCard({ status }: { status: LicenceStatus }) {
             limit={licence.limits.maxStorageMb}
           />
           <UsageMeter
-            label="Business types"
+            label="Main categories"
             used={usage?.businessTypes ?? 0}
             limit={licence.limits.maxBusinessTypes}
           />

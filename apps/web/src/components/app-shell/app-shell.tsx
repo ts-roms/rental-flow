@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Building2, LifeBuoy, Settings, UserRound } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
+import { FloatingAssistant } from '@/components/assistant/floating-assistant';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -88,49 +89,55 @@ function BusinessApp({ session, children }: { session: AuthContext; children: Re
   const hasChoice = choices.length > 1 || (!session.tenant && choices.length > 0);
 
   return (
-    <ShellFrame
-      session={session}
-      area="Rental management"
-      navItems={navItems}
-      home={APP_HOME}
-      search={session.tenant && canSearch(can) ? <GlobalSearch /> : undefined}
-      actions={
-        session.user.isPlatformAdmin && (
-          <TextLink href={ADMIN_HOME} className="text-sm">
-            Platform administration
-          </TextLink>
-        )
-      }
-      // Messages belong to a person's work in one business.
-      tools={session.tenant && session.permissions.includes('tenant.read') && <NotificationBell />}
-      context={<BusinessChip session={session} switchBusiness={hasChoice} />}
-      promo={
-        session.tenant &&
-        session.deployment.mode === 'cloud' &&
-        can('billing.manage') && <UpgradeCard />
-      }
-      accountLinks={ACCOUNT_LINKS}
-      switchBusiness={hasChoice}
-    >
-      {session.tenant || PERSONAL_PAGES.includes(pathname) ? (
-        <>
-          {session.tenant && <SubscriptionBanner />}
-          {children}
-        </>
-      ) : (
-        <Card>
-          <EmptyState
-            icon={<Building2 />}
-            title="No business is selected for this account"
-            description={
-              choices.length > 0
-                ? 'Choose a business from your account menu at the top right of the page.'
-                : 'This area is for people who work at a rental business. If you rent from a business, open that business’s own booking page and sign in there to see your bookings. To work here, ask a business owner to invite you.'
-            }
-          />
-        </Card>
-      )}
-    </ShellFrame>
+    <>
+      <ShellFrame
+        session={session}
+        area="Rental management"
+        navItems={navItems}
+        home={APP_HOME}
+        search={session.tenant && canSearch(can) ? <GlobalSearch /> : undefined}
+        actions={
+          session.user.isPlatformAdmin && (
+            <TextLink href={ADMIN_HOME} className="text-sm">
+              Platform administration
+            </TextLink>
+          )
+        }
+        // Messages belong to a person's work in one business.
+        tools={
+          session.tenant && session.permissions.includes('tenant.read') && <NotificationBell />
+        }
+        context={<BusinessChip session={session} switchBusiness={hasChoice} />}
+        promo={
+          session.tenant &&
+          session.deployment.mode === 'cloud' &&
+          can('billing.manage') && <UpgradeCard />
+        }
+        accountLinks={ACCOUNT_LINKS}
+        switchBusiness={hasChoice}
+      >
+        {session.tenant || PERSONAL_PAGES.includes(pathname) ? (
+          <>
+            {session.tenant && <SubscriptionBanner />}
+            {children}
+          </>
+        ) : (
+          <Card>
+            <EmptyState
+              icon={<Building2 />}
+              title="No business is selected for this account"
+              description={
+                choices.length > 0
+                  ? 'Choose a business from your account menu at the top right of the page.'
+                  : 'This area is for people who work at a rental business. If you rent from a business, open that business’s own booking page and sign in there to see your bookings. To work here, ask a business owner to invite you.'
+              }
+            />
+          </Card>
+        )}
+      </ShellFrame>
+      {/* Outside the page, so it stays open, with its conversation, from page to page. */}
+      {session.tenant && <FloatingAssistant />}
+    </>
   );
 }
 

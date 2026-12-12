@@ -2,12 +2,13 @@ import {
   USABLE_SUBSCRIPTION_STATUSES,
   type BillingInterval,
   type PlanLimits,
+  type PlatformSettings,
   type SubscriptionInfo,
   type UsageInfo,
 } from '@rentflow/types';
 import type { Prisma, PrismaClient, SubscriptionPlan } from '../generated/client.js';
 import { BillingError, issueInvoice, type InvoiceLineDraft } from './invoices.js';
-import { ZERO, addDays, addInterval, money, unusedCredit } from './money.js';
+import { Decimal, ZERO, addDays, addInterval, money, unusedCredit } from './money.js';
 import { monthlyEquivalent, planLimits, planPrice, toPlanInfo } from './plans.js';
 import { loadPlatformSettings } from './settings.js';
 
@@ -39,6 +40,7 @@ export function toSubscriptionInfo(subscription: SubscriptionWithPlan): Subscrip
       users: subscription.extraUsers,
       branches: subscription.extraBranches,
       storageMb: subscription.extraStorageMb,
+      businessTypes: subscription.extraBusinessTypes,
     },
   };
 }
@@ -55,6 +57,7 @@ export function effectiveLimits(subscription: {
   extraUsers: number;
   extraBranches: number;
   extraStorageMb: number;
+  extraBusinessTypes?: number;
 }): PlanLimits {
   const limits = planLimits(subscription.plan);
   return {
@@ -62,7 +65,7 @@ export function effectiveLimits(subscription: {
     maxBranches: plus(limits.maxBranches, subscription.extraBranches),
     maxStorageMb: plus(limits.maxStorageMb, subscription.extraStorageMb),
     maxBookingsPerMonth: limits.maxBookingsPerMonth,
-    maxBusinessTypes: limits.maxBusinessTypes,
+    maxBusinessTypes: plus(limits.maxBusinessTypes, subscription.extraBusinessTypes ?? 0),
   };
 }
 
@@ -84,7 +87,8 @@ export async function measureUsage(db: Db, tenantId: string, now = new Date()): 
       // Pending uploads count too, so a limit cannot be passed by starting many at once.
       db.document.aggregate({ where: { tenantId }, _sum: { sizeBytes: true } }),
       db.storeImage.aggregate({ where: { tenantId }, _sum: { sizeBytes: true } }),
-      db.rentalCategory.count({ where: { tenantId, templateKey: { not: null } } }),
+      // Main categories in use: subcategories and archived ones are not counted.
+      db.rentalCategory.count({ where: { tenantId, parentId: null, status: 'ACTIVE' } }),
     ]);
   return {
     users: members + invitations,
@@ -245,6 +249,9 @@ export type PlanChangeOutcome = 'SWITCHED_IN_TRIAL' | 'UPGRADED' | 'SCHEDULED' |
  *   for the old period is credited.
  * - To a cheaper plan: waits for the end of the paid period.
  * - From an ended subscription: starts a new period now and issues an invoice.
+ * - To a plan priced by agreement: refused, unless the platform marks its prices
+ *   as demo prices. Then the plan switches at once and nothing is invoiced, the
+ *   same as an administrator putting the business on it.
  *
  * In every case current usage must fit the new plan.
  */
@@ -259,8 +266,9 @@ export async function changePlan(
   if (!plan || !plan.isActive || !plan.isPublic) {
     throw new BillingError('NOT_FOUND', 'That plan is not available.');
   }
+  const settings = await loadPlatformSettings(tx);
   const price = planPrice(plan, target.interval);
-  if (price === null) {
+  if (price === null && !settings.demoPrices) {
     throw new BillingError(
       'INVALID_STATE',
       `${plan.name} is priced by agreement. Contact us to switch to it.`,
@@ -277,7 +285,6 @@ export async function changePlan(
     plan.name,
   );
 
-  const settings = await loadPlatformSettings(tx);
   const clearPending = { pendingPlanId: null, pendingInterval: null };
 
   if (subscription.status === 'TRIALING') {
@@ -289,6 +296,36 @@ export async function changePlan(
   }
 
   const ended = !USABLE_SUBSCRIPTION_STATUSES.includes(subscription.status);
+
+  if (price === null) {
+    // Demo prices only. Nothing is charged for it; any unpaid invoice for the
+    // period it replaces is owed no longer.
+    await tx.invoice.updateMany({
+      where: {
+        subscriptionId: subscription.id,
+        status: 'OPEN',
+        payments: { none: {} },
+        periodEnd: { gte: subscription.currentPeriodStart },
+      },
+      data: { status: 'VOID', voidedAt: now, voidReason: 'Superseded by a plan change' },
+    });
+    const periodEnd = addInterval(now, target.interval);
+    await tx.subscription.update({
+      where: { id: subscription.id },
+      data: {
+        planId: plan.id,
+        interval: target.interval,
+        status: 'ACTIVE',
+        ...(ended ? { currentPeriodStart: now, currentPeriodEnd: periodEnd } : {}),
+        trialEndsAt: null,
+        cancelAtPeriodEnd: false,
+        cancelledAt: null,
+        ...clearPending,
+      },
+    });
+    return ended ? 'REACTIVATED' : 'UPGRADED';
+  }
+
   const currentMonthly = monthlyEquivalent(subscription.plan, subscription.interval);
   const targetMonthly = monthlyEquivalent(plan, target.interval)!;
   const isUpgrade =
@@ -309,7 +346,14 @@ export async function changePlan(
   const currentInvoices = await tx.invoice.findMany({
     where: {
       subscriptionId: subscription.id,
-      periodStart: subscription.currentPeriodStart,
+      // The period's own invoice, and any issued part-way through it for extra categories.
+      OR: [
+        { periodStart: subscription.currentPeriodStart },
+        {
+          periodEnd: subscription.currentPeriodEnd,
+          periodStart: { gt: subscription.currentPeriodStart },
+        },
+      ],
       status: { in: ['OPEN', 'PAID'] },
     },
     include: { payments: true },
@@ -332,6 +376,7 @@ export async function changePlan(
   const periodEnd = addInterval(now, target.interval);
   const lines: InvoiceLineDraft[] = [
     { description: lineDescription(plan.name, target.interval), amount: price },
+    ...extraCategoryLines({ ...subscription, plan }, target.interval, settings),
   ];
   if (credit.gt(0)) {
     lines.push({
@@ -419,6 +464,7 @@ export async function adminSetSubscription(
     extraUsers: number;
     extraBranches: number;
     extraStorageMb: number;
+    extraBusinessTypes?: number;
     trialEndsAt: Date | null;
   },
   now: Date,
@@ -450,11 +496,150 @@ export async function adminSetSubscription(
       extraUsers: input.extraUsers,
       extraBranches: input.extraBranches,
       extraStorageMb: input.extraStorageMb,
+      ...(input.extraBusinessTypes === undefined
+        ? {}
+        : { extraBusinessTypes: input.extraBusinessTypes }),
       pendingPlanId: null,
       pendingInterval: null,
       ...trial,
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Extra main categories
+// ---------------------------------------------------------------------------
+
+/** What one extra main category costs for one period, or null when extras are not sold. */
+export function extraCategoryPrice(
+  settings: Pick<PlatformSettings, 'extraCategoryPrice'>,
+  interval: BillingInterval,
+): Decimal | null {
+  if (settings.extraCategoryPrice === null) return null;
+  const monthly = new Decimal(settings.extraCategoryPrice);
+  return interval === 'ANNUAL' ? monthly.mul(12) : monthly;
+}
+
+const extraCategoriesLabel = (count: number): string =>
+  count === 1 ? '1 extra category' : `${count} extra categories`;
+
+/**
+ * The invoice lines for a subscription's extra categories over one whole
+ * period. None when it has no extras, when they are not sold, or when the plan
+ * has no limit to extend.
+ */
+export function extraCategoryLines(
+  subscription: { extraBusinessTypes: number; plan: Pick<SubscriptionPlan, 'maxBusinessTypes'> },
+  interval: BillingInterval,
+  settings: Pick<PlatformSettings, 'extraCategoryPrice'>,
+): InvoiceLineDraft[] {
+  const unit = extraCategoryPrice(settings, interval);
+  const count = subscription.extraBusinessTypes;
+  if (unit === null || count <= 0 || subscription.plan.maxBusinessTypes === null) return [];
+  return [
+    {
+      description: `${extraCategoriesLabel(count)}, ${interval === 'ANNUAL' ? 'annual' : 'monthly'} (${money(unit)} each)`,
+      amount: unit.mul(count),
+    },
+  ];
+}
+
+export type ExtraCategoriesOutcome = 'UNCHANGED' | 'ADDED_IN_TRIAL' | 'ADDED' | 'REDUCED';
+
+/**
+ * A business sets how many extra main categories it pays for.
+ *
+ * - More, in a trial: allowed at once; they are on the first invoice.
+ * - More, on a paid subscription: allowed at once, and an invoice is issued
+ *   for the added ones for the rest of the current period.
+ * - Fewer: applies at once if the categories in use still fit. What was paid
+ *   for the current period is not returned; the next invoice is lower.
+ */
+export async function setExtraCategories(
+  tx: Tx,
+  tenantId: string,
+  count: number,
+  now: Date,
+): Promise<{ outcome: ExtraCategoriesOutcome; invoiceId: string | null }> {
+  await lockEntitlements(tx, tenantId);
+  const subscription = await lockSubscription(tx, tenantId);
+  const current = subscription.extraBusinessTypes;
+  if (count === current) return { outcome: 'UNCHANGED', invoiceId: null };
+
+  const included = subscription.plan.maxBusinessTypes;
+  if (included === null) {
+    throw new BillingError(
+      'INVALID_STATE',
+      `${subscription.plan.name} already allows any number of categories.`,
+    );
+  }
+
+  if (count < current) {
+    const usage = await measureUsage(tx, tenantId, now);
+    if (usage.businessTypes > included + count) {
+      throw new BillingError(
+        'PLAN_LIMIT_REACHED',
+        `You have ${usage.businessTypes} main categories and that would allow ${included + count}. Archive or delete some first.`,
+        'count',
+      );
+    }
+    await tx.subscription.update({
+      where: { id: subscription.id },
+      data: { extraBusinessTypes: count },
+    });
+    return { outcome: 'REDUCED', invoiceId: null };
+  }
+
+  const settings = await loadPlatformSettings(tx);
+  const unit = extraCategoryPrice(settings, subscription.interval);
+  if (unit === null) {
+    throw new BillingError(
+      'INVALID_STATE',
+      'Extra categories are not available. Upgrade your plan to add more.',
+    );
+  }
+  if (!USABLE_SUBSCRIPTION_STATUSES.includes(subscription.status)) {
+    throw new BillingError(
+      'INVALID_STATE',
+      'Your subscription is not active. Settle it before adding extra categories.',
+    );
+  }
+
+  await tx.subscription.update({
+    where: { id: subscription.id },
+    data: { extraBusinessTypes: count },
+  });
+  // A trial pays nothing yet, and a plan priced by agreement is invoiced outside the product.
+  if (
+    subscription.status === 'TRIALING' ||
+    planPrice(subscription.plan, subscription.interval) === null
+  ) {
+    return { outcome: 'ADDED_IN_TRIAL', invoiceId: null };
+  }
+
+  // The added ones, for what is left of the period already paid for.
+  const added = count - current;
+  const length =
+    subscription.currentPeriodEnd.getTime() - subscription.currentPeriodStart.getTime();
+  const remaining = subscription.currentPeriodEnd.getTime() - now.getTime();
+  const share = length > 0 && remaining > 0 ? new Decimal(remaining).div(length) : new Decimal(0);
+  const amount = unit.mul(added).mul(Decimal.min(share, 1));
+  const invoice = await issueInvoice(tx, {
+    tenantId,
+    subscriptionId: subscription.id,
+    currency: subscription.plan.currency,
+    periodStart: now,
+    periodEnd: subscription.currentPeriodEnd,
+    lines: [
+      {
+        description: `${extraCategoriesLabel(added)} for the rest of this period (${money(unit)} each for a full ${subscription.interval === 'ANNUAL' ? 'year' : 'month'})`,
+        amount,
+      },
+    ],
+    settings,
+    now,
+  });
+  return { outcome: 'ADDED', invoiceId: invoice.id };
 }
 
 /**

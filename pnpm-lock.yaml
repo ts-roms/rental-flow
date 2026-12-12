@@ -403,6 +403,9 @@ importers:
       '@rentflow/validation':
         specifier: workspace:*
         version: link:../../packages/validation
+      '@rentflow/voice-core':
+        specifier: workspace:*
+        version: link:../../packages/voice-core
       bullmq:
         specifier: 'catalog:'
         version: 6.7.13(ioredis@6.1.1)(pg@8.23.1)
@@ -525,6 +528,9 @@ importers:
       '@rentflow/validation':
         specifier: workspace:*
         version: link:../../packages/validation
+      '@rentflow/voice-react':
+        specifier: workspace:*
+        version: link:../../packages/voice-react
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
@@ -740,6 +746,37 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  packages/voice-core:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  packages/voice-react:
+    dependencies:
+      '@rentflow/voice-core':
+        specifier: workspace:*
+        version: link:../voice-core
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

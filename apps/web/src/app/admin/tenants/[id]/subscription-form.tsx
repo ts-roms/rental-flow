@@ -63,6 +63,7 @@ export function SubscriptionForm({ tenant, onDone }: SubscriptionFormProps) {
       extraUsers: subscription?.extras.users ?? 0,
       extraBranches: subscription?.extras.branches ?? 0,
       extraStorageMb: subscription?.extras.storageMb ?? 0,
+      extraBusinessTypes: subscription?.extras.businessTypes ?? 0,
       trialEndsAt: trialEndLocal,
     },
   });
@@ -82,6 +83,7 @@ export function SubscriptionForm({ tenant, onDone }: SubscriptionFormProps) {
           'extraUsers',
           'extraBranches',
           'extraStorageMb',
+          'extraBusinessTypes',
           'trialEndsAt',
         ],
       });
@@ -154,6 +156,22 @@ export function SubscriptionForm({ tenant, onDone }: SubscriptionFormProps) {
               step={1}
               {...control}
               {...register('extraBranches', { setValueAs: asNumber })}
+            />
+          )}
+        </Field>
+        <Field
+          label="Extra main categories"
+          hint="Added to the plan's limit, and billed at the add-on price when one is set."
+          error={numberFieldMessage(errors.extraBusinessTypes)}
+        >
+          {(control) => (
+            <Input
+              type="number"
+              min={0}
+              max={50}
+              step={1}
+              {...control}
+              {...register('extraBusinessTypes', { setValueAs: asNumber })}
             />
           )}
         </Field>

@@ -1,9 +1,9 @@
 'use client';
 
 import { BOOKING_STATUS_LABELS, type TimelineEntry, type TimelineRow } from '@rentflow/types';
-import { Button, EmptyState, Field, Input, Select } from '@rentflow/ui';
+import { EmptyState, Field, Select } from '@rentflow/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { CalendarClock, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarClock } from 'lucide-react';
 import Link from 'next/link';
 import { STATUS_LEGEND, TimezoneNote, bookingBarClasses } from '@/components/bookings/labels';
 import {
@@ -11,7 +11,6 @@ import {
   dateKeyOf,
   formatLongDate,
   formatTime,
-  isDateKey,
   zonedInstant,
 } from '@/components/bookings/time';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
@@ -154,44 +153,8 @@ export function TimelineView({ state, timezone, go }: ViewProps) {
     });
 
   return (
-    <div className="flex flex-col gap-4 p-5">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-end gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Previous day"
-            onClick={() => go({ date: addDays(state.date, -1) })}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Next day"
-            onClick={() => go({ date: addDays(state.date, 1) })}
-          >
-            <ChevronRight aria-hidden="true" />
-          </Button>
-          <Button variant="outline" onClick={() => go({ date: today })}>
-            Today
-          </Button>
-          <Field label="Day" className="w-40">
-            {(props) => (
-              <Input
-                // Remounts when the day changes elsewhere, so the picker follows.
-                // The key comes before the spread, as React requires.
-                key={state.date}
-                type="date"
-                {...props}
-                defaultValue={state.date}
-                onChange={(event) => {
-                  if (isDateKey(event.target.value)) go({ date: event.target.value });
-                }}
-              />
-            )}
-          </Field>
-        </div>
         {canBrowse && (
           <Field label="Product" className="w-full sm:w-56">
             {(props) => (
@@ -216,9 +179,6 @@ export function TimelineView({ state, timezone, go }: ViewProps) {
           </Field>
         )}
       </div>
-      <h2 className="text-base font-semibold" aria-live="polite">
-        {formatLongDate(state.date)}
-      </h2>
 
       {!timeline.data ? (
         timeline.isPending ? (

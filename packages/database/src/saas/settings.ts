@@ -13,6 +13,8 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   trialPurgeDays: 30,
   // The starting prices are proposals. An administrator switches this off once they are final.
   demoPrices: true,
+  // A proposal like the plan prices; an administrator sets the real one or clears it.
+  extraCategoryPrice: '299.00',
 };
 
 const KEY = 'saas';

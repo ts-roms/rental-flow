@@ -1,12 +1,21 @@
 'use client';
 
 import { AI_MESSAGE_MAX_LENGTH } from '@rentflow/types';
-import { Button, Spinner, Textarea, cn } from '@rentflow/ui';
-import { SendHorizontal } from 'lucide-react';
+import { Button, Spinner, cn } from '@rentflow/ui';
+import { Mic, MicOff, SendHorizontal } from 'lucide-react';
 import { useId, type FormEvent, type KeyboardEvent, type Ref } from 'react';
 
 /** The count is shown once the question is within this many characters of the limit. */
 const COUNTER_FROM = AI_MESSAGE_MAX_LENGTH - 100;
+
+/** Speaking a question instead of typing it. Left out where the browser cannot listen. */
+export interface ComposerVoice {
+  listening: boolean;
+  /** What has been heard so far. */
+  interim: string;
+  error: string | null;
+  onToggle: () => void;
+}
 
 interface ComposerProps {
   value: string;
@@ -14,10 +23,21 @@ interface ComposerProps {
   onSend: () => void;
   sending: boolean;
   inputRef: Ref<HTMLTextAreaElement>;
+  /** The narrow form, for the floating panel. */
+  compact?: boolean;
+  voice?: ComposerVoice;
 }
 
 /** Where a question is written. Enter sends it; Shift and Enter starts a new line. */
-export function Composer({ value, onChange, onSend, sending, inputRef }: ComposerProps) {
+export function Composer({
+  value,
+  onChange,
+  onSend,
+  sending,
+  inputRef,
+  compact = false,
+  voice,
+}: ComposerProps) {
   const inputId = useId();
   const hintId = useId();
   const empty = value.trim().length === 0;
@@ -35,34 +55,64 @@ export function Composer({ value, onChange, onSend, sending, inputRef }: Compose
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 border-t border-border p-4">
+    <form
+      onSubmit={submit}
+      className={cn('flex flex-col gap-1.5', compact ? 'p-3' : 'p-4 sm:px-6')}
+    >
       <label htmlFor={inputId} className="sr-only">
         Your question
       </label>
-      <div className="flex items-end gap-2">
-        <Textarea
+      <div className="flex items-end gap-2 rounded-2xl border border-foreground/15 bg-card p-1.5 pl-3 shadow-sm transition-[border-color,box-shadow] focus-within:border-primary/60 focus-within:ring-4 focus-within:ring-ring/15">
+        <textarea
           id={inputId}
           ref={inputRef}
-          rows={2}
-          value={value}
+          rows={compact ? 1 : 2}
+          value={voice?.listening && voice.interim ? voice.interim : value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
           maxLength={AI_MESSAGE_MAX_LENGTH}
           disabled={sending}
-          placeholder="Ask about bookings, stock, overdue rentals, money…"
+          placeholder={
+            voice?.listening ? 'Listening…' : 'Ask about bookings, stock, overdue rentals, money…'
+          }
           aria-describedby={hintId}
-          className="min-h-[3.25rem] flex-1 resize-none"
+          className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-sm leading-normal outline-none [field-sizing:content] placeholder:text-muted-foreground disabled:opacity-60"
         />
-        <Button type="submit" disabled={empty || sending} className="shrink-0">
+        {voice && (
+          <Button
+            type="button"
+            size="sm"
+            variant={voice.listening ? 'primary' : 'ghost'}
+            disabled={sending}
+            onClick={voice.onToggle}
+            aria-pressed={voice.listening}
+            aria-label={voice.listening ? 'Stop listening' : 'Ask by voice'}
+            className={cn('size-9 shrink-0 rounded-xl p-0', voice.listening && 'animate-pulse')}
+          >
+            {voice.listening ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+          </Button>
+        )}
+        <Button
+          type="submit"
+          size="sm"
+          disabled={empty || sending}
+          className="size-9 shrink-0 rounded-xl p-0"
+          aria-label="Ask"
+        >
           {sending ? <Spinner /> : <SendHorizontal aria-hidden="true" />}
-          <span className="sr-only sm:not-sr-only">Ask</span>
         </Button>
       </div>
       <div
         id={hintId}
-        className="flex flex-wrap justify-between gap-x-4 text-xs text-muted-foreground"
+        className="flex flex-wrap justify-between gap-x-4 px-1 text-[0.6875rem] text-muted-foreground"
       >
-        <span>Enter to ask, Shift and Enter for a new line.</span>
+        {voice?.error ? (
+          <span role="alert" className="text-destructive">
+            {voice.error}
+          </span>
+        ) : (
+          <span>Enter to ask, Shift and Enter for a new line.</span>
+        )}
         {value.length >= COUNTER_FROM && (
           <span
             aria-live="polite"

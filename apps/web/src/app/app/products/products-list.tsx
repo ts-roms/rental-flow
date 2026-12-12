@@ -17,15 +17,18 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  cn,
 } from '@rentflow/ui';
 import { PRODUCT_SORT_FIELDS } from '@rentflow/validation';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Package, Plus, Upload } from 'lucide-react';
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronRight, Package, Plus, Upload } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CsvImportDialog } from '@/components/catalog/csv-import-dialog';
 import { ExportCsvButton } from '@/components/catalog/export-csv-button';
-import { PRODUCT_STATUS, StatusBadge } from '@/components/catalog/labels';
+import { INVENTORY_MODEL_ICONS, PRODUCT_STATUS, StatusBadge } from '@/components/catalog/labels';
+import { StatusTabs } from '@/components/list/status-tabs';
 import {
   FilterForm,
   FilterSelect,
@@ -59,6 +62,38 @@ const IMPORT_COLUMNS = [
   'attr:<key>',
 ];
 
+type StatusChoice = ProductStatus | 'all';
+const STATUS_TABS: readonly { value: StatusChoice; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'ACTIVE', label: PRODUCT_STATUS.ACTIVE.label },
+  { value: 'DRAFT', label: PRODUCT_STATUS.DRAFT.label },
+  { value: 'ARCHIVED', label: PRODUCT_STATUS.ARCHIVED.label },
+];
+
+/** How much of a product can be rented now, as a figure and a bar. */
+function Availability({ available, total }: { available: number; total: number }) {
+  const share = total > 0 ? available / total : 0;
+  return (
+    <span className="ml-auto flex w-32 flex-col items-end gap-1">
+      <span className="text-sm tabular-nums">
+        <span className={cn('font-semibold', total > 0 && available === 0 && 'text-destructive')}>
+          {available.toLocaleString()}
+        </span>
+        <span className="text-muted-foreground"> / {total.toLocaleString()}</span>
+      </span>
+      {/* Repeats the figures above it, so it is hidden from screen readers. */}
+      <span aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        {available > 0 && (
+          <span
+            className={cn('block h-full rounded-full', share < 0.25 ? 'bg-warning' : 'bg-success')}
+            style={{ width: `${share * 100}%` }}
+          />
+        )}
+      </span>
+    </span>
+  );
+}
+
 interface View {
   page: number;
   q: string;
@@ -89,11 +124,12 @@ function ProductsTable({
   onSort: (sort: string) => void;
 }) {
   const { session } = useAuth();
+  const router = useRouter();
   const timezone = session?.tenant?.timezone;
   return (
     <Table aria-busy={stale}>
       <TableHeader>
-        <TableRow>
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
           <SortableHead field="name" sort={sort} onSort={onSort}>
             Name
           </SortableHead>
@@ -109,32 +145,79 @@ function ProductsTable({
           <SortableHead field="updatedAt" sort={sort} onSort={onSort}>
             Updated
           </SortableHead>
+          <TableHead className="relative w-8">
+            <span className="sr-only">Open</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody className={stale ? 'opacity-60' : undefined}>
-        {products.map((product) => (
-          <TableRow key={product.id}>
-            <TableCell className="font-medium">
-              <TextLink href={`/app/products/${product.id}`}>{product.name}</TextLink>
-            </TableCell>
-            <TableCell>
-              {product.sku ? <code className="text-xs">{product.sku}</code> : '—'}
-            </TableCell>
-            <TableCell>{product.category.name}</TableCell>
-            <TableCell className="whitespace-nowrap">
-              {INVENTORY_MODEL_LABELS[product.inventoryModel]}
-            </TableCell>
-            <TableCell>
-              <StatusBadge map={PRODUCT_STATUS} status={product.status} />
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {product.stock.available.toLocaleString()} / {product.stock.total.toLocaleString()}
-            </TableCell>
-            <TableCell className="whitespace-nowrap">
-              {formatDate(product.updatedAt, timezone)}
-            </TableCell>
-          </TableRow>
-        ))}
+        {products.map((product) => {
+          const ModelIcon = INVENTORY_MODEL_ICONS[product.inventoryModel];
+          const href = `/app/products/${product.id}`;
+          return (
+            <TableRow
+              key={product.id}
+              className={cn('cursor-pointer', product.status === 'ARCHIVED' && 'opacity-70')}
+              onClick={(event) => {
+                if ((event.target as HTMLElement).closest('a, button')) return;
+                if (window.getSelection()?.toString()) return;
+                router.push(href);
+              }}
+            >
+              <TableCell>
+                <span className="flex items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                  >
+                    <Package className="size-5" />
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <TextLink href={href} className="font-semibold">
+                      {product.name}
+                    </TextLink>
+                    {product.variantCount > 0 && (
+                      <span className="text-xs text-muted-foreground">
+                        {product.variantCount.toLocaleString()}{' '}
+                        {product.variantCount === 1 ? 'variant' : 'variants'}
+                      </span>
+                    )}
+                  </span>
+                </span>
+              </TableCell>
+              <TableCell>
+                {product.sku ? (
+                  <code className="rounded-md bg-muted px-1.5 py-0.5 text-xs">{product.sku}</code>
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </TableCell>
+              <TableCell>
+                <span className="whitespace-nowrap rounded-full border border-border px-2.5 py-0.5 text-xs font-medium">
+                  {product.category.name}
+                </span>
+              </TableCell>
+              <TableCell>
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm">
+                  <ModelIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                  {INVENTORY_MODEL_LABELS[product.inventoryModel]}
+                </span>
+              </TableCell>
+              <TableCell>
+                <StatusBadge map={PRODUCT_STATUS} status={product.status} />
+              </TableCell>
+              <TableCell className="text-right">
+                <Availability available={product.stock.available} total={product.stock.total} />
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                {formatDate(product.updatedAt, timezone)}
+              </TableCell>
+              <TableCell className="text-muted-foreground">
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );
@@ -168,11 +251,38 @@ function ProductsView({ canManage }: { canManage: boolean }) {
     queryFn: ({ signal }) => api.products.list(query, { signal }),
     placeholderData: keepPreviousData,
   });
+  const counts = useQueries({
+    queries: STATUS_TABS.map((tab) => {
+      const countQuery = {
+        ...query,
+        page: 1,
+        pageSize: 1,
+        sort: undefined,
+        status: tab.value === 'all' ? undefined : tab.value,
+      };
+      return {
+        queryKey: queryKeys.catalog.products(countQuery),
+        queryFn: ({ signal }: { signal: AbortSignal }) => api.products.list(countQuery, { signal }),
+        placeholderData: keepPreviousData,
+      };
+    }),
+  });
 
   return (
     <Card>
+      <div className="px-5 pt-5">
+        <StatusTabs
+          label="Show products by status"
+          tabs={STATUS_TABS}
+          selected={view.status ?? 'all'}
+          counts={counts.map((count) => count.data?.pagination.total)}
+          onSelect={(value) =>
+            show({ ...view, page: 1, status: value === 'all' ? undefined : value })
+          }
+        />
+      </div>
       <FilterForm
-        resetKey={[view.q, view.category, view.status, view.model].join('|')}
+        resetKey={[view.q, view.category, view.model].join('|')}
         filtered={filtered}
         onClear={() => show({ ...CLEARED, sort: view.sort })}
         onApply={(read) =>
@@ -180,7 +290,7 @@ function ProductsView({ canManage }: { canManage: boolean }) {
             page: 1,
             q: read('q'),
             category: parseId(read('category')),
-            status: parseChoice(read('status'), STATUSES),
+            status: view.status,
             model: parseChoice(read('model'), INVENTORY_MODELS),
             sort: view.sort,
           })
@@ -193,16 +303,6 @@ function ProductsView({ canManage }: { canManage: boolean }) {
           allLabel="All categories"
           defaultValue={view.category}
           options={categoryOptions(categories.data ?? [])}
-        />
-        <FilterSelect
-          name="status"
-          label="Status"
-          allLabel="All statuses"
-          defaultValue={view.status}
-          options={STATUSES.map((status) => ({
-            value: status,
-            label: PRODUCT_STATUS[status].label,
-          }))}
         />
         <FilterSelect
           name="model"

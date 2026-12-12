@@ -16,11 +16,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  cn,
   useToast,
   type BadgeProps,
 } from '@rentflow/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MailPlus } from 'lucide-react';
+import { Mail, MailPlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { api } from '@/lib/api';
@@ -28,6 +29,13 @@ import { useAuth, useTimezone } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
+
+const TILES: Record<InvitationStatus, string> = {
+  PENDING: 'bg-primary/10 text-primary',
+  ACCEPTED: 'bg-success/15 text-success',
+  REVOKED: 'bg-muted text-muted-foreground',
+  EXPIRED: 'bg-warning/15 text-warning',
+};
 
 const STATUS: Record<InvitationStatus, { label: string; variant: BadgeProps['variant'] }> = {
   PENDING: { label: 'Pending', variant: 'info' },
@@ -91,7 +99,7 @@ export function InvitationsTable() {
       ) : (
         <Table>
           <TableHeader>
-            <TableRow>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
               <TableHead>Email</TableHead>
               <TableHead>Role</TableHead>
               <TableHead>Status</TableHead>
@@ -102,9 +110,31 @@ export function InvitationsTable() {
           </TableHeader>
           <TableBody>
             {invitations.data.map((invitation) => (
-              <TableRow key={invitation.id}>
-                <TableCell className="font-medium">{invitation.email}</TableCell>
-                <TableCell>{invitation.role.name}</TableCell>
+              <TableRow
+                key={invitation.id}
+                className={cn(invitation.status !== 'PENDING' && 'text-muted-foreground')}
+              >
+                <TableCell>
+                  <span className="flex items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
+                        TILES[invitation.status],
+                      )}
+                    >
+                      <Mail className="size-4" />
+                    </span>
+                    <span className="break-all font-medium text-foreground">
+                      {invitation.email}
+                    </span>
+                  </span>
+                </TableCell>
+                <TableCell>
+                  <span className="whitespace-nowrap rounded-full border border-border px-2.5 py-0.5 text-xs font-medium">
+                    {invitation.role.name}
+                  </span>
+                </TableCell>
                 <TableCell>
                   <Badge variant={STATUS[invitation.status].variant}>
                     {STATUS[invitation.status].label}
@@ -119,7 +149,13 @@ export function InvitationsTable() {
                 {canRevoke && (
                   <TableCell className="text-right">
                     {invitation.status === 'PENDING' && (
-                      <Button variant="outline" size="sm" onClick={() => setRevoking(invitation)}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setRevoking(invitation)}
+                      >
+                        <X aria-hidden="true" />
                         Revoke
                       </Button>
                     )}

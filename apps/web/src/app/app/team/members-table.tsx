@@ -18,10 +18,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  cn,
   useToast,
 } from '@rentflow/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Users } from 'lucide-react';
+import { CirclePause, CirclePlay, KeyRound, MapPin, UserMinus, Users } from 'lucide-react';
+import { initialsOf } from '@/components/avatar';
 import { useState } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { api } from '@/lib/api';
@@ -137,9 +139,8 @@ export function MembersTable() {
       ) : (
         <Table>
           <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead>Member</TableHead>
               <TableHead>Roles</TableHead>
               <TableHead>Branches</TableHead>
               <TableHead>Status</TableHead>
@@ -151,12 +152,39 @@ export function MembersTable() {
             {members.data.map((member) => {
               const busy = change.isPending && change.variables.member.id === member.id;
               return (
-                <TableRow key={member.id}>
-                  <TableCell className="whitespace-nowrap font-medium">
-                    {fullName(member)}
-                    {member.isSelf && <span className="text-muted-foreground"> (you)</span>}
+                <TableRow
+                  key={member.id}
+                  className={cn(member.status === 'SUSPENDED' && 'opacity-70')}
+                >
+                  <TableCell>
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'inline-flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+                          member.isSelf
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-primary/10 text-primary',
+                        )}
+                      >
+                        {initialsOf(fullName(member))}
+                      </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="whitespace-nowrap font-semibold">
+                          {fullName(member)}
+                          {member.isSelf && (
+                            <span className="font-normal text-muted-foreground"> (you)</span>
+                          )}
+                        </span>
+                        <a
+                          href={`mailto:${member.email}`}
+                          className="break-all text-sm text-muted-foreground hover:text-foreground hover:underline"
+                        >
+                          {member.email}
+                        </a>
+                      </span>
+                    </span>
                   </TableCell>
-                  <TableCell>{member.email}</TableCell>
                   <TableCell>
                     <span className="flex flex-wrap gap-1.5">
                       {member.roles.map((role) => (
@@ -164,7 +192,15 @@ export function MembersTable() {
                       ))}
                     </span>
                   </TableCell>
-                  <TableCell className="min-w-32">{branchAccess(member, branches.data)}</TableCell>
+                  <TableCell className="min-w-32">
+                    <span className="inline-flex items-start gap-1.5 text-sm">
+                      <MapPin
+                        aria-hidden="true"
+                        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                      />
+                      {branchAccess(member, branches.data)}
+                    </span>
+                  </TableCell>
                   <TableCell>
                     {member.status === 'ACTIVE' ? (
                       <Badge variant="success">Active</Badge>
@@ -172,57 +208,61 @@ export function MembersTable() {
                       <Badge variant="warning">Suspended</Badge>
                     )}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                     {formatDate(member.joinedAt, timezone)}
                   </TableCell>
                   {showActions && (
                     <TableCell>
-                      <span className="flex justify-end gap-2">
+                      <span className="flex flex-wrap justify-end gap-1">
                         {canUpdate && (
                           <Button
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
                             onClick={() => setAction({ type: 'roles', member })}
                           >
+                            <Users aria-hidden="true" />
                             Change roles
                           </Button>
                         )}
                         {canUpdate && canReadBranches && (
                           <Button
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
                             onClick={() => setAction({ type: 'branches', member })}
                           >
+                            <KeyRound aria-hidden="true" />
                             Branch access
                           </Button>
                         )}
                         {canUpdate && !member.isSelf && member.status === 'ACTIVE' && (
                           <Button
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
                             onClick={() => setAction({ type: 'suspend', member })}
                           >
+                            <CirclePause aria-hidden="true" />
                             Suspend
                           </Button>
                         )}
                         {canUpdate && !member.isSelf && member.status === 'SUSPENDED' && (
                           <Button
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
                             disabled={busy}
                             onClick={() => change.mutate({ type: 'reactivate', member })}
                           >
-                            {busy && <Spinner />}
+                            {busy ? <Spinner /> : <CirclePlay aria-hidden="true" />}
                             Reactivate
                           </Button>
                         )}
                         {canRemove && !member.isSelf && (
                           <Button
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
-                            className="text-destructive"
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                             onClick={() => setAction({ type: 'remove', member })}
                           >
+                            <UserMinus aria-hidden="true" />
                             Remove
                           </Button>
                         )}

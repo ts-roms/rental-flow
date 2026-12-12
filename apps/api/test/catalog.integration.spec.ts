@@ -94,7 +94,15 @@ describe('Catalogue and inventory', () => {
         key: string;
       }[];
       expect(templates.map((template) => template.key)).toEqual(
-        expect.arrayContaining(['dress', 'car', 'sports-court', 'equipment', 'venue', 'furniture']),
+        expect.arrayContaining([
+          'dress',
+          'car',
+          'sports-court',
+          'equipment',
+          'venue',
+          'property',
+          'furniture',
+        ]),
       );
 
       const created = await owner.post('/categories/from-template', { templateKey: 'car' });
@@ -109,6 +117,21 @@ describe('Catalogue and inventory', () => {
         'Manual',
       ]);
 
+      // Houses and rooms: each one a unit of its own, inspected at move-in and move-out.
+      const made = await owner.post('/categories/from-template', { templateKey: 'property' });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+      const property: CategoryDetail = made.body.data;
+      expect(property).toMatchObject({ name: 'Houses and rooms', inventoryModel: 'SERIALIZED' });
+      expect(property.settings.inspectionRequired).toBe(true);
+      expect(property.attributes.find((a) => a.key === 'property_type')).toMatchObject({
+        scope: 'PRODUCT',
+        isRequired: true,
+        dataType: 'SELECT',
+      });
+      expect(property.attributes.find((a) => a.key === 'property_type')!.options).toContain('Room');
+      expect(property.attributes.find((a) => a.key === 'unit_or_room_number')!.scope).toBe('ASSET');
+      expect(property.attributes.find((a) => a.key === 'occupants')!.scope).toBe('BOOKING');
+
       // Adding it twice gives a second, independent category with its own slug.
       const again: CategoryDetail = (
         await owner.post('/categories/from-template', { templateKey: 'car' })
@@ -119,7 +142,7 @@ describe('Catalogue and inventory', () => {
       );
     });
 
-    it('limits business types by plan, and leaves custom categories alone', async () => {
+    it('limits main categories by plan, however they are made, and leaves subcategories free', async () => {
       const owner = new Browser(t);
       await owner.register('Limited Types Rentals');
       const tenantId = owner.context!.tenant!.id;
@@ -129,38 +152,74 @@ describe('Catalogue and inventory', () => {
       };
       const allowance = async () =>
         (await owner.get('/categories/business-type-allowance')).body.data;
+      const blank = (name: string, extra: object = {}) =>
+        owner.post('/categories', { name, inventoryModel: 'SERIALIZED', ...extra });
 
-      // Starter allows one.
+      // Starter allows one main category.
       await usePlan('STARTER');
-      expect(await allowance()).toEqual({ used: 0, limit: 1 });
-      expect((await owner.post('/categories/from-template', { templateKey: 'dress' })).status).toBe(
-        201,
-      );
-      const refused = await owner.post('/categories/from-template', { templateKey: 'car' });
-      expect(refused.status).toBe(409);
-      expect(refused.body.error.code).toBe('PLAN_LIMIT_REACHED');
-      expect(refused.body.error.message).toContain('1 business type');
-      expect(await allowance()).toEqual({ used: 1, limit: 1 });
+      expect(await allowance()).toMatchObject({ used: 0, limit: 1, included: 1, extras: 0 });
+      const gowns = await owner.post('/categories/from-template', { templateKey: 'dress' });
+      expect(gowns.status).toBe(201);
+      // A second is refused, from a template or written by hand.
+      for (const refused of [
+        await owner.post('/categories/from-template', { templateKey: 'car' }),
+        await blank('Our own category'),
+      ]) {
+        expect(refused.status).toBe(409);
+        expect(refused.body.error.code).toBe('PLAN_LIMIT_REACHED');
+        expect(refused.body.error.message).toContain('1 main category');
+      }
+      expect(await allowance()).toMatchObject({ used: 1, limit: 1 });
 
-      // A category the business writes itself is not a business type.
-      await category(owner, 'Our own category', 'SERIALIZED');
-      expect(await allowance()).toEqual({ used: 1, limit: 1 });
+      // Subcategories are free.
+      const wedding = await blank('Wedding gowns', { parentId: gowns.body.data.id });
+      expect(wedding.status).toBe(201);
+      expect((await blank('Evening gowns', { parentId: gowns.body.data.id })).status).toBe(201);
+      expect(await allowance()).toMatchObject({ used: 1, limit: 1 });
+      // ...but one cannot be promoted into a second main category.
+      const promoted = await owner.put(`/categories/${wedding.body.data.id}`, {
+        ...wedding.body.data,
+        parentId: null,
+      });
+      expect(promoted.status, JSON.stringify(promoted.body)).toBe(409);
+
+      // An archived main category gives its place up, and cannot come back once it is taken.
+      const archive = (id: string, status: string) =>
+        owner.patch(`/categories/${id}/status`, { status });
+      const own = async () => {
+        const made = await blank('Costumes');
+        expect(made.status, JSON.stringify(made.body)).toBe(201);
+        return made.body.data.id as string;
+      };
+      await usePlan('BASIC');
+      const costumes = await own();
+      expect(await allowance()).toMatchObject({ used: 2, limit: 2 });
+      expect((await archive(costumes, 'ARCHIVED')).status).toBe(200);
+      expect(await allowance()).toMatchObject({ used: 1, limit: 2 });
 
       // Two requests at once cannot both take the last place.
-      await usePlan('BASIC');
       const racing = await Promise.all([
         owner.post('/categories/from-template', { templateKey: 'car' }),
-        owner.post('/categories/from-template', { templateKey: 'venue' }),
+        blank('Venues of ours'),
       ]);
       expect(racing.map((response) => response.status).sort()).toEqual([201, 409]);
-      expect(await allowance()).toEqual({ used: 2, limit: 2 });
+      expect(await allowance()).toMatchObject({ used: 2, limit: 2 });
+      const restored = await archive(costumes, 'ACTIVE');
+      expect(restored.status).toBe(409);
+      expect(restored.body.error.code).toBe('PLAN_LIMIT_REACHED');
 
-      // Enterprise has no limit.
+      // Enterprise has no limit, and nothing to sell on top of it.
       await usePlan('ENTERPRISE');
+      expect((await archive(costumes, 'ACTIVE')).status).toBe(200);
       expect(
         (await owner.post('/categories/from-template', { templateKey: 'camera' })).status,
       ).toBe(201);
-      expect(await allowance()).toEqual({ used: 3, limit: null });
+      expect(await allowance()).toMatchObject({
+        used: 4,
+        limit: null,
+        included: null,
+        extraPrice: null,
+      });
     });
 
     it('allows one level of subcategories, which inherit the parent attributes', async () => {

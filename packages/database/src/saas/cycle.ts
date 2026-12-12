@@ -6,6 +6,7 @@ import { planPrice } from './plans.js';
 import { loadPlatformSettings } from './settings.js';
 import {
   effectiveLimits,
+  extraCategoryLines,
   lineDescription,
   lockSubscription,
   measureUsage,
@@ -126,7 +127,10 @@ export async function runBillingCycle(
             currency: plan.currency,
             periodStart,
             periodEnd,
-            lines: [{ description: lineDescription(plan.name, interval), amount: price }],
+            lines: [
+              { description: lineDescription(plan.name, interval), amount: price },
+              ...extraCategoryLines({ ...subscription, plan }, interval, settings),
+            ],
             settings,
             now,
           });

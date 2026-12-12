@@ -21,9 +21,19 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  cn,
+  type BadgeProps,
 } from '@rentflow/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { BookText } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  BookText,
+  CircleAlert,
+  CircleCheck,
+  ShieldCheck,
+  type LucideIcon,
+} from 'lucide-react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { FilterForm, FilterSelect } from '@/components/list/filter-form';
 import { PagedList } from '@/components/list/paged-list';
@@ -58,6 +68,27 @@ const SOURCE_LABELS: Record<LedgerSourceType, string> = {
   DEPOSIT_DEDUCTION: 'Deposit used',
 };
 
+const SOURCE_ICONS: Record<LedgerSourceType, { icon: LucideIcon; tone: string }> = {
+  PAYMENT: { icon: ArrowDownLeft, tone: 'bg-success/15 text-success' },
+  REFUND: { icon: ArrowUpRight, tone: 'bg-destructive/10 text-destructive' },
+  DEPOSIT_DEDUCTION: { icon: ShieldCheck, tone: 'bg-warning/15 text-warning' },
+};
+
+const ACCOUNT_TYPE_VARIANTS: Record<LedgerAccountType, NonNullable<BadgeProps['variant']>> = {
+  ASSET: 'info',
+  LIABILITY: 'warning',
+  REVENUE: 'success',
+  EXPENSE: 'danger',
+};
+
+function AccountCode({ code }: { code: string }) {
+  return (
+    <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+      {code}
+    </span>
+  );
+}
+
 /** A debit or credit column: empty when there is nothing on that side. */
 function side(amount: string, currency: string): string {
   return isZeroMoney(amount) ? '' : formatMoney(amount, currency);
@@ -80,7 +111,7 @@ function TrialBalanceTable({ balance }: { balance: TrialBalance }) {
   return (
     <Table>
       <TableHeader>
-        <TableRow>
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
           <TableHead>Account</TableHead>
           <TableHead>Kind</TableHead>
           <TableHead className="text-right">Debit</TableHead>
@@ -92,16 +123,26 @@ function TrialBalanceTable({ balance }: { balance: TrialBalance }) {
         {balance.accounts.map((account) => (
           <TableRow key={account.code}>
             <TableCell>
-              <span className="tabular-nums text-muted-foreground">{account.code}</span>{' '}
+              <AccountCode code={account.code} />{' '}
               <span className="font-medium">{account.name}</span>
             </TableCell>
-            <TableCell>{ACCOUNT_TYPE_LABELS[account.type]}</TableCell>
-            <TableCell className="text-right tabular-nums">{money(account.debit)}</TableCell>
-            <TableCell className="text-right tabular-nums">{money(account.credit)}</TableCell>
-            <TableCell className="text-right tabular-nums">{money(account.balance)}</TableCell>
+            <TableCell>
+              <Badge variant={ACCOUNT_TYPE_VARIANTS[account.type]}>
+                {ACCOUNT_TYPE_LABELS[account.type]}
+              </Badge>
+            </TableCell>
+            <TableCell className="text-right tabular-nums text-muted-foreground">
+              {money(account.debit)}
+            </TableCell>
+            <TableCell className="text-right tabular-nums text-muted-foreground">
+              {money(account.credit)}
+            </TableCell>
+            <TableCell className="text-right font-semibold tabular-nums">
+              {money(account.balance)}
+            </TableCell>
           </TableRow>
         ))}
-        <TableRow>
+        <TableRow className="border-t-2 border-border bg-muted/30">
           <TableCell className="font-semibold">Total</TableCell>
           <TableCell />
           <TableCell className="text-right font-semibold tabular-nums">
@@ -126,7 +167,7 @@ function TrialBalanceCard({ from, to }: { from: string | undefined; to: string |
   });
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
+      <CardHeader className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <CardTitle>Trial balance</CardTitle>
           <CardDescription>
@@ -134,12 +175,42 @@ function TrialBalanceCard({ from, to }: { from: string | undefined; to: string |
             are credits less debits.
           </CardDescription>
         </div>
-        {balance.data &&
-          (balance.data.balanced ? (
-            <Badge variant="success">Balanced: debits equal credits</Badge>
-          ) : (
-            <Badge variant="danger">Not balanced: debits and credits differ</Badge>
-          ))}
+        {balance.data && (
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl px-4 py-3',
+              balance.data.balanced ? 'bg-success/10' : 'bg-destructive/10',
+            )}
+          >
+            <span
+              className={cn(
+                'inline-flex items-center gap-2 text-sm font-semibold',
+                balance.data.balanced ? 'text-success' : 'text-destructive',
+              )}
+            >
+              {balance.data.balanced ? (
+                <CircleCheck aria-hidden="true" className="size-5" />
+              ) : (
+                <CircleAlert aria-hidden="true" className="size-5" />
+              )}
+              {balance.data.balanced
+                ? 'Balanced: debits equal credits'
+                : 'Not balanced: debits and credits differ'}
+            </span>
+            <span className="text-sm text-muted-foreground">
+              Debits{' '}
+              <span className="font-semibold tabular-nums text-foreground">
+                {formatMoney(balance.data.totalDebit, balance.data.currency)}
+              </span>
+            </span>
+            <span className="text-sm text-muted-foreground">
+              Credits{' '}
+              <span className="font-semibold tabular-nums text-foreground">
+                {formatMoney(balance.data.totalCredit, balance.data.currency)}
+              </span>
+            </span>
+          </div>
+        )}
       </CardHeader>
       {balance.data ? (
         <div
@@ -162,6 +233,18 @@ function TrialBalanceCard({ from, to }: { from: string | undefined; to: string |
   );
 }
 
+function SourceTile({ source }: { source: LedgerSourceType }) {
+  const { icon: Icon, tone } = SOURCE_ICONS[source];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('inline-flex size-8 shrink-0 items-center justify-center rounded-lg', tone)}
+    >
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
 function EntriesTable({ entries, stale }: { entries: LedgerEntryInfo[]; stale: boolean }) {
   const { can } = useAuth();
   const timezone = useTimezone();
@@ -169,7 +252,7 @@ function EntriesTable({ entries, stale }: { entries: LedgerEntryInfo[]; stale: b
   return (
     <Table aria-busy={stale}>
       <TableHeader>
-        <TableRow>
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
           <TableHead>Posted</TableHead>
           <TableHead>Entry</TableHead>
           <TableHead>Account</TableHead>
@@ -191,33 +274,37 @@ function EntriesTable({ entries, stale }: { entries: LedgerEntryInfo[]; stale: b
                     {formatDateTime(entry.postedAt, timezone)}
                   </TableCell>
                   <TableCell rowSpan={entry.lines.length} className="max-w-xs align-top">
-                    <span className="break-words font-medium">{entry.description}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {SOURCE_LABELS[entry.sourceType]}
-                      {entry.booking && (
-                        <>
-                          {' · '}
-                          {linkBookings ? (
-                            <TextLink href={`/app/bookings/${entry.booking.id}`}>
-                              {entry.booking.reference}
-                            </TextLink>
-                          ) : (
-                            entry.booking.reference
+                    <span className="flex items-start gap-2.5">
+                      <SourceTile source={entry.sourceType} />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="break-words font-medium">{entry.description}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {SOURCE_LABELS[entry.sourceType]}
+                          {entry.booking && (
+                            <>
+                              {' · '}
+                              {linkBookings ? (
+                                <TextLink href={`/app/bookings/${entry.booking.id}`}>
+                                  {entry.booking.reference}
+                                </TextLink>
+                              ) : (
+                                entry.booking.reference
+                              )}
+                            </>
                           )}
-                        </>
-                      )}
+                        </span>
+                      </span>
                     </span>
                   </TableCell>
                 </>
               )}
-              <TableCell>
-                <span className="tabular-nums text-muted-foreground">{line.account.code}</span>{' '}
-                {line.account.name}
+              <TableCell className={cn(isZeroMoney(line.debit) && 'pl-8')}>
+                <AccountCode code={line.account.code} /> {line.account.name}
               </TableCell>
-              <TableCell className="whitespace-nowrap text-right tabular-nums">
+              <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
                 {side(line.debit, entry.currency)}
               </TableCell>
-              <TableCell className="whitespace-nowrap text-right tabular-nums">
+              <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
                 {side(line.credit, entry.currency)}
               </TableCell>
             </TableRow>

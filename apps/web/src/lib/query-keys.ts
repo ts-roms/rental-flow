@@ -92,6 +92,8 @@ export const queryKeys = {
     asset: (id: string) => [...CATALOG, 'assets', 'detail', id],
     balances: (query: Partial<BalanceQuery>) => [...CATALOG, 'balances', query],
     movements: (query: Partial<MovementQuery>) => [...CATALOG, 'movements', query],
+    /** The inventory dashboard. Under the catalogue, so every stock change refreshes it. */
+    inventoryDashboard: (months: number) => [...CATALOG, 'inventory-dashboard', months],
     resources: (query: Partial<ResourceQuery>) => [...CATALOG, 'resources', 'list', query],
     resource: (id: string) => [...CATALOG, 'resources', 'detail', id],
   },

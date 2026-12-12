@@ -2,6 +2,7 @@
 
 import type { RoleInfo } from '@rentflow/types';
 import { Badge, Button, EmptyState } from '@rentflow/ui';
+import { Check, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { usePermissions } from '@/lib/queries';
 import { groupByModule } from './permission-groups';
@@ -67,35 +68,51 @@ export function RoleDetails({
       {groups.length === 0 ? (
         <EmptyState title="This role grants no permissions" />
       ) : (
-        groups.map((group) => (
-          <section key={group.module} className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">{group.module}</h3>
-            <ul className="flex flex-col gap-1.5 text-sm">
-              {group.permissions.map((permission) => (
-                <li key={permission.key} className="flex flex-wrap items-baseline gap-x-2">
-                  <span>{permission.description}</span>
-                  <code className="text-xs text-muted-foreground">{permission.key}</code>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
+        <div className="grid gap-3 sm:grid-cols-2">
+          {groups.map((group) => (
+            <section
+              key={group.module}
+              className="flex flex-col gap-2 rounded-xl border border-border p-3"
+            >
+              <h3 className="flex items-center justify-between gap-2 text-sm font-semibold">
+                {group.module}
+                <span className="rounded-full bg-muted px-2 py-px text-xs font-medium tabular-nums text-muted-foreground">
+                  {group.permissions.length}
+                </span>
+              </h3>
+              <ul className="flex flex-col gap-1.5 text-sm">
+                {group.permissions.map((permission) => (
+                  <li key={permission.key} className="flex items-start gap-2">
+                    <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                    <span className="flex flex-col">
+                      <span>{permission.description}</span>
+                      <code className="text-xs text-muted-foreground">{permission.key}</code>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
 
       {(canEdit || canDelete || canReset) && (
         <div className="flex flex-wrap justify-end gap-2">
           {canDelete && (
             <Button variant="outline" className="text-destructive" onClick={onDelete}>
+              <Trash2 aria-hidden="true" />
               Delete
             </Button>
           )}
           {canReset && (
             <Button variant="outline" onClick={onReset}>
+              <RotateCcw aria-hidden="true" />
               Reset to default
             </Button>
           )}
           {canEdit && (
-            <Button variant="outline" onClick={onEdit}>
+            <Button onClick={onEdit}>
+              <Pencil aria-hidden="true" />
               {role.isSystem ? 'Edit permissions' : 'Edit role'}
             </Button>
           )}

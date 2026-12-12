@@ -28,13 +28,15 @@ const STATUSES = ['ACTIVE', 'BLOCKED', 'ARCHIVED'] as const;
 interface CustomerFormProps {
   /** The customer to change. Leave out to add one. */
   customer?: CustomerInfo;
+  /** For a new customer: what is already known, such as what was searched for. */
+  prefill?: Partial<Pick<CustomerInfo, 'firstName' | 'lastName' | 'email' | 'phone'>>;
   /** Called with the saved customer, after which the form should close. */
   onSaved: (customer: CustomerInfo) => void;
   onCancel: () => void;
 }
 
 /** Adds or changes a customer. */
-export function CustomerForm({ customer, onSaved, onCancel }: CustomerFormProps) {
+export function CustomerForm({ customer, prefill, onSaved, onCancel }: CustomerFormProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const {
@@ -47,11 +49,11 @@ export function CustomerForm({ customer, onSaved, onCancel }: CustomerFormProps)
     resolver: zodResolver(customerSchema),
     defaultValues: {
       type: customer?.type ?? 'INDIVIDUAL',
-      firstName: customer?.firstName ?? '',
-      lastName: customer?.lastName ?? '',
+      firstName: customer?.firstName ?? prefill?.firstName ?? '',
+      lastName: customer?.lastName ?? prefill?.lastName ?? '',
       companyName: customer?.companyName ?? '',
-      email: customer?.email ?? '',
-      phone: customer?.phone ?? '',
+      email: customer?.email ?? prefill?.email ?? '',
+      phone: customer?.phone ?? prefill?.phone ?? '',
       groupTag: customer?.groupTag ?? '',
       status: customer?.status ?? 'ACTIVE',
       notes: customer?.notes ?? '',

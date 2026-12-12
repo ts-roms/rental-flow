@@ -117,7 +117,9 @@ export function Roles() {
             )}
           </Alert>
         )}
-        <RolesTable rights={rights} onOpen={setPanel} />
+        <div className="flex flex-col gap-6">
+          <RolesTable rights={rights} onOpen={setPanel} />
+        </div>
 
         <Dialog
           open={viewing !== null}

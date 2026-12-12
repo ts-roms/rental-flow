@@ -17,7 +17,7 @@ import {
 } from '@rentflow/ui';
 import type { ReportQuery } from '@rentflow/validation';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { CalendarDays, Download } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { centsOf } from '@/components/payments/money';
@@ -116,9 +116,12 @@ export function ReportView<T extends { scope: ReportScope }>({
         </Card>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {formatCalendarDate(scope.from)} to {formatCalendarDate(scope.to)}, both days included.
-          Days are counted in {scope.timezone} time.
+        <p className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 font-medium text-foreground">
+            <CalendarDays aria-hidden="true" className="size-4 text-muted-foreground" />
+            {formatCalendarDate(scope.from)} to {formatCalendarDate(scope.to)}
+          </span>
+          <span>Both days included. Days are counted in {scope.timezone} time.</span>
         </p>
         {exportKey && <DownloadCsv report={exportKey} query={query} />}
       </div>
@@ -142,11 +145,11 @@ export function Panel({
 }) {
   return (
     <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
+      <CardHeader className="border-b border-border">
+        <CardTitle className="text-base">{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
-      {padded ? <CardContent>{children}</CardContent> : children}
+      {padded ? <CardContent className="pt-5">{children}</CardContent> : children}
     </Card>
   );
 }
@@ -185,10 +188,12 @@ export function BarList({
       {bars.map((bar) => (
         <li
           key={bar.key}
-          className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3 text-sm"
+          className="group grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-1 py-0.5 text-sm hover:bg-muted/50"
         >
-          <span className="truncate text-muted-foreground">{bar.label}</span>
-          <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
+          <span className="truncate text-muted-foreground group-hover:text-foreground">
+            {bar.label}
+          </span>
+          <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-muted">
             {bar.size > 0 && (
               <span
                 className="block h-full rounded-full bg-chart-primary"
@@ -196,7 +201,7 @@ export function BarList({
               />
             )}
           </span>
-          <span className="whitespace-nowrap text-right tabular-nums">{bar.value}</span>
+          <span className="whitespace-nowrap text-right font-medium tabular-nums">{bar.value}</span>
         </li>
       ))}
     </ol>
@@ -227,12 +232,12 @@ export function ColumnChart({
         }}
       >
         {columns.map((column) => (
-          <li key={column.key} className="flex min-w-0 flex-col items-center gap-1">
+          <li key={column.key} className="group flex min-w-0 flex-col items-center gap-1">
             <span className="sr-only">{column.longLabel}: </span>
             <span className="text-[11px] font-medium tabular-nums">{count(column.value)}</span>
             <span aria-hidden="true" className="flex w-full flex-1 items-end justify-center">
               <span
-                className="w-full max-w-8 rounded-t bg-chart-primary"
+                className="w-full max-w-8 rounded-t-[4px] bg-chart-primary/85 transition-colors group-hover:bg-chart-primary"
                 style={{
                   height:
                     column.value === 0 ? '0%' : `${Math.max(2, (column.value / tallest) * 100)}%`,
@@ -280,7 +285,7 @@ export function CountValueTable<T extends CountAndValue>({
   return (
     <Table>
       <TableHeader>
-        <TableRow>
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
           <TableHead>{heading}</TableHead>
           <TableHead className="text-right">{countHeading}</TableHead>
           <TableHead className="text-right">{valueHeading}</TableHead>
@@ -291,7 +296,7 @@ export function CountValueTable<T extends CountAndValue>({
           <TableRow key={rowKey(row)}>
             <TableCell>{rowLabel(row)}</TableCell>
             <TableCell className="text-right tabular-nums">{count(row.count)}</TableCell>
-            <TableCell className="text-right tabular-nums">
+            <TableCell className="text-right font-medium tabular-nums">
               {formatMoney(row.value, currency)}
             </TableCell>
           </TableRow>

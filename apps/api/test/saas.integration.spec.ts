@@ -597,6 +597,127 @@ describe('SaaS administration and subscriptions', () => {
       expect(Number(latest.subtotal)).toBeCloseTo(3999 + credit, 2);
     });
 
+    it('sells extra main categories: free in a trial, invoiced for the rest of a paid period', async () => {
+      const { owner, tenantId } = await business('Extra Category Rentals');
+      await setPlan(tenantId, 'STARTER');
+      const extra = (count: number) => owner.post('/billing/extra-categories', { count });
+      const allowance = async () =>
+        (await owner.get('/categories/business-type-allowance').expect(200)).body.data;
+      const blank = (name: string) =>
+        owner.post('/categories', { name, inventoryModel: 'SERIALIZED' });
+
+      // Starter includes one; the price of one more is the platform's, per month.
+      expect(await allowance()).toMatchObject({
+        limit: 1,
+        included: 1,
+        extras: 0,
+        extraPrice: '299.00',
+        interval: 'MONTHLY',
+      });
+      expect((await blank('Gowns')).status).toBe(201);
+      expect((await blank('Cars')).status).toBe(409);
+
+      // In the trial an extra applies at once and nothing is invoiced yet.
+      const added = await extra(1);
+      expect(added.status, JSON.stringify(added.body)).toBe(200);
+      expect(added.body.data.subscription.extras.businessTypes).toBe(1);
+      expect(added.body.data.limits.maxBusinessTypes).toBe(2);
+      expect(await invoices(owner)).toHaveLength(0);
+      expect((await blank('Cars')).status).toBe(201);
+      expect((await blank('Courts')).status).toBe(409);
+
+      // The first invoice carries the plan and the extra, each on its own line.
+      await t.platform.subscription.update({ where: { tenantId }, data: periodJustEnded() });
+      expect((await runCycle()).status).toBe(200);
+      const [first] = await invoices(owner);
+      expect(first!.lines.map((line) => line.amount)).toEqual(['999.00', '299.00']);
+      expect(first!.lines[1]!.description).toContain('1 extra category');
+      expect(first!.subtotal).toBe('1298.00');
+      const paid = await admin.post(`/platform/invoices/${first!.id}/payments`, {
+        amount: first!.total,
+        method: 'BANK_TRANSFER',
+        receivedAt: new Date().toISOString(),
+        idempotencyKey: key(),
+      });
+      expect(paid.status).toBe(200);
+
+      // On the paid subscription, two more are invoiced now for what is left of the period.
+      const more = await extra(3);
+      expect(more.status, JSON.stringify(more.body)).toBe(200);
+      expect(more.body.data.limits.maxBusinessTypes).toBe(4);
+      const [prorated] = await invoices(owner);
+      expect(prorated!.status).toBe('OPEN');
+      expect(prorated!.lines).toHaveLength(1);
+      expect(prorated!.lines[0]!.description).toContain('2 extra categories');
+      // Nearly the whole period is left, so nearly 2 × 299.00.
+      expect(Number(prorated!.subtotal)).toBeGreaterThan(590);
+      expect(Number(prorated!.subtotal)).toBeLessThanOrEqual(598);
+      // Asking for the same number again changes and charges nothing.
+      expect((await extra(3)).status).toBe(200);
+      expect(await invoices(owner)).toHaveLength(2);
+
+      // Fewer applies at once, without a refund, only if what is in use still fits.
+      expect((await blank('Courts')).status).toBe(201);
+      const tooFew = await extra(1);
+      expect(tooFew.status).toBe(409);
+      expect(tooFew.body.error.code).toBe('PLAN_LIMIT_REACHED');
+      const reduced = await extra(2);
+      expect(reduced.status).toBe(200);
+      expect(reduced.body.data.limits.maxBusinessTypes).toBe(3);
+      expect(await invoices(owner)).toHaveLength(2);
+
+      // The next renewal bills the two that remain.
+      await t.platform.invoice.updateMany({
+        where: { tenantId, status: 'OPEN' },
+        data: { dueAt: new Date(Date.now() + 30 * DAY) },
+      });
+      await t.platform.subscription.update({ where: { tenantId }, data: periodJustEnded() });
+      expect((await runCycle()).status).toBe(200);
+      const [renewal] = await invoices(owner);
+      expect(renewal!.lines.map((line) => line.amount)).toEqual(['999.00', '598.00']);
+
+      // Only someone who may manage billing can buy, and the count must be sensible.
+      expect((await extra(-1)).status).toBe(422);
+      expect((await extra(51)).status).toBe(422);
+      const { browser: staff } = await inviteAndAccept(t, owner, 'STAFF');
+      expect((await staff.post('/billing/extra-categories', { count: 9 })).status).toBe(403);
+    });
+
+    it('does not sell extra categories when no price is set, and an administrator can grant them', async () => {
+      const { owner, tenantId } = await business('Unsold Extras Rentals');
+      await setPlan(tenantId, 'STARTER');
+      const settings = (await admin.get('/platform/settings').expect(200)).body.data;
+      try {
+        expect(
+          (await admin.put('/platform/settings', { ...settings, extraCategoryPrice: null })).status,
+        ).toBe(200);
+        const refused = await owner.post('/billing/extra-categories', { count: 1 });
+        expect(refused.status).toBe(409);
+        expect(refused.body.error.message).toContain('Upgrade your plan');
+        const allowance = (await owner.get('/categories/business-type-allowance')).body.data;
+        expect(allowance).toMatchObject({ limit: 1, extraPrice: null });
+
+        // An administrator can still grant some; with no price they are not billed.
+        const granted = await admin.put(`/platform/tenants/${tenantId}/subscription`, {
+          planId: plan('STARTER').id,
+          interval: 'MONTHLY',
+          extraUsers: 0,
+          extraBranches: 0,
+          extraStorageMb: 0,
+          extraBusinessTypes: 2,
+          trialEndsAt: null,
+        });
+        expect(granted.status, JSON.stringify(granted.body)).toBe(200);
+        expect(granted.body.data.limits.maxBusinessTypes).toBe(3);
+        await t.platform.subscription.update({ where: { tenantId }, data: periodJustEnded() });
+        expect((await runCycle()).status).toBe(200);
+        const [first] = await invoices(owner);
+        expect(first!.lines.map((line) => line.amount)).toEqual(['999.00']);
+      } finally {
+        await admin.put('/platform/settings', settings).expect(200);
+      }
+    });
+
     it('refuses a plan that current usage does not fit', async () => {
       const { owner, tenantId } = await business('Too Big Rentals');
       await setPlan(tenantId, 'BASIC');
@@ -644,8 +765,15 @@ describe('SaaS administration and subscriptions', () => {
         interval: 'MONTHLY',
       });
       expect(sneaky.status).toBe(404);
-      expect((await changePlan(owner, 'ENTERPRISE')).status).toBe(409);
-      expect((await overview(owner)).subscription.plan.key).not.toBe('ENTERPRISE');
+      // Once prices are final, a plan priced by agreement is arranged with the platform.
+      const settings = (await admin.get('/platform/settings').expect(200)).body.data;
+      try {
+        await admin.put('/platform/settings', { ...settings, demoPrices: false }).expect(200);
+        expect((await changePlan(owner, 'ENTERPRISE')).status).toBe(409);
+        expect((await overview(owner)).subscription.plan.key).not.toBe('ENTERPRISE');
+      } finally {
+        await admin.put('/platform/settings', settings).expect(200);
+      }
 
       // The key of a plan cannot be changed afterwards.
       await admin.put(`/platform/plans/${hidden.id}`, planBody(hidden)).expect(200);
@@ -658,6 +786,58 @@ describe('SaaS administration and subscriptions', () => {
       await admin
         .put(`/platform/plans/${hidden.id}`, { ...planBody(hidden), isActive: false })
         .expect(200);
+    });
+
+    it('lets an owner take a plan priced by agreement while prices are demo prices, free', async () => {
+      const settings = (await admin.get('/platform/settings').expect(200)).body.data;
+      expect(settings.demoPrices).toBe(true);
+
+      // In a trial: the trial carries on, on the new plan.
+      const trial = await business('Demo Trial Rentals');
+      const inTrial = await changePlan(trial.owner, 'ENTERPRISE');
+      expect(inTrial.status, JSON.stringify(inTrial.body)).toBe(200);
+      expect(inTrial.body.data.subscription).toMatchObject({
+        status: 'TRIALING',
+        plan: expect.objectContaining({ key: 'ENTERPRISE' }),
+      });
+      expect(await invoices(trial.owner)).toEqual([]);
+
+      // In a paid period: it applies now, nothing new is invoiced, and the
+      // unpaid invoice for the period it replaces is owed no longer.
+      const paid = await business('Demo Paid Rentals');
+      await setPlan(paid.tenantId, 'BASIC');
+      await startPaidPeriod(paid.tenantId);
+      expect((await changePlan(paid.owner, 'PROFESSIONAL')).status).toBe(200);
+      const [owed] = await invoices(paid.owner);
+      expect(owed).toMatchObject({ status: 'OPEN', subtotal: '3999.00' });
+
+      const switched = await changePlan(paid.owner, 'ENTERPRISE');
+      expect(switched.status, JSON.stringify(switched.body)).toBe(200);
+      expect(switched.body.data.subscription).toMatchObject({
+        status: 'ACTIVE',
+        plan: expect.objectContaining({ key: 'ENTERPRISE' }),
+      });
+      expect(switched.body.data.outstandingBalance).toBe('0.00');
+      const after = await invoices(paid.owner);
+      expect(after).toHaveLength(1);
+      expect(after[0]).toMatchObject({ id: owed!.id, status: 'VOID' });
+      expect(switched.body.data.limits.maxBranches).toBeNull();
+      expect((await changePlan(paid.owner, 'ENTERPRISE')).status).toBe(409);
+
+      // Renewal on it issues nothing and keeps it active.
+      await t.platform.subscription.update({
+        where: { tenantId: paid.tenantId },
+        data: {
+          currentPeriodStart: new Date(Date.now() - 31 * DAY),
+          currentPeriodEnd: new Date(Date.now() - 60_000),
+        },
+      });
+      expect((await runCycle()).status).toBe(200);
+      expect((await overview(paid.owner)).subscription).toMatchObject({
+        status: 'ACTIVE',
+        plan: expect.objectContaining({ key: 'ENTERPRISE' }),
+      });
+      expect(await invoices(paid.owner)).toHaveLength(1);
     });
 
     it('needs billing.manage', async () => {

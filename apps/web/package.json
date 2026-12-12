@@ -22,7 +22,8 @@
     "react-hook-form": "catalog:",
     "@hookform/resolvers": "catalog:",
     "zod": "catalog:",
-    "@rentflow/validation": "workspace:*"
+    "@rentflow/validation": "workspace:*",
+    "@rentflow/voice-react": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "catalog:",

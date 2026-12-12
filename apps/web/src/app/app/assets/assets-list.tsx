@@ -8,7 +8,7 @@ import {
 } from '@rentflow/types';
 import { Button, Card, EmptyState } from '@rentflow/ui';
 import { ASSET_SORT_FIELDS } from '@rentflow/validation';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, ScanBarcode, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -24,6 +24,7 @@ import {
   SearchInput,
 } from '@/components/list/filter-form';
 import { PagedList } from '@/components/list/paged-list';
+import { StatusTabs } from '@/components/list/status-tabs';
 import { useUrlView } from '@/components/list/use-url-view';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
@@ -47,6 +48,15 @@ const IMPORT_COLUMNS = [
   'replacement_value',
   'notes',
   'attr:<key>',
+];
+
+type StatusChoice = AssetOperationalStatus | 'all';
+const STATUS_TABS: readonly { value: StatusChoice; label: string }[] = [
+  { value: 'all', label: 'All' },
+  ...ASSET_OPERATIONAL_STATUSES.map((status) => ({
+    value: status,
+    label: ASSET_STATUS[status].label,
+  })),
 ];
 
 interface View {
@@ -91,11 +101,39 @@ function AssetsView({ canManage }: { canManage: boolean }) {
     queryFn: ({ signal }) => api.assets.list(query, { signal }),
     placeholderData: keepPreviousData,
   });
+  const counts = useQueries({
+    queries: STATUS_TABS.map((tab) => {
+      const countQuery = {
+        ...query,
+        page: 1,
+        pageSize: 1,
+        sort: undefined,
+        status: tab.value === 'all' ? undefined : tab.value,
+      };
+      return {
+        queryKey: queryKeys.catalog.assets(countQuery),
+        queryFn: ({ signal }: { signal: AbortSignal }) => api.assets.list(countQuery, { signal }),
+        placeholderData: keepPreviousData,
+      };
+    }),
+  });
 
   return (
     <Card>
+      <div className="px-5 pt-5">
+        <StatusTabs
+          label="Show assets by status"
+          tabs={STATUS_TABS}
+          selected={view.status ?? 'all'}
+          counts={counts.map((count) => count.data?.pagination.total)}
+          urgent={['DAMAGED', 'LOST']}
+          onSelect={(value) =>
+            show({ ...view, page: 1, status: value === 'all' ? undefined : value })
+          }
+        />
+      </div>
       <FilterForm
-        resetKey={[view.q, view.product, view.branch, view.status, view.condition].join('|')}
+        resetKey={[view.q, view.product, view.branch, view.condition].join('|')}
         filtered={filtered}
         onClear={() => show({ sort: view.sort })}
         onApply={(read) =>
@@ -104,7 +142,7 @@ function AssetsView({ canManage }: { canManage: boolean }) {
             q: read('q'),
             product: parseId(read('product')),
             branch: parseId(read('branch')),
-            status: parseChoice(read('status'), ASSET_OPERATIONAL_STATUSES),
+            status: view.status,
             condition: parseChoice(read('condition'), ASSET_CONDITIONS),
             sort: view.sort,
           })
@@ -127,16 +165,6 @@ function AssetsView({ canManage }: { canManage: boolean }) {
           allLabel="All branches"
           defaultValue={view.branch}
           options={branchOptions}
-        />
-        <FilterSelect
-          name="status"
-          label="Status"
-          allLabel="All statuses"
-          defaultValue={view.status}
-          options={ASSET_OPERATIONAL_STATUSES.map((status) => ({
-            value: status,
-            label: ASSET_STATUS[status].label,
-          }))}
         />
         <FilterSelect
           name="condition"

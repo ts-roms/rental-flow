@@ -463,6 +463,8 @@ model Subscription {
   /// Purchased on top of the plan's limits.
   extraUsers         Int                @default(0) @map("extra_users")
   extraBranches      Int                @default(0) @map("extra_branches")
+  /// Main categories bought on top of the plan's own, billed at the platform's add-on price.
+  extraBusinessTypes Int                @default(0) @map("extra_business_types")
   extraStorageMb     Int                @default(0) @map("extra_storage_mb")
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)

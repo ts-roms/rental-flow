@@ -1,7 +1,17 @@
 'use client';
 
-import { Alert, Card, EmptyState, tabClasses, tabListClasses } from '@rentflow/ui';
-import { ChartNoAxesColumn } from 'lucide-react';
+import { Alert, Card, EmptyState, cn } from '@rentflow/ui';
+import {
+  ArrowLeftRight,
+  BookOpenCheck,
+  Boxes,
+  ChartNoAxesColumn,
+  Sparkles,
+  UsersRound,
+  Wallet,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 import { dateKeyOf } from '@/components/bookings/time';
 import { useUrlView } from '@/components/list/use-url-view';
@@ -46,6 +56,16 @@ const TAB_LABELS: Record<TabKey, string> = {
   customers: 'Customers',
   money: 'Money',
   analytics: 'Analytics',
+};
+
+const TAB_ICONS: Record<TabKey, LucideIcon> = {
+  bookings: BookOpenCheck,
+  rentals: ArrowLeftRight,
+  stock: Boxes,
+  maintenance: Wrench,
+  customers: UsersRound,
+  money: Wallet,
+  analytics: Sparkles,
 };
 
 /** The reports this person's roles reach, in the order of the tabs. */
@@ -133,19 +153,33 @@ function ReportsView() {
         />
       </Card>
 
-      <div role="tablist" aria-label="Reports" className={tabListClasses}>
-        {openTabs.map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={tab === value}
-            onClick={() => go(value, filters)}
-            className={tabClasses(tab === value)}
-          >
-            {TAB_LABELS[value]}
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="Reports"
+        className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 shadow-sm"
+      >
+        {openTabs.map((value) => {
+          const Icon = TAB_ICONS[value];
+          const selected = tab === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => go(value, filters)}
+              className={cn(
+                'inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                selected
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <Icon aria-hidden="true" className="size-4" />
+              {TAB_LABELS[value]}
+            </button>
+          );
+        })}
       </div>
 
       <div role="tabpanel" aria-label={TAB_LABELS[tab]} className="flex flex-col gap-6">

@@ -9,6 +9,7 @@ import type {
   WorkOrderType,
 } from '@rentflow/types';
 import { Badge, type BadgeProps } from '@rentflow/ui';
+import { ClipboardCheck, ShieldCheck, Sparkles, Wrench, type LucideIcon } from 'lucide-react';
 import { dateKeyOf, formatTime } from '@/components/bookings/time';
 import { formatLateness } from '@/components/rentals/time';
 import { formatDateTime } from '@/lib/format';
@@ -35,6 +36,22 @@ export const WORK_ORDER_TYPE_LABELS: Record<WorkOrderType, string> = {
   PREVENTIVE: 'Preventive',
   INSPECTION: 'Inspection',
   CLEANING: 'Cleaning',
+};
+
+/** The icon each kind of work wears in lists. */
+export const WORK_ORDER_TYPE_ICONS: Record<WorkOrderType, LucideIcon> = {
+  REPAIR: Wrench,
+  PREVENTIVE: ShieldCheck,
+  INSPECTION: ClipboardCheck,
+  CLEANING: Sparkles,
+};
+
+/** The tile colour for a priority: urgent and high stand out, the rest stay calm. */
+export const PRIORITY_TILE_TONES: Record<MaintenancePriority, string> = {
+  LOW: 'bg-muted text-muted-foreground',
+  NORMAL: 'bg-primary/10 text-primary',
+  HIGH: 'bg-warning/15 text-warning',
+  URGENT: 'bg-destructive/10 text-destructive',
 };
 
 export const WORK_ORDER_STATUSES = ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;

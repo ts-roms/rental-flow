@@ -2,7 +2,7 @@
 
 import { RESOURCE_STATUSES, type ResourceStatus } from '@rentflow/types';
 import { Button, Card, Dialog, EmptyState } from '@rentflow/ui';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { CalendarClock, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { RESOURCE_STATUS } from '@/components/catalog/labels';
@@ -16,6 +16,7 @@ import {
   SearchInput,
 } from '@/components/list/filter-form';
 import { PagedList } from '@/components/list/paged-list';
+import { StatusTabs } from '@/components/list/status-tabs';
 import { useUrlView } from '@/components/list/use-url-view';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
@@ -26,6 +27,12 @@ import { queryKeys } from '@/lib/query-keys';
 import { parseChoice, parseId, parsePage } from '@/lib/url-state';
 
 const PAGE_SIZE = 20;
+
+type StatusChoice = ResourceStatus | 'all';
+const STATUS_TABS: readonly { value: StatusChoice; label: string }[] = [
+  { value: 'all', label: 'All' },
+  ...RESOURCE_STATUSES.map((status) => ({ value: status, label: RESOURCE_STATUS[status].label })),
+];
 
 function ResourcesView({ canManage, onAdd }: { canManage: boolean; onAdd: () => void }) {
   const { can } = useAuth();
@@ -55,11 +62,39 @@ function ResourcesView({ canManage, onAdd }: { canManage: boolean; onAdd: () => 
     queryFn: ({ signal }) => api.resources.list(query, { signal }),
     placeholderData: keepPreviousData,
   });
+  const counts = useQueries({
+    queries: STATUS_TABS.map((tab) => {
+      const countQuery = {
+        ...query,
+        page: 1,
+        pageSize: 1,
+        status: tab.value === 'all' ? undefined : tab.value,
+      };
+      return {
+        queryKey: queryKeys.catalog.resources(countQuery),
+        queryFn: ({ signal }: { signal: AbortSignal }) =>
+          api.resources.list(countQuery, { signal }),
+        placeholderData: keepPreviousData,
+      };
+    }),
+  });
 
   return (
     <Card>
+      <div className="px-5 pt-5">
+        <StatusTabs
+          label="Show resources by status"
+          tabs={STATUS_TABS}
+          selected={view.status ?? 'all'}
+          counts={counts.map((count) => count.data?.pagination.total)}
+          urgent={['MAINTENANCE']}
+          onSelect={(value) =>
+            show({ ...view, page: 1, status: value === 'all' ? undefined : value })
+          }
+        />
+      </div>
       <FilterForm
-        resetKey={[view.q, view.product, view.branch, view.status].join('|')}
+        resetKey={[view.q, view.product, view.branch].join('|')}
         filtered={filtered}
         onClear={() => show({})}
         onApply={(read) =>
@@ -68,7 +103,7 @@ function ResourcesView({ canManage, onAdd }: { canManage: boolean; onAdd: () => 
             q: read('q'),
             product: parseId(read('product')),
             branch: parseId(read('branch')),
-            status: parseChoice(read('status'), RESOURCE_STATUSES),
+            status: view.status,
           })
         }
       >
@@ -89,16 +124,6 @@ function ResourcesView({ canManage, onAdd }: { canManage: boolean; onAdd: () => 
           allLabel="All branches"
           defaultValue={view.branch}
           options={branchOptions}
-        />
-        <FilterSelect
-          name="status"
-          label="Status"
-          allLabel="All statuses"
-          defaultValue={view.status}
-          options={RESOURCE_STATUSES.map((status) => ({
-            value: status,
-            label: RESOURCE_STATUS[status].label,
-          }))}
         />
       </FilterForm>
       <PagedList

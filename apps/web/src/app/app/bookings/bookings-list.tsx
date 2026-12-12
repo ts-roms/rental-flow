@@ -16,13 +16,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  tabClasses,
-  tabCountClasses,
-  tabListClasses,
+  cn,
 } from '@rentflow/ui';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
-import { BookOpenCheck, Plus, X } from 'lucide-react';
+import { BookOpenCheck, ChevronRight, MapPin, Package, Plus, Repeat, X } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { MouseEvent } from 'react';
+import { initialsOf } from '@/components/avatar';
 import { BookingStatusBadge, formatPeriod } from '@/components/bookings/labels';
 import { useBranchFilterOptions } from '@/components/inventory/use-active-branches';
 import {
@@ -38,7 +39,7 @@ import { RequirePermission } from '@/components/require-permission';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatDateTime, formatMoney } from '@/lib/format';
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { useCustomer } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { parseChoice, parseId, parsePage } from '@/lib/url-state';
@@ -55,40 +56,101 @@ const QUICK_STATUSES = [
   'CANCELLED',
 ] as const;
 
+/** How long a booking runs, shortly: "3 h", "2 d 4 h", "45 min". */
+function shortDuration(startsAt: string, endsAt: string): string {
+  const minutes = Math.max(0, Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / 60_000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const rest = minutes % 60;
+  if (days > 0) return hours > 0 ? `${days} d ${hours} h` : `${days} d`;
+  if (hours > 0) return rest > 0 ? `${hours} h ${rest} min` : `${hours} h`;
+  return `${rest} min`;
+}
+
 function BookingsTable({ bookings, stale }: { bookings: BookingSummary[]; stale: boolean }) {
+  const router = useRouter();
+
+  // A click anywhere on a row opens the booking; links and buttons inside it keep their own.
+  function openRow(event: MouseEvent<HTMLTableRowElement>, id: string) {
+    if ((event.target as HTMLElement).closest('a, button')) return;
+    if (window.getSelection()?.toString()) return;
+    router.push(`/app/bookings/${id}`);
+  }
+
   return (
     <Table aria-busy={stale}>
       <TableHeader>
-        <TableRow>
-          <TableHead>Reference</TableHead>
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
+          <TableHead>Booking</TableHead>
           <TableHead>Customer</TableHead>
           <TableHead>Items</TableHead>
-          <TableHead>Branch</TableHead>
-          <TableHead>Period</TableHead>
-          <TableHead className="text-right">Total</TableHead>
+          <TableHead>When</TableHead>
           <TableHead>Status</TableHead>
-          <TableHead>Channel</TableHead>
+          <TableHead className="text-right">Total</TableHead>
+          {/* Relative, so the hidden label stays inside the table's own scroll box. */}
+          <TableHead className="relative w-8">
+            <span className="sr-only">Open</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody className={stale ? 'opacity-60' : undefined}>
         {bookings.map((booking) => (
-          <TableRow key={booking.id}>
-            <TableCell className="whitespace-nowrap font-medium">
-              <TextLink href={`/app/bookings/${booking.id}`}>{booking.reference}</TextLink>
-              {booking.recurrenceId && (
-                <span className="block text-xs font-normal text-muted-foreground">
-                  Part of a series
-                </span>
-              )}
-            </TableCell>
-            <TableCell>{booking.customer.displayName}</TableCell>
-            <TableCell className="max-w-xs">{booking.itemSummary || '—'}</TableCell>
-            <TableCell>{booking.branch.name}</TableCell>
+          <TableRow
+            key={booking.id}
+            onClick={(event) => openRow(event, booking.id)}
+            className="group cursor-pointer"
+          >
             <TableCell className="whitespace-nowrap">
-              {formatPeriod(booking.startsAt, booking.endsAt, booking.timezone)}
+              <span className="flex flex-col gap-0.5">
+                <TextLink href={`/app/bookings/${booking.id}`} className="font-mono font-semibold">
+                  {booking.reference}
+                </TextLink>
+                <span className="text-xs text-muted-foreground">
+                  Made {formatDate(booking.createdAt, booking.timezone)}
+                </span>
+                {booking.recurrenceId && (
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <Repeat aria-hidden="true" className="size-3" />
+                    Part of a series
+                  </span>
+                )}
+              </span>
             </TableCell>
-            <TableCell className="whitespace-nowrap text-right tabular-nums">
-              {formatMoney(booking.totalAmount, booking.currency)}
+            <TableCell>
+              <span className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                >
+                  {initialsOf(booking.customer.displayName)}
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="whitespace-nowrap font-medium">
+                    {booking.customer.displayName}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {BOOKING_CHANNEL_LABELS[booking.channel]}
+                  </span>
+                </span>
+              </span>
+            </TableCell>
+            <TableCell className="max-w-xs">
+              <span className="flex items-start gap-1.5">
+                <Package
+                  aria-hidden="true"
+                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                />
+                <span className="line-clamp-2">{booking.itemSummary || '—'}</span>
+              </span>
+            </TableCell>
+            <TableCell className="whitespace-nowrap">
+              <span className="flex flex-col gap-0.5">
+                <span>{formatPeriod(booking.startsAt, booking.endsAt, booking.timezone)}</span>
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <MapPin aria-hidden="true" className="size-3" />
+                  {booking.branch.name} · {shortDuration(booking.startsAt, booking.endsAt)}
+                </span>
+              </span>
             </TableCell>
             <TableCell>
               <BookingStatusBadge status={booking.status} />
@@ -98,8 +160,14 @@ function BookingsTable({ bookings, stale }: { bookings: BookingSummary[]; stale:
                 </span>
               )}
             </TableCell>
-            <TableCell className="whitespace-nowrap">
-              {BOOKING_CHANNEL_LABELS[booking.channel]}
+            <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">
+              {formatMoney(booking.totalAmount, booking.currency)}
+            </TableCell>
+            <TableCell className="w-8 pl-0">
+              <ChevronRight
+                aria-hidden="true"
+                className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+              />
             </TableCell>
           </TableRow>
         ))}
@@ -150,29 +218,43 @@ function BookingsView({ canCreate }: { canCreate: boolean }) {
 
   return (
     <Card>
-      <div
-        role="group"
-        aria-label="Show bookings by status"
-        className={`${tabListClasses} px-4 pt-2`}
-      >
-        {QUICK_STATUSES.map((status, index) => {
-          const selected = view.status === status;
-          const total = counts[index]?.data?.pagination.total;
-          return (
-            <button
-              key={status ?? 'all'}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => show({ ...view, page: 1, status })}
-              className={tabClasses(selected)}
-            >
-              {status ? BOOKING_STATUS_LABELS[status] : 'All'}
-              {total !== undefined && (
-                <span className={tabCountClasses(selected)}>{total.toLocaleString()}</span>
-              )}
-            </button>
-          );
-        })}
+      <div className="px-5 pt-5">
+        <div
+          role="group"
+          aria-label="Show bookings by status"
+          className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1"
+        >
+          {QUICK_STATUSES.map((status, index) => {
+            const selected = view.status === status;
+            const total = counts[index]?.data?.pagination.total;
+            return (
+              <button
+                key={status ?? 'all'}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => show({ ...view, page: 1, status })}
+                className={cn(
+                  'inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  selected
+                    ? 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {status ? BOOKING_STATUS_LABELS[status] : 'All'}
+                {total !== undefined && (
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-px text-xs tabular-nums',
+                      selected ? 'bg-primary/10 text-primary' : 'bg-background/70',
+                    )}
+                  >
+                    {total.toLocaleString()}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <FilterForm
         resetKey={[view.q, view.status, view.branch, view.customerId].join('|')}

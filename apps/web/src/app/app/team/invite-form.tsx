@@ -16,6 +16,7 @@ import {
 } from '@rentflow/ui';
 import { createInvitationSchema } from '@rentflow/validation';
 import { useQueryClient } from '@tanstack/react-query';
+import { Send, UserPlus } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { SubmitButton } from '@/components/submit-button';
@@ -54,11 +55,19 @@ export function InviteForm() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Invite a person</CardTitle>
-        <CardDescription>
-          They receive an email with a link to join this business in the role you choose.
-        </CardDescription>
+      <CardHeader className="flex flex-row items-start gap-3 space-y-0">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+        >
+          <UserPlus className="size-5" />
+        </span>
+        <div className="flex flex-col gap-0.5">
+          <CardTitle>Invite a person</CardTitle>
+          <CardDescription>
+            They receive an email with a link to join this business in the role you choose.
+          </CardDescription>
+        </div>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
@@ -68,7 +77,7 @@ export function InviteForm() {
               {errorMessage(roles.error)}
             </Alert>
           )}
-          <div className="grid items-start gap-4 md:grid-cols-[1fr_16rem_auto]">
+          <div className="flex flex-col gap-4">
             <Field label="Email" error={errors.email?.message}>
               {(control) => (
                 <Input type="email" autoComplete="off" {...control} {...register('email')} />
@@ -90,12 +99,8 @@ export function InviteForm() {
                 </Select>
               )}
             </Field>
-            {/* Lines the button up with the inputs, which sit under a label. */}
-            <SubmitButton
-              pending={isSubmitting}
-              disabled={!roles.data}
-              className="md:mt-[1.375rem]"
-            >
+            <SubmitButton pending={isSubmitting} disabled={!roles.data} className="w-full">
+              {!isSubmitting && <Send aria-hidden="true" />}
               Send invitation
             </SubmitButton>
           </div>

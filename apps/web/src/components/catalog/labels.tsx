@@ -4,12 +4,21 @@ import type {
   AttributeDataType,
   AttributeScope,
   CatalogStatus,
+  InventoryModel,
   InventoryMovementType,
   ProductLinkType,
   ProductStatus,
   ResourceStatus,
 } from '@rentflow/types';
 import { Badge, type BadgeProps } from '@rentflow/ui';
+import { CalendarClock, Layers, ScanBarcode, type LucideIcon } from 'lucide-react';
+
+/** The icon each way of tracking stock wears. */
+export const INVENTORY_MODEL_ICONS: Record<InventoryModel, LucideIcon> = {
+  SERIALIZED: ScanBarcode,
+  QUANTITY: Layers,
+  RESOURCE: CalendarClock,
+};
 
 type Variant = NonNullable<BadgeProps['variant']>;
 type BadgeMap<T extends string> = Record<T, { label: string; variant: Variant }>;

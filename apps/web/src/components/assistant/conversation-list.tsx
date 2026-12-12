@@ -14,6 +14,20 @@ const STEP = 30;
 /** The most the API returns in one page. */
 const MOST = 100;
 
+const GROUPS = ['Today', 'Yesterday', 'Previous 7 days', 'Older'] as const;
+
+/** Which heading a conversation goes under, by when it was last added to, in local time. */
+function groupOf(updatedAt: string, now: number): (typeof GROUPS)[number] {
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const at = Date.parse(updatedAt);
+  const day = 86_400_000;
+  if (at >= startOfToday.getTime()) return 'Today';
+  if (at >= startOfToday.getTime() - day) return 'Yesterday';
+  if (at >= startOfToday.getTime() - 7 * day) return 'Previous 7 days';
+  return 'Older';
+}
+
 /** Every query for the list of conversations, without the conversations themselves. */
 export const conversationListKey = [...queryKeys.ai.conversations, 'list'] as const;
 
@@ -63,8 +77,12 @@ export function ConversationList({ activeId, onOpen, onDeleted }: ConversationLi
   const total = list.data?.pagination.total ?? 0;
 
   return (
-    <Card className="flex flex-col self-start">
-      <div className="flex items-center justify-between gap-2 p-3">
+    <Card className="flex flex-col self-start overflow-hidden rounded-2xl lg:sticky lg:top-20">
+      <div className="flex flex-col gap-2 p-3">
+        <Button className="w-full" onClick={() => open(undefined)}>
+          <Plus aria-hidden="true" />
+          New conversation
+        </Button>
         <button
           type="button"
           aria-expanded={expanded}
@@ -79,11 +97,9 @@ export function ConversationList({ activeId, onOpen, onDeleted }: ConversationLi
           Your conversations
           {total > 0 && <span className="font-normal text-muted-foreground">({total})</span>}
         </button>
-        <h2 className="hidden px-2 text-sm font-semibold lg:block">Your conversations</h2>
-        <Button variant="outline" size="sm" onClick={() => open(undefined)}>
-          <Plus aria-hidden="true" />
-          New conversation
-        </Button>
+        <h2 className="hidden px-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground lg:block">
+          Your conversations
+        </h2>
       </div>
 
       <div
@@ -121,48 +137,65 @@ export function ConversationList({ activeId, onOpen, onDeleted }: ConversationLi
           </p>
         ) : (
           <>
-            <ul className="flex max-h-[28rem] flex-col gap-0.5 overflow-y-auto p-2">
-              {items.map((conversation) => {
-                const active = conversation.id === activeId;
-                return (
-                  <li
-                    key={conversation.id}
-                    className={cn(
-                      'flex items-center gap-1 rounded-lg',
-                      active ? 'bg-primary/10' : 'hover:bg-muted',
-                    )}
-                  >
-                    <button
-                      type="button"
-                      aria-current={active ? 'true' : undefined}
-                      onClick={() => open(conversation.id)}
-                      className="flex min-w-0 flex-1 flex-col rounded-lg px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span
-                        className={cn('truncate text-sm font-medium', active && 'text-primary')}
-                      >
-                        {conversation.title}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {relativeTime(conversation.updatedAt, now)}
-                      </span>
-                    </button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="mr-1 px-2 text-muted-foreground hover:text-destructive"
-                      aria-label={`Delete conversation: ${conversation.title}`}
-                      onClick={() => {
-                        remove.reset();
-                        setDeleting(conversation);
-                      }}
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="flex max-h-[calc(100dvh-20rem)] min-h-40 flex-col gap-3 overflow-y-auto p-2">
+              {GROUPS.map((name) => ({
+                name,
+                items: items.filter((item) => groupOf(item.updatedAt, now) === name),
+              }))
+                .filter((group) => group.items.length > 0)
+                .map((group) => (
+                  <section key={group.name} aria-label={group.name}>
+                    <h3 className="px-3 pb-1 text-[0.6875rem] font-medium text-muted-foreground">
+                      {group.name}
+                    </h3>
+                    <ul className="flex flex-col gap-0.5">
+                      {group.items.map((conversation) => {
+                        const active = conversation.id === activeId;
+                        return (
+                          <li
+                            key={conversation.id}
+                            className={cn(
+                              'flex items-center gap-1 rounded-lg',
+                              active ? 'bg-primary/10' : 'hover:bg-muted',
+                            )}
+                          >
+                            <button
+                              type="button"
+                              aria-current={active ? 'true' : undefined}
+                              onClick={() => open(conversation.id)}
+                              className="flex min-w-0 flex-1 flex-col rounded-lg px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <span
+                                className={cn(
+                                  'truncate text-sm font-medium',
+                                  active && 'text-primary',
+                                )}
+                              >
+                                {conversation.title}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {relativeTime(conversation.updatedAt, now)}
+                              </span>
+                            </button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="mr-1 px-2 text-muted-foreground hover:text-destructive"
+                              aria-label={`Delete conversation: ${conversation.title}`}
+                              onClick={() => {
+                                remove.reset();
+                                setDeleting(conversation);
+                              }}
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </Button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ))}
+            </div>
             {total > items.length && limit < MOST && (
               <div className="border-t border-border p-2">
                 <Button

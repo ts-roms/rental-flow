@@ -1,9 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AiErrorCodes, type AiChatReply, type AiStatus } from '@rentflow/types';
+import {
+  AI_MESSAGE_MAX_LENGTH,
+  AiErrorCodes,
+  type AiChatReply,
+  type AiStatus,
+} from '@rentflow/types';
 import type { AiChatInput } from '@rentflow/validation';
 import { ENV, type ApiEnv } from '../../../common/config/config.module.js';
 import { AppException } from '../../../common/http/app.exception.js';
 import type { Principal } from '../../../common/http/request-context.js';
+import { normalizeTranscript } from '@rentflow/voice-core';
 import { examplesFor } from '../domain/response-generator.js';
 import { AiProviderFactory } from './ai-provider.factory.js';
 import { ConversationService } from './conversation.service.js';
@@ -46,14 +52,19 @@ export class AiService {
   async chat(principal: Principal, input: AiChatInput, now = new Date()): Promise<AiChatReply> {
     this.ensureEnabled();
     const provider = this.providers.current();
-    const answer = await provider.answer({ principal, message: input.message, now });
+    // A spoken question is tidied first, and the conversation keeps the words as they were read.
+    const message =
+      input.source === 'voice'
+        ? normalizeTranscript(input.message, { maxLength: AI_MESSAGE_MAX_LENGTH }) || input.message
+        : input.message;
+    const answer = await provider.answer({ principal, message, now });
     const limit = this.env.AI_MAX_RESPONSE_TOKENS * CHARS_PER_TOKEN;
     const text =
       answer.text.length > limit ? `${answer.text.slice(0, limit - 1).trimEnd()}…` : answer.text;
     return this.conversations.record(
       principal,
       input.conversationId,
-      input.message,
+      message,
       { ...answer, text },
       provider.name,
     );

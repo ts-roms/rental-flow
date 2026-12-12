@@ -1,5 +1,6 @@
 import { Button } from '@rentflow/ui';
 import {
+  AlarmClock,
   ArrowRight,
   BarChart3,
   Boxes,
@@ -7,16 +8,19 @@ import {
   Camera,
   Car,
   Check,
+  ClipboardList,
   FileSignature,
   Globe,
   Hammer,
+  House,
   type LucideIcon,
+  MessageCircleQuestion,
   PartyPopper,
   Shirt,
   ShieldCheck,
-  Sofa,
   Sparkles,
   Tags,
+  TrendingUp,
   Trophy,
   Wallet,
   Wrench,
@@ -74,6 +78,7 @@ function structuredData() {
 const NAV = [
   { href: '#rentals', label: 'Who it’s for' },
   { href: '#features', label: 'Features' },
+  { href: '#assistant', label: 'AI Assistant' },
   { href: '#how', label: 'How it works' },
   { href: '#pricing', label: 'Pricing' },
 ] as const;
@@ -83,9 +88,9 @@ const RENTALS: readonly { icon: LucideIcon; label: string; tone: string }[] = [
   { icon: Shirt, label: 'Dresses and formal wear', tone: 'bg-chart-violet/15 text-chart-violet' },
   { icon: Trophy, label: 'Courts and sports halls', tone: 'bg-chart-good/15 text-chart-good' },
   { icon: Camera, label: 'Cameras and gear', tone: 'bg-chart-orange/15 text-chart-orange' },
-  { icon: PartyPopper, label: 'Party and event supplies', tone: 'bg-primary/10 text-primary' },
+  { icon: PartyPopper, label: 'Party supplies and furniture', tone: 'bg-primary/10 text-primary' },
   { icon: Hammer, label: 'Tools and machinery', tone: 'bg-chart-warning/15 text-chart-warning' },
-  { icon: Sofa, label: 'Furniture and appliances', tone: 'bg-chart-blue/15 text-chart-blue' },
+  { icon: House, label: 'Houses and rooms', tone: 'bg-chart-blue/15 text-chart-blue' },
   { icon: Tags, label: 'Your own categories', tone: 'bg-chart-violet/15 text-chart-violet' },
 ];
 
@@ -130,12 +135,66 @@ const FEATURES: readonly { icon: LucideIcon; title: string; body: string }[] = [
     title: 'Reports from your real records',
     body: 'Revenue, collections, deposits held, outstanding balances, utilisation and overdue rentals, by date, branch and category.',
   },
+];
+
+/** What the assistant answers. Each line is a kind of question it recognises today. */
+const ASSISTANT: readonly { icon: LucideIcon; title: string; body: string; ask: string }[] = [
   {
-    icon: Sparkles,
-    title: 'A built-in assistant',
-    body: 'Ask what is available, what is overdue or how the week went. It answers from your own records and never changes anything by itself.',
+    icon: CalendarCheck,
+    title: 'Availability and bookings',
+    body: 'What is free on a date, and where a booking stands, by its reference.',
+    ask: 'Is anything available this Saturday?',
+  },
+  {
+    icon: AlarmClock,
+    title: 'Overdue rentals',
+    body: 'Which rentals are past due, for whom, and by how long.',
+    ask: 'Which rentals are overdue?',
+  },
+  {
+    icon: Wallet,
+    title: 'Revenue and collections',
+    body: 'Income, payments collected and balances still unpaid, for the period you name.',
+    ask: 'How much revenue did we make this month?',
+  },
+  {
+    icon: Boxes,
+    title: 'Inventory and utilisation',
+    body: 'Stock by status, and the items that sit idle or are rented the most.',
+    ask: 'Which items are least used?',
+  },
+  {
+    icon: TrendingUp,
+    title: 'Demand and pricing suggestions',
+    body: 'Your busiest periods and most rented products, with rates worth reviewing.',
+    ask: 'Should we raise our prices?',
+  },
+  {
+    icon: Wrench,
+    title: 'Maintenance',
+    body: 'Open work orders, items out of service, and servicing that is due.',
+    ask: 'What maintenance is open?',
+  },
+  {
+    icon: MessageCircleQuestion,
+    title: 'Customer questions and how-to',
+    body: 'Your opening hours and policies as you set them, and where to do a task in RentFlow.',
+    ask: 'What is our cancellation policy?',
+  },
+  {
+    icon: ClipboardList,
+    title: 'Daily summary',
+    body: 'What is going out, coming back, overdue and unpaid: what needs attention today.',
+    ask: 'What needs my attention?',
   },
 ];
+
+const ASSISTANT_PROMISES = [
+  'Answers come from your own records, never from guesses',
+  'It only shows what the person asking is allowed to see',
+  'It reads and suggests; it never changes a booking, price or payment',
+  'Works out of the box, with no outside AI account to set up',
+] as const;
 
 const STEPS: readonly { title: string; body: string }[] = [
   {
@@ -217,7 +276,7 @@ export default function LandingPage() {
               <a
                 key={item.href}
                 href={item.href}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-lg px-3 py-2 text-sm font-normal text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {item.label}
               </a>
@@ -361,6 +420,53 @@ export default function LandingPage() {
               </li>
             ))}
           </ul>
+        </Section>
+
+        <Section
+          id="assistant"
+          eyebrow="AI Assistant"
+          title="Ask your business a question"
+          lead="A built-in assistant for owners and staff. Type a question in plain words and it answers from your bookings, stock and payments."
+        >
+          <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {ASSISTANT.map(({ icon: Icon, title, body, ask }) => (
+                <li
+                  key={title}
+                  className="flex gap-4 rounded-2xl border border-border bg-card p-5 shadow-card"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                  >
+                    <Icon className="size-5" />
+                  </span>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <h3 className="font-semibold">{title}</h3>
+                    <p className="text-sm text-muted-foreground">{body}</p>
+                    <p className="text-sm">
+                      <span className="sr-only">For example: </span>
+                      <q className="rounded-md bg-muted px-2 py-0.5 text-foreground">{ask}</q>
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="flex h-fit flex-col gap-4 rounded-2xl border border-border bg-card p-6 lg:sticky lg:top-24">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <Sparkles aria-hidden="true" className="size-5 text-primary" />
+                What you can count on
+              </h3>
+              <ul className="flex flex-col gap-2.5 text-sm">
+                {ASSISTANT_PROMISES.map((line) => (
+                  <li key={line} className="flex items-start gap-2">
+                    <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </Section>
 
         <Section
