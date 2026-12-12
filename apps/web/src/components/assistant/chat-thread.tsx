@@ -9,6 +9,7 @@ import {
   Clock,
   MessageCircle,
   Package,
+  Sunrise,
   Wallet,
   Wrench,
   type LucideIcon,
@@ -135,7 +136,8 @@ export function ChatThread({
   });
   const serverVoice = status.voice === 'whisper' && recorder.supported;
 
-  function ask(text: string, source: 'typed' | 'voice' = 'typed') {
+  /** `speak`: read the answer aloud as well. Spoken questions are always answered aloud. */
+  function ask(text: string, source: 'typed' | 'voice' = 'typed', speak = source === 'voice') {
     if (chat.isPending) return;
     synthesis.cancel();
     const parsed = aiChatSchema.safeParse({ message: text, conversationId: activeId, source });
@@ -147,8 +149,8 @@ export function ChatThread({
     setDraft('');
     chat.mutate(parsed.data, {
       onSuccess: (reply, input) => {
-        // A spoken question is answered aloud as well as on screen.
-        if (source === 'voice') synthesis.speak(reply.answer.content);
+        // A spoken question, or a brief, is answered aloud as well as on screen.
+        if (speak) synthesis.speak(reply.answer.content);
         // A first question starts a conversation, unless the person has moved on meanwhile.
         if (!input.conversationId && activeRef.current === undefined) {
           onStarted(reply.conversation.id);
@@ -205,6 +207,27 @@ export function ChatThread({
                 Ask about bookings, rentals, stock or money. Answers come from your own records.
               </p>
             </div>
+            <button
+              type="button"
+              disabled={chat.isPending}
+              onClick={() => ask('Brief me on today', 'typed', synthesis.supported)}
+              className="flex w-full items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+            >
+              <span
+                aria-hidden="true"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground [&_svg]:size-4"
+              >
+                <Sunrise />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-sm font-semibold">Brief me on today</span>
+                <span className="text-xs text-muted-foreground">
+                  {synthesis.supported
+                    ? 'What is late, due and coming up, read out to you.'
+                    : 'What is late, due and coming up.'}
+                </span>
+              </span>
+            </button>
             {examples.length > 0 && (
               <ul
                 aria-label="Questions to try"

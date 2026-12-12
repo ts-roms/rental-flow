@@ -4,6 +4,11 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added - Morning brief (2026-12-12)
+
+- **"Brief me on today"** on the assistant's welcome screen (page and floating assistant), and by asking "brief me", "start my day" or "what's on today". The assistant lays the day out in the order it needs doing: what is overdue, what is due back, bookings starting and waiting for confirmation, work orders past their finish, what was collected and what is still owed. It greets by the business's own time of day and reads the brief aloud where the browser can speak.
+- It only mentions what the person's role may see, takes every figure from the business's records, and changes nothing. "Give me a summary of today" still returns the plain figures.
+
 ### Added - Whisper speech option for voice questions (2026-12-12)
 
 - **`VOICE_PROVIDER=whisper`** sends the recorded question to the API, which has an OpenAI-compatible speech-to-text service turn it into text (`POST /ai/transcribe`). It reads Filipino and mixed English better than the browser. The default stays `browser`: free, nothing sent to the server. Settings: `VOICE_TRANSCRIBE_API_KEY` (required with whisper, keep it in a secret manager), `VOICE_TRANSCRIBE_URL`, `VOICE_TRANSCRIBE_MODEL`, `VOICE_TRANSCRIBE_LANGUAGE`.

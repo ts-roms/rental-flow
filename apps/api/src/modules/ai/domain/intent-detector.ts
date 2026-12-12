@@ -26,6 +26,10 @@ interface Pattern {
   test: RegExp;
 }
 
+/** A request for the day laid out in order of what needs doing, rather than the figures. */
+const BRIEF =
+  /\b(morning brief|brief me|brief for today|start my day|what do i need to know|what('?s| is) on today)\b/;
+
 /**
  * The wording each kind of question is recognised by, strongest first within
  * an intent. Deliberately plain: a pattern either matches or it does not, so
@@ -102,6 +106,11 @@ const PATTERNS: Pattern[] = [
     intent: 'summary',
     score: 0.8,
     test: /\b(summary|summari[sz]e|overview|briefing|brief me|how (are|is) (we|things|business|the business) (doing|going)|what('?s| is) happening|what needs (my )?attention)\b/,
+  },
+  {
+    intent: 'summary',
+    score: 0.92,
+    test: /\b(morning brief|brief me|brief for today|start my day|what do i need to know|what('?s| is) on today)\b/,
   },
   { intent: 'summary', score: 0.7, test: /^(today|this morning|status)\??$/ },
   {
@@ -247,5 +256,8 @@ export function detectIntent(message: string, today: string): Detection {
   }
   if (intent === 'faq')
     return { intent, score, reference, period, topic: topicOf(text, FAQ_TOPICS) };
+  if (intent === 'summary' && BRIEF.test(text)) {
+    return { intent, score, reference, period, topic: 'brief' };
+  }
   return { intent, score, reference, period, topic: null };
 }

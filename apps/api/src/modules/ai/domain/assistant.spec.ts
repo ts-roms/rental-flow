@@ -1,9 +1,20 @@
 import { AI_INTENT_PERMISSIONS, type UtilizationRow } from '@rentflow/types';
 import { describe, expect, it } from 'vitest';
-import { matchProduct, type AiContext } from '../application/context-retrieval.service.js';
+import {
+  matchProduct,
+  partOfDay,
+  type AiContext,
+} from '../application/context-retrieval.service.js';
 import { scoreConfidence } from './confidence-scorer.js';
 import { detectIntent, detectPeriod } from './intent-detector.js';
-import { cash, EXAMPLES, examplesFor, generateResponse, notAllowed } from './response-generator.js';
+import {
+  briefText,
+  cash,
+  EXAMPLES,
+  examplesFor,
+  generateResponse,
+  notAllowed,
+} from './response-generator.js';
 import { changePercent, pricingFindings } from './rule-engine.js';
 
 // A Thursday.
@@ -192,5 +203,77 @@ describe('writing answers', () => {
     expect(refusal.text).toContain('finance.read');
     expect(refusal.facts).toEqual([]);
     expect(refusal.text).not.toMatch(/\d/);
+  });
+});
+
+describe('the morning brief', () => {
+  const metrics = (over: Record<string, unknown> = {}) =>
+    ({
+      asOf: '2026-12-10T00:00:00Z',
+      timezone: 'Asia/Manila',
+      currency: 'PHP',
+      bookings: { thisMonth: 9, pending: 2, upcoming: 4, startingToday: 3 },
+      rentals: { active: 5, overdue: 1, dueToday: 2 },
+      customers: null,
+      money: {
+        revenueThisMonth: '90000.00',
+        collectedToday: '1500.00',
+        pendingPayments: '4000.00',
+        depositsHeld: '0.00',
+      },
+      inventory: null,
+      maintenance: { openWorkOrders: 3, overdue: 0 },
+      branches: null,
+      ...over,
+    }) as never;
+  const money = (amount: string) => cash('PHP', amount);
+
+  it.each([
+    'Brief me',
+    'give me my morning brief',
+    'start my day',
+    'what do I need to know today',
+    "what's on today",
+  ])('reads "%s" as a request for the brief', (text) => {
+    const found = detectIntent(text, TODAY);
+    expect(found.intent).toBe('summary');
+    expect(found.topic).toBe('brief');
+  });
+
+  it('keeps a plain summary request as the figures', () => {
+    expect(detectIntent('Give me a summary of today', TODAY).topic).toBeNull();
+  });
+
+  it('puts what is late first and reads in whole sentences', () => {
+    const text = briefText(metrics(), 'morning', money);
+    const lines = text.split('\n');
+    expect(lines[0]).toBe('Good morning. Here is your day.');
+    expect(lines[1]).toBe('1 rental is overdue.');
+    expect(lines).toContain('2 rentals are due back today.');
+    expect(lines).toContain('3 bookings start today.');
+    expect(lines).toContain('2 bookings are waiting for you to confirm.');
+    expect(lines).toContain('PHP 4,000.00 is still owed.');
+    expect(lines.at(-1)).toBe('That is your brief.');
+  });
+
+  it('says so when nothing is late, and leaves out what the role cannot see', () => {
+    const text = briefText(
+      metrics({
+        rentals: { active: 0, overdue: 0, dueToday: 0 },
+        money: null,
+        bookings: null,
+        maintenance: null,
+      }),
+      'evening',
+      money,
+    );
+    expect(text).toBe('Good evening. Here is your day.\nNothing is overdue.\nThat is your brief.');
+  });
+
+  it('names the part of the day by the business clock', () => {
+    // 22:00 UTC is 06:00 the next day in Manila.
+    expect(partOfDay(new Date('2026-12-09T22:00:00Z'), 'Asia/Manila')).toBe('morning');
+    expect(partOfDay(new Date('2026-12-10T05:00:00Z'), 'Asia/Manila')).toBe('afternoon');
+    expect(partOfDay(new Date('2026-12-10T12:00:00Z'), 'Asia/Manila')).toBe('evening');
   });
 });

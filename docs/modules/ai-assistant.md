@@ -134,6 +134,10 @@ A microphone button sits beside the question box. A spoken question goes through
 
 Audio is personal data under the Data Privacy Act. The API holds a recording in memory for the one request and never stores or logs it or the words; tell customers which service processes it before switching `whisper` on. Voice only reads: a proposed change would have to be confirmed on screen (`requiresConfirmation` in `@rentflow/voice-core`), and nothing proposes one yet.
 
+## Morning brief
+
+`brief me`, `morning brief`, `start my day`, `what do I need to know` and `what's on today` are the `summary` intent with the topic `brief`. The answer is built by `briefText` in `response-generator.ts` from the same dashboard figures as the plain summary, in the order it needs doing (overdue, due back, bookings starting, waiting for confirmation, work orders late, money), in sentences that read well aloud. The greeting uses the business's own time zone (`partOfDay`). Sections the role cannot see are left out, and a day with nothing late says "Nothing is overdue". The welcome screen's "Brief me on today" button asks it and speaks the answer where the browser can. Browsers only speak after the person has interacted with the page, so the brief is never read out on its own.
+
 ## Adding a real model provider
 
 Write a class implementing `AiProvider`, register it in `AiProviderFactory`, and add its credentials to the environment schema. Keep these rules, which the built-in provider follows and the tests check:

@@ -4,6 +4,7 @@ import {
   type AiFact,
   type AiIntent,
   type AiLink,
+  type DashboardMetrics,
   type PermissionKey,
 } from '@rentflow/types';
 import type { AiContext } from '../application/context-retrieval.service.js';
@@ -211,6 +212,57 @@ const lateBy = (hours: number): string =>
  * text and the facts comes from `context`; where the records hold nothing the
  * answer says so instead of filling the gap.
  */
+/**
+ * The day in the order it needs doing, in sentences that read well aloud:
+ * what is late first, then what is due, then what is coming and what is owed.
+ * Only what the person may see is mentioned, and nothing is invented.
+ */
+export function briefText(
+  d: DashboardMetrics,
+  part: 'morning' | 'afternoon' | 'evening',
+  money: (amount: string) => string,
+): string {
+  const verb = (n: number, one: string, many: string) => (n === 1 ? one : many);
+  const lines = [`Good ${part}. Here is your day.`];
+  if (d.rentals) {
+    lines.push(
+      d.rentals.overdue > 0
+        ? `${plural(d.rentals.overdue, 'rental')} ${verb(d.rentals.overdue, 'is', 'are')} overdue.`
+        : 'Nothing is overdue.',
+    );
+    if (d.rentals.dueToday > 0) {
+      lines.push(
+        `${plural(d.rentals.dueToday, 'rental')} ${verb(d.rentals.dueToday, 'is', 'are')} due back today.`,
+      );
+    }
+  }
+  if (d.bookings) {
+    lines.push(
+      d.bookings.startingToday > 0
+        ? `${plural(d.bookings.startingToday, 'booking')} ${verb(d.bookings.startingToday, 'starts', 'start')} today.`
+        : 'No bookings start today.',
+    );
+    if (d.bookings.pending > 0) {
+      lines.push(
+        `${plural(d.bookings.pending, 'booking')} ${verb(d.bookings.pending, 'is', 'are')} waiting for you to confirm.`,
+      );
+    }
+  }
+  if (d.maintenance && d.maintenance.overdue > 0) {
+    lines.push(
+      `${plural(d.maintenance.overdue, 'work order')} ${verb(d.maintenance.overdue, 'is', 'are')} past the planned finish.`,
+    );
+  }
+  if (d.money) {
+    lines.push(`${money(d.money.collectedToday)} has been collected today.`);
+    if (Number(d.money.pendingPayments) > 0) {
+      lines.push(`${money(d.money.pendingPayments)} is still owed.`);
+    }
+  }
+  lines.push('That is your brief.');
+  return lines.join('\n');
+}
+
 export function generateResponse(context: AiContext, reader: Reader): Draft {
   const links = (...keys: string[]): AiLink[] =>
     keys
@@ -317,7 +369,9 @@ export function generateResponse(context: AiContext, reader: Reader): Draft {
         };
       }
       return {
-        text: lines.join('\n'),
+        text: context.brief
+          ? briefText(d, context.partOfDay ?? 'morning', money)
+          : lines.join('\n'),
         facts,
         links: links('bookings', 'rentals', 'reports'),
         suggestions,
