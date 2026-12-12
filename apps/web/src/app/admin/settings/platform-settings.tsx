@@ -12,7 +12,7 @@ import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { SubmitButton } from '@/components/submit-button';
 import { api } from '@/lib/api';
 import { numberFieldMessage, reportFormError } from '@/lib/errors';
-import { asNumber } from '@/lib/form';
+import { asNumber, asTextOrNull } from '@/lib/form';
 import { usePlatformPlans } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -53,6 +53,7 @@ function SettingsForm({ settings, plans }: SettingsFormProps) {
           'trialArchiveDays',
           'trialPurgeDays',
           'demoPrices',
+          'extraCategoryPrice',
         ],
       });
     }
@@ -190,6 +191,21 @@ function SettingsForm({ settings, plans }: SettingsFormProps) {
               step={1}
               {...control}
               {...register('trialPurgeDays', { setValueAs: asNumber })}
+            />
+          )}
+        </Field>
+        <Field
+          label="Price of an extra main category, per month"
+          hint="What a business pays for each main category beyond its plan's; a year costs twelve times this. Leave empty to stop selling extras: a business that needs more must upgrade."
+          error={errors.extraCategoryPrice?.message}
+        >
+          {(control) => (
+            <Input
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="Not sold"
+              {...control}
+              {...register('extraCategoryPrice', { setValueAs: asTextOrNull })}
             />
           )}
         </Field>

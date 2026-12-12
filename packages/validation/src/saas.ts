@@ -195,12 +195,26 @@ export const suspendTenantSchema = z.object({
 });
 export type SuspendTenantInput = z.infer<typeof suspendTenantSchema>;
 
+/** The most extra main categories one subscription can hold. */
+export const MAX_EXTRA_CATEGORIES = 50;
+
+/** A business sets how many extra main categories it pays for. */
+export const extraCategoriesSchema = z.object({
+  count: z
+    .number({ error: 'Enter a whole number' })
+    .int('Enter a whole number')
+    .min(0, 'Enter zero or more')
+    .max(MAX_EXTRA_CATEGORIES, `At most ${MAX_EXTRA_CATEGORIES} extra categories`),
+});
+export type ExtraCategoriesInput = z.infer<typeof extraCategoriesSchema>;
+
 /** An administrator's direct change to a tenant's subscription. */
 export const adminSubscriptionSchema = z.object({
   planId: uuid,
   interval,
   extraUsers: z.number().int().min(0).max(100_000),
   extraBranches: z.number().int().min(0).max(100_000),
+  extraBusinessTypes: z.number().int().min(0).max(MAX_EXTRA_CATEGORIES).default(0),
   extraStorageMb: z.number().int().min(0).max(100_000_000),
   /** Extends or shortens a trial. Only allowed while the subscription is trialing. */
   trialEndsAt: z.iso.datetime().nullable().default(null),
@@ -241,6 +255,7 @@ export const platformSettingsSchema = z.object({
   trialArchiveDays: z.number().int().min(0).max(90),
   trialPurgeDays: z.number().int().min(1).max(365),
   demoPrices: z.boolean(),
+  extraCategoryPrice: moneySchema.nullable(),
 });
 export type PlatformSettingsInput = z.infer<typeof platformSettingsSchema>;
 

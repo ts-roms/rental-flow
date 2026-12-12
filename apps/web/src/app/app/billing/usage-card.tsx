@@ -36,7 +36,7 @@ export function UsageCard({
           limit={overview.limits.maxStorageMb}
         />
         <UsageMeter
-          label="Business types"
+          label="Main categories"
           used={overview.usage.businessTypes}
           limit={overview.limits.maxBusinessTypes}
         />

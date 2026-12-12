@@ -46,7 +46,7 @@ const LIMITS = [
   { name: 'maxBranches', label: 'Branches' },
   { name: 'maxStorageMb', label: 'Storage (MB)' },
   { name: 'maxBookingsPerMonth', label: 'Bookings per month' },
-  { name: 'maxBusinessTypes', label: 'Business types' },
+  { name: 'maxBusinessTypes', label: 'Main categories' },
 ] as const;
 
 function defaults(plan: PlanInfo | undefined): FormValues {

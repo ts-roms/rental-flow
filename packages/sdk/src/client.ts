@@ -68,6 +68,7 @@ import {
   type BranchInput,
   type ChangePasswordInput,
   type ChangePlanInput,
+  ExtraCategoriesInput,
   type CreateHolidayInput,
   type CreateInvitationInput,
   type CreateRoleInput,
@@ -582,6 +583,9 @@ export function createApiClient(options: ApiClientOptions) {
        */
       changePlan: (body: ChangePlanInput) =>
         data<BillingOverview>('POST', `${V1}/billing/change-plan`, { body }),
+      /** Sets how many extra main categories are paid for; adding may issue an invoice. */
+      setExtraCategories: (body: ExtraCategoriesInput) =>
+        data<BillingOverview>('POST', `${V1}/billing/extra-categories`, { body }),
       /** Drops a downgrade that has not taken effect yet. */
       cancelPendingChange: () =>
         data<BillingOverview>('POST', `${V1}/billing/cancel-pending-change`),
@@ -595,7 +599,7 @@ export function createApiClient(options: ApiClientOptions) {
       /** Ready-made categories that can be added in one step. */
       templates: (init?: Signal) =>
         data<CategoryTemplateInfo[]>('GET', `${V1}/categories/templates`, init),
-      /** Business types in use and how many the plan allows. */
+      /** Main categories in use, how many are allowed, and what one more costs. */
       businessTypeAllowance: (init?: Signal) =>
         data<BusinessTypeAllowance>('GET', `${V1}/categories/business-type-allowance`, init),
       get: (id: string, init?: Signal) =>

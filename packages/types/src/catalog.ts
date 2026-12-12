@@ -102,10 +102,23 @@ export interface CategoryTemplateInfo {
 }
 
 /** How many business types (categories from a template) a business has and may have. */
+/** How many main categories a business has, of how many it may have. Subcategories are not counted. */
 export interface BusinessTypeAllowance {
   used: number;
-  /** Null means unlimited. */
+  /** What the business may have: the plan's own plus bought extras. Null means unlimited. */
   limit: number | null;
+  /** The part of the limit that comes with the plan. Null means unlimited. */
+  included: number | null;
+  /** Extra categories bought on top of the plan's. */
+  extras: number;
+  /**
+   * What one extra category costs for one billing period of this subscription,
+   * before tax. Null when extras are not sold (or not needed: unlimited plan,
+   * on-premises licence).
+   */
+  extraPrice: string | null;
+  interval: 'MONTHLY' | 'ANNUAL';
+  currency: string;
 }
 
 /** A kind of rental business a new business can pick at sign-up; each sets up one category. */

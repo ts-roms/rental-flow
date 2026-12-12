@@ -1,7 +1,12 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { BillingOverview, InvoiceInfo, PlanInfo, PricingNotice } from '@rentflow/types';
-import { changePlanSchema, type ChangePlanInput } from '@rentflow/validation';
+import {
+  changePlanSchema,
+  extraCategoriesSchema,
+  type ChangePlanInput,
+  type ExtraCategoriesInput,
+} from '@rentflow/validation';
 import type { Principal } from '../../../common/http/request-context.js';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
 import {
@@ -84,6 +89,22 @@ export class BillingController {
     @Body(new ZodValidationPipe(changePlanSchema)) body: ChangePlanInput,
   ): Promise<BillingOverview> {
     return this.billing.changePlan(principal, body);
+  }
+
+  @Post('extra-categories')
+  @CloudOnly()
+  @HttpCode(200)
+  @RequirePermissions('billing.manage')
+  @RateLimit(CHANGES)
+  @ApiOperation({
+    summary:
+      'Set how many extra main categories are paid for. Adding applies now and, on a paid subscription, issues an invoice for the rest of the period.',
+  })
+  setExtraCategories(
+    @CurrentPrincipal() principal: Principal,
+    @Body(new ZodValidationPipe(extraCategoriesSchema)) body: ExtraCategoriesInput,
+  ): Promise<BillingOverview> {
+    return this.billing.setExtraCategories(principal, body);
   }
 
   @Post('cancel-pending-change')

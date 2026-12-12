@@ -31,7 +31,7 @@ function includedIn(plan: PlanInfo): string[] {
     `${formatLimit(limits.maxUsers)} ${limits.maxUsers === 1 ? 'user' : 'users'}`,
     `${formatLimit(limits.maxBranches)} ${limits.maxBranches === 1 ? 'branch' : 'branches'}`,
     `${formatLimit(limits.maxBookingsPerMonth)} bookings a month`,
-    `${formatLimit(limits.maxBusinessTypes)} ${limits.maxBusinessTypes === 1 ? 'business type' : 'business types'}`,
+    `${formatLimit(limits.maxBusinessTypes)} ${limits.maxBusinessTypes === 1 ? 'main category' : 'main categories'}`,
     storage(limits.maxStorageMb),
     ...plan.features.map((feature) => FEATURES[feature]),
   ];

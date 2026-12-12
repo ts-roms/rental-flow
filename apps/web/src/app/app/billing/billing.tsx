@@ -12,6 +12,7 @@ import { useAuth, useTimezone } from '@/lib/auth';
 import { LicenceUsage } from './licence-usage';
 import { queryKeys } from '@/lib/query-keys';
 import { CurrentPlanCard } from './current-plan-card';
+import { ExtraCategoriesCard } from './extra-categories-card';
 import { PlansSection } from './plans-section';
 import { UsageCard } from './usage-card';
 
@@ -47,6 +48,7 @@ function Subscription({ canManage }: { canManage: boolean }) {
         <CurrentPlanCard overview={overview.data} canManage={canManage} />
         <UsageCard overview={overview.data} />
       </div>
+      <ExtraCategoriesCard overview={overview.data} canManage={canManage} />
       <PlansSection overview={overview.data} canManage={canManage} />
     </>
   );

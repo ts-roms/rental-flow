@@ -88,8 +88,9 @@ export class EntitlementsService {
   }
 
   /**
-   * Call before adding a category from a business type (template). Categories
-   * a business writes itself are not counted.
+   * Call before a main category comes into use: creating one (from a template
+   * or blank), restoring an archived one, or making a subcategory a main one.
+   * Subcategories are not counted.
    */
   async assertCanAddBusinessType(tx: TenantTx, tenantId: string): Promise<void> {
     await lockEntitlements(tx, tenantId);
@@ -97,7 +98,7 @@ export class EntitlementsService {
     const max = limits.maxBusinessTypes;
     if (max !== null && usage.businessTypes >= max) {
       throw limitReached(
-        `${allowance} allows ${max} ${max === 1 ? 'business type' : 'business types'} and you have ${usage.businessTypes}. ${remedy} to add another, or create your own category instead.`,
+        `${allowance} allows ${max} main ${max === 1 ? 'category' : 'categories'} and you have ${usage.businessTypes}. ${remedy}${entitlementsAreLicensed() ? '' : ' or add extra categories in Billing'} to add another. Subcategories are not counted.`,
       );
     }
   }

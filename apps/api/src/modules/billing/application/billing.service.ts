@@ -11,6 +11,7 @@ import {
   money,
   paidOn,
   setCancelAtPeriodEnd,
+  setExtraCategories,
   subscriptionInclude,
   toInvoiceInfo,
   toPlanInfo,
@@ -23,7 +24,7 @@ import {
   type PlanInfo,
   type PricingNotice,
 } from '@rentflow/types';
-import type { ChangePlanInput } from '@rentflow/validation';
+import type { ChangePlanInput, ExtraCategoriesInput } from '@rentflow/validation';
 import { PlatformPrismaService } from '../../../common/database/platform-prisma.service.js';
 import { TenantDb } from '../../../common/database/tenant-db.service.js';
 import { AppException } from '../../../common/http/app.exception.js';
@@ -134,6 +135,29 @@ export class BillingService {
         action: 'subscription.plan_changed',
         entityType: 'subscription',
         metadata: { planId: input.planId, interval: input.interval, outcome },
+      });
+    });
+    return this.overview();
+  }
+
+  /** Sets how many extra main categories the business pays for. */
+  async setExtraCategories(
+    principal: Principal,
+    input: ExtraCategoriesInput,
+  ): Promise<BillingOverview> {
+    const tenantId = this.tenantOf(principal);
+    await this.platform.client.$transaction(async (tx) => {
+      const { outcome, invoiceId } = await setExtraCategories(
+        tx,
+        tenantId,
+        input.count,
+        new Date(),
+      );
+      if (outcome === 'UNCHANGED') return;
+      await this.audit.record(tx, {
+        action: 'subscription.extra_categories_changed',
+        entityType: 'subscription',
+        metadata: { count: input.count, outcome, invoiceId },
       });
     });
     return this.overview();

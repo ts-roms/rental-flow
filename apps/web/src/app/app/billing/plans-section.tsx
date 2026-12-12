@@ -47,7 +47,7 @@ export function planLimitLines(limits: PlanInfo['limits']): string[] {
     `Branches: ${formatLimit(limits.maxBranches)}`,
     `Storage: ${limits.maxStorageMb === null ? 'Unlimited' : `${limits.maxStorageMb.toLocaleString()} MB`}`,
     `Bookings per month: ${formatLimit(limits.maxBookingsPerMonth)}`,
-    `Business types: ${formatLimit(limits.maxBusinessTypes)}`,
+    `Main categories: ${formatLimit(limits.maxBusinessTypes)}`,
   ];
 }
 
@@ -92,7 +92,11 @@ export function PlansSection({ overview, canManage }: PlansSectionProps) {
   }
 
   return (
-    <section aria-labelledby="plans-heading" className="flex flex-col gap-4">
+    <section
+      id="plans"
+      aria-labelledby="plans-heading"
+      className="flex scroll-mt-24 flex-col gap-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="plans-heading" className="text-base font-semibold">
           Plans

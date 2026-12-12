@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import { CATALOG_STATUS, StatusBadge } from '@/components/catalog/labels';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
+import { CategoryAllowanceNotice } from '@/components/billing/category-allowance';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
 import { TextLink } from '@/components/text-link';
@@ -137,6 +138,7 @@ function CategoriesView({
 
   return (
     <>
+      {canManage && <CategoryAllowanceNotice />}
       <Card>
         {categories.isPending ? (
           <RowsSkeleton label="Loading categories" />

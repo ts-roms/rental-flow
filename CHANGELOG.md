@@ -4,6 +4,18 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — Main categories are limited by plan, with extra categories as an add-on (2026-12-12)
+
+- **Every main category counts.** The plan's category limit (Starter 1, Basic 2, Professional 5, Enterprise none) now covers every active main category, whether it came from a template or was created blank. Before, only template categories counted and a blank one went round the limit. Subcategories and archived categories are not counted. The API checks the limit when a main category is created, restored from the archive, or made out of a subcategory.
+- **Extra categories.** A business can pay for main categories beyond its plan's on Billing → Extra categories (`POST /billing/extra-categories`, needs `billing.manage`). The price is one platform setting, per category per month (Admin → Settings, default ₱299.00 as a proposal; a year is twelve times it; empty means extras are not sold).
+  - In a trial an extra applies at once and is on the first invoice.
+  - On a paid subscription it applies at once and an invoice is issued for the rest of the current period.
+  - Every renewal invoice carries a line for the extras held.
+  - Fewer extras apply at once if the categories in use still fit; nothing paid for the current period is returned.
+- **Screens.** Categories and the template dialog show "N of M main categories used" and, when full, link to upgrading or to the add-on. An administrator can set a business's extras in its subscription form.
+- Migration `20261212090000_extra_categories` adds `subscriptions.extra_business_types`.
+- A business already over its limit keeps its categories and cannot add another until it upgrades, buys extras, or archives some.
+
 ### Changed — Dropdown lists and navigation font (2026-12-12)
 
 - **Dropdowns.** The list a dropdown opens is drawn in the app's own look (rounded card, soft highlight on hover, the chosen line tinted with a tick) in light and dark themes, instead of the operating system's list. The control is still a native select, so keyboard, screen-reader and phone behaviour are unchanged. This uses the browser's customisable select, available in Chrome and Edge; Firefox and Safari keep the platform's list until they support it.

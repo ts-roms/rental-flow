@@ -72,7 +72,7 @@ export interface SubscriptionInfo {
   /** A downgrade that takes effect when the current period ends. */
   pendingPlan: { id: string; key: string; name: string } | null;
   pendingInterval: BillingInterval | null;
-  extras: { users: number; branches: number; storageMb: number };
+  extras: { users: number; branches: number; storageMb: number; businessTypes: number };
 }
 
 export interface UsageInfo {
@@ -252,6 +252,12 @@ export interface PlatformSettings {
   trialPurgeDays: number;
   /** When true, plan prices are shown marked as demo prices, not the final ones. */
   demoPrices: boolean;
+  /**
+   * Price of one extra main category for a month, for example "299.00"; a year
+   * costs twelve times that. Null: extra categories are not sold, and a
+   * business that needs more upgrades its plan.
+   */
+  extraCategoryPrice: string | null;
 }
 
 /** What visitors and businesses are told about the plan prices they see. */

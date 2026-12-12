@@ -135,3 +135,17 @@ An unpaid trial that stays archived for `PlatformSettings.trialPurgeDays` (30) i
 The append-only triggers (`forbid_mutation`, `payments_guard`, `refunds_guard`) allow a DELETE only for a business recorded in `tenant_purges`. Only the function writes there: the tenant and platform roles have no INSERT on it. Sign-in history is kept; it holds an email address and no link to the business.
 
 Restoring a business before the day comes stops the removal. After it, nothing can be recovered except from a database backup.
+
+### Main categories and extra categories
+
+`maxBusinessTypes` on a plan is the number of **active main categories** a business may have (the name is kept from when only template categories counted). `measureUsage` counts `rental_categories` with no parent and status `ACTIVE`; subcategories and archived categories are free. `EntitlementsService.assertCanAddBusinessType` runs, under the entitlements lock, before a main category is created (blank or from a template), restored, or made from a subcategory. Sign-up creates the business's first one.
+
+A subscription's `extraBusinessTypes` are added to the plan's limit. `PlatformSettings.extraCategoryPrice` is the price of one for a month (null: not sold); `extraCategoryPrice()` gives it for an interval (annual = × 12) and `extraCategoryLines()` the invoice line for a whole period, used by the renewal in the billing cycle and by a plan upgrade. `setExtraCategories()` is the business's own change:
+
+| Change                                                  | Effect                                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| More, while trialing (or on a plan priced by agreement) | Applies at once; no invoice now                                               |
+| More, on a paid subscription                            | Applies at once; an invoice for the added ones × the share of the period left |
+| Fewer                                                   | Applies at once if usage fits; no credit; the next invoice is lower           |
+
+An upgrade mid-period credits the unused part of every paid invoice of the period, the part-period extras invoices included. An administrator may set the number directly; with a price set they are billed like bought ones. On-premises the licence sets the limit and nothing is sold on top.

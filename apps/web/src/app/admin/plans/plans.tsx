@@ -31,7 +31,7 @@ function limitsSummary({ limits }: PlanInfo): string {
     `${formatLimit(limits.maxBranches)} branches`,
     `${limits.maxStorageMb === null ? 'Unlimited' : `${limits.maxStorageMb.toLocaleString()} MB`} storage`,
     `${formatLimit(limits.maxBookingsPerMonth)} bookings/month`,
-    `${formatLimit(limits.maxBusinessTypes)} business types`,
+    `${formatLimit(limits.maxBusinessTypes)} main categories`,
   ].join(' · ');
 }
 
