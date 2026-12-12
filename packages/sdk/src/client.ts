@@ -30,6 +30,7 @@ import type {
   EffectiveRentalRules,
   FinancialReport,
   HolidayInfo,
+  InventoryDashboard,
   InventoryReport,
   InvitationInfo,
   InvitationPreview,
@@ -681,6 +682,8 @@ export function createApiClient(options: ApiClientOptions) {
     },
 
     inventory: {
+      dashboard: (query: { months?: number } = {}, init?: Signal) =>
+        data<InventoryDashboard>('GET', `${V1}/inventory/dashboard`, { ...init, query }),
       balances: (query: Partial<BalanceQuery> = {}, init?: Signal) =>
         page<BalanceInfo>(`${V1}/inventory/balances`, { ...init, query }),
       movements: (query: Partial<MovementQuery> = {}, init?: Signal) =>

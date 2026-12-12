@@ -1,13 +1,15 @@
 'use client';
 
-import { Button, Card, Dialog, tabClasses, tabListClasses } from '@rentflow/ui';
-import { PackagePlus } from 'lucide-react';
+import { Card, Dialog, tabClasses, tabListClasses } from '@rentflow/ui';
 import { useState } from 'react';
+import {
+  InventoryDashboard,
+  STOCK_ANCHOR,
+} from '@/components/inventory/dashboard/inventory-dashboard';
 import { ReceiveStockForm } from '@/components/inventory/stock-forms';
 import { useUrlView } from '@/components/list/use-url-view';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
-import { useAuth } from '@/lib/auth';
 import { parseChoice } from '@/lib/url-state';
 import { Movements } from './movements';
 import { Stock } from './stock';
@@ -16,7 +18,6 @@ const TABS = ['stock', 'movements'] as const;
 const TAB_LABELS = { stock: 'Stock', movements: 'Movements' } as const;
 
 export function Inventory() {
-  const { can } = useAuth();
   const { params, show } = useUrlView();
   const [receiving, setReceiving] = useState(false);
   const tab = parseChoice(params.get('tab'), TABS) ?? 'stock';
@@ -25,19 +26,15 @@ export function Inventory() {
     <>
       <PageHeader
         title="Inventory"
-        description="Counted stock by branch, and the history of every change to stock and assets."
-        actions={
-          can('inventory.read') &&
-          can('inventory.manage') && (
-            <Button onClick={() => setReceiving(true)}>
-              <PackagePlus aria-hidden="true" />
-              Receive stock
-            </Button>
-          )
-        }
+        description="What you have, what is free to rent, and every change to stock and assets."
       />
       <RequirePermission permission="inventory.read">
-        <Card>
+        <InventoryDashboard onReceive={() => setReceiving(true)} />
+
+        <Card id={STOCK_ANCHOR} className="mt-5 scroll-mt-20">
+          <h2 className="px-5 pt-5 text-[1.0625rem] font-bold tracking-tight">
+            Stock and movements
+          </h2>
           <div
             role="tablist"
             aria-label="Inventory views"

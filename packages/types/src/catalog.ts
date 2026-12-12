@@ -301,6 +301,62 @@ export interface MovementInfo {
   createdAt: string;
 }
 
+/** Units of the inventory, split by what can be done with them right now. */
+export interface InventoryUnitCounts {
+  /** Units that can be rented: retired assets and inactive resources are left out. */
+  units: number;
+  /** Free to hand over now. */
+  available: number;
+  /** Held by a booking for this moment, or out with a customer. */
+  inUse: number;
+  /** In maintenance, damaged, lost, or held back from renting. */
+  outOfService: number;
+}
+
+/** Every figure on the inventory dashboard, for the branches the reader may see. */
+export interface InventoryDashboard {
+  currency: string;
+  timezone: string;
+  generatedAt: string;
+  totals: InventoryUnitCounts & {
+    /** Products that are not archived. */
+    products: number;
+    /** Active branches. */
+    branches: number;
+    /** What it would cost to replace every unit that has a replacement value. */
+    value: string;
+    /** Units with no replacement value, on the unit or its product. */
+    unvalued: number;
+  };
+  /**
+   * Units that joined and left the inventory, month by month, oldest first.
+   * Transfers between branches are neither. Bookable resources are not counted:
+   * adding one is not recorded as a stock movement.
+   */
+  movement: { month: string; added: number; removed: number }[];
+  byCategory: { id: string; name: string; units: number }[];
+  byBranch: ({ id: string; name: string } & InventoryUnitCounts)[];
+  /** Most-booked products of the last `topProductDays` days. Null without bookings.read. */
+  topProducts: { id: string; name: string; booked: number; units: number }[] | null;
+  topProductDays: number;
+  /** Products with a third or less of their units free now, tightest first. */
+  lowAvailability: {
+    total: number;
+    items: { id: string; name: string; sku: string | null; units: number; available: number }[];
+  };
+  /** Units most recently taken out of service. */
+  outOfService: {
+    kind: 'ASSET' | 'RESOURCE';
+    id: string;
+    label: string;
+    productName: string;
+    branchName: string;
+    status: 'MAINTENANCE' | 'DAMAGED' | 'LOST';
+    since: string;
+  }[];
+  recentMovements: MovementInfo[];
+}
+
 // --- Bookable resources ---------------------------------------------------------------
 
 export type ResourceStatus = 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE';

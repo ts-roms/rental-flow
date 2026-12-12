@@ -274,15 +274,16 @@ Module `inventory`. Records in a branch the caller is not allowed in answer `404
 
 #### Counted stock
 
-| Method | Path                      | Access             | Plan feature | Rate limit | Purpose                                         |
-| ------ | ------------------------- | ------------------ | ------------ | ---------- | ----------------------------------------------- |
-| `GET`  | `/inventory/balances`     | `inventory.read`   | —            | —          | Counted stock per product, variant, and branch. |
-| `GET`  | `/inventory/movements`    | `inventory.read`   | —            | —          | History of every change to stock and assets.    |
-| `POST` | `/inventory/receive`      | `inventory.manage` | —            | —          | Add units to a branch.                          |
-| `POST` | `/inventory/adjust`       | `inventory.manage` | —            | —          | Set the total to a counted figure.              |
-| `POST` | `/inventory/write-off`    | `inventory.manage` | —            | —          | Remove units for good.                          |
-| `POST` | `/inventory/transfer`     | `inventory.manage` | —            | —          | Move units between branches.                    |
-| `POST` | `/inventory/availability` | `inventory.manage` | —            | —          | Hold units back from renting, or return them.   |
+| Method | Path                      | Access             | Plan feature | Rate limit | Purpose                                                                      |
+| ------ | ------------------------- | ------------------ | ------------ | ---------- | ---------------------------------------------------------------------------- |
+| `GET`  | `/inventory/dashboard`    | `inventory.read`   | —            | —          | Every figure on the inventory dashboard; `months` = 3, 6 or 12 (default 12). |
+| `GET`  | `/inventory/balances`     | `inventory.read`   | —            | —          | Counted stock per product, variant, and branch.                              |
+| `GET`  | `/inventory/movements`    | `inventory.read`   | —            | —          | History of every change to stock and assets.                                 |
+| `POST` | `/inventory/receive`      | `inventory.manage` | —            | —          | Add units to a branch.                                                       |
+| `POST` | `/inventory/adjust`       | `inventory.manage` | —            | —          | Set the total to a counted figure.                                           |
+| `POST` | `/inventory/write-off`    | `inventory.manage` | —            | —          | Remove units for good.                                                       |
+| `POST` | `/inventory/transfer`     | `inventory.manage` | —            | —          | Move units between branches.                                                 |
+| `POST` | `/inventory/availability` | `inventory.manage` | —            | —          | Hold units back from renting, or return them.                                |
 
 #### Bookable resources
 

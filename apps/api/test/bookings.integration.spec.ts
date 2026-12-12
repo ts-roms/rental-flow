@@ -9,6 +9,7 @@ import type {
   CustomerInfo,
   DaySlots,
   DiscountCodeInfo,
+  InventoryDashboard,
   ProductDetail,
   TimelineInfo,
 } from '@rentflow/types';
@@ -1175,6 +1176,177 @@ describe('Customers, availability, and bookings', () => {
   });
 
   // -------------------------------------------------------------------------
+  describe('the inventory dashboard', () => {
+    it('counts units by state, values them, and follows what joined and left', async () => {
+      const { owner, tenantId, main, north, customer } = await business('Dashboard Rentals');
+      const camera = await product(owner, 'SERIALIZED');
+      const chair = await product(owner, 'QUANTITY');
+      const hall = await product(owner, 'RESOURCE');
+      await t.platform.rentalProduct.update({
+        where: { id: camera.id },
+        data: { replacementValue: '1000.00' },
+      });
+      await t.platform.rentalProduct.update({
+        where: { id: chair.id },
+        data: { replacementValue: '10.50' },
+      });
+
+      await asset(owner, camera.id, main.id);
+      const broken = await created<{ id: string; assetTag: string }>(owner, '/assets', {
+        productId: camera.id,
+        branchId: main.id,
+        assetTag: unique('TAG').toUpperCase(),
+        // Its own value wins over the product's.
+        replacementValue: '1500.00',
+      });
+      expect(
+        (await owner.post(`/assets/${broken.id}/status`, { status: 'DAMAGED', reason: 'Dropped' }))
+          .status,
+      ).toBe(200);
+      const gone = await asset(owner, camera.id, north.id);
+      expect((await owner.post(`/assets/${gone}/retire`, { reason: 'Sold' })).status).toBe(200);
+      await asset(owner, camera.id, north.id);
+
+      const key = { productId: chair.id, branchId: main.id };
+      expect((await owner.post('/inventory/receive', { ...key, quantity: 40 })).status).toBe(200);
+      expect(
+        (await owner.post('/inventory/write-off', { ...key, quantity: 4, reason: 'Broken' }))
+          .status,
+      ).toBe(200);
+      expect(
+        (
+          await owner.post('/inventory/availability', {
+            ...key,
+            quantity: 6,
+            available: false,
+            reason: 'Wash',
+          })
+        ).status,
+      ).toBe(200);
+      await court(owner, hall.id, main.id, 'Hall');
+
+      // One camera at North and five chairs at Main are booked; then the
+      // bookings' hold is moved to span this moment, as if they were today's.
+      const cameraBooking = await booked(owner, {
+        customerId: customer.id,
+        branchId: north.id,
+        ...day('2027-06-01'),
+        items: [{ productId: camera.id }],
+      });
+      expect((await owner.post(`/bookings/${cameraBooking.id}/confirm`, {})).status).toBe(200);
+      await booked(owner, {
+        customerId: customer.id,
+        branchId: main.id,
+        ...day('2027-06-01'),
+        items: [{ productId: chair.id, quantity: 5 }],
+      });
+      // Over already: it holds nothing now.
+      const past = await booked(owner, {
+        customerId: customer.id,
+        branchId: main.id,
+        ...day('2027-06-02'),
+        items: [{ productId: chair.id, quantity: 9 }],
+      });
+      const hour = 3_600_000;
+      await t.platform.bookingAllocation.updateMany({
+        where: { tenantId, item: { bookingId: { not: past.id } } },
+        data: { startsAt: new Date(Date.now() - hour), endsAt: new Date(Date.now() + hour) },
+      });
+      await t.platform.bookingAllocation.updateMany({
+        where: { tenantId, item: { bookingId: past.id } },
+        data: {
+          startsAt: new Date(Date.now() - 3 * hour),
+          endsAt: new Date(Date.now() - 2 * hour),
+        },
+      });
+
+      const board: InventoryDashboard = (await owner.get('/inventory/dashboard').expect(200)).body
+        .data;
+      // 3 cameras (the retired one is left out) + 36 chairs + 1 hall.
+      expect(board.totals).toMatchObject({
+        products: 3,
+        branches: 2,
+        units: 40,
+        outOfService: 7,
+        inUse: 6,
+        available: 27,
+        // 1000 + 1500 + 1000 + 36 × 10.50; the hall has no value.
+        value: '3878.00',
+        unvalued: 1,
+      });
+      expect(board.currency).toBe('PHP');
+      expect(
+        board.byBranch.map((b) => [b.name, b.units, b.inUse, b.outOfService, b.available]),
+      ).toEqual([
+        [main.name, 39, 5, 7, 27],
+        ['North branch', 1, 1, 0, 0],
+      ]);
+      expect(board.byCategory.map((c) => c.units)).toEqual([36, 3, 1]);
+      // Four cameras registered and 40 chairs received; one retired and four written off.
+      expect(board.movement).toHaveLength(12);
+      expect(board.movement.at(-1)).toMatchObject({ added: 44, removed: 5 });
+      expect(board.movement.slice(0, -1).every((m) => m.added === 0 && m.removed === 0)).toBe(true);
+      expect(
+        (await owner.get('/inventory/dashboard?months=3').expect(200)).body.data.movement,
+      ).toHaveLength(3);
+      expect((await owner.get('/inventory/dashboard?months=5')).status).toBe(422);
+
+      // The cameras: one free of three. The chairs: 25 of 36, which is not short.
+      expect(board.lowAvailability.total).toBe(1);
+      expect(board.lowAvailability.items.map((p) => [p.name, p.available, p.units])).toEqual([
+        [camera.name, 1, 3],
+      ]);
+      expect(board.outOfService.map((u) => [u.kind, u.label, u.status, u.branchName])).toEqual([
+        ['ASSET', broken.assetTag, 'DAMAGED', main.name],
+      ]);
+      expect(board.recentMovements).toHaveLength(5);
+      // Only the confirmed booking counts as demand.
+      expect(board.topProducts).toEqual([
+        { id: camera.id, name: camera.name, booked: 1, units: 3 },
+      ]);
+
+      // Someone restricted to one branch sees that branch only.
+      const { browser: manager, membershipId } = await inviteAndAccept(
+        t,
+        owner,
+        'INVENTORY_MANAGER',
+      );
+      await owner.put(`/members/${membershipId}/branches`, { branchIds: [north.id] }).expect(200);
+      await manager.me();
+      const theirs: InventoryDashboard = (await manager.get('/inventory/dashboard').expect(200))
+        .body.data;
+      expect(theirs.totals).toMatchObject({
+        branches: 1,
+        units: 1,
+        inUse: 1,
+        available: 0,
+        outOfService: 0,
+        value: '1000.00',
+      });
+      expect(theirs.byBranch.map((b) => b.name)).toEqual(['North branch']);
+      expect(theirs.outOfService).toEqual([]);
+      expect(theirs.recentMovements.every((m) => m.branch.id === north.id)).toBe(true);
+      expect(theirs.movement.at(-1)).toMatchObject({ added: 2, removed: 1 });
+      // Demand from their branch's bookings, against the units they can see.
+      expect(theirs.topProducts).toEqual([
+        { id: camera.id, name: camera.name, booked: 1, units: 1 },
+      ]);
+
+      // Another business sees none of it.
+      const other = new Browser(t);
+      await other.register('Dashboard Elsewhere');
+      const empty: InventoryDashboard = (await other.get('/inventory/dashboard').expect(200)).body
+        .data;
+      expect(empty.totals).toMatchObject({ units: 0, inUse: 0, value: '0.00' });
+      expect(empty.recentMovements).toEqual([]);
+      expect(empty.topProducts).toEqual([]);
+
+      // It needs the inventory permission.
+      const accountant = (await inviteAndAccept(t, owner, 'ACCOUNTANT')).browser;
+      expect((await accountant.get('/inventory/dashboard')).status).toBe(403);
+    });
+  });
+
   describe('simultaneous requests', () => {
     const PARALLEL = 8;
     const statuses = (responses: { status: number }[]) =>

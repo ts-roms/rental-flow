@@ -787,6 +787,32 @@ test('27 verifies inventory: the damaged unit is held back, the other stays book
   const item = staff.getByRole('group', { name: 'Item 1' });
   await item.getByLabel('Product', { exact: true }).selectOption({ label: PRODUCT });
   await expect(item.getByRole('status')).toContainText('Not available');
+
+  // The inventory dashboard counts the same units: the two cameras, one of them damaged.
+  await owner.goto('/app/inventory');
+  const dashboard = owner.getByRole('region', { name: 'Inventory dashboard' });
+  const tile = (label: string) =>
+    dashboard
+      .locator('div')
+      .filter({ has: owner.getByRole('link', { name: label, exact: true }) })
+      .last();
+  await expect(tile('Total units')).toContainText('2');
+  await expect(tile('Out of service')).toContainText('1');
+  const outOfService = dashboard.locator('#out-of-service');
+  await expect(outOfService.getByRole('listitem')).toHaveCount(1);
+  await expect(outOfService.getByRole('listitem')).toContainText(/CAM-00[12]/);
+  await expect(outOfService.getByRole('listitem')).toContainText('Damaged');
+  await expect(dashboard.getByRole('link', { name: CATEGORY })).toBeVisible();
+  await expect(dashboard.getByRole('link', { name: PRODUCT }).first()).toBeVisible();
+  // The chart can be read as a table, a month a row.
+  await dashboard.getByText('3M', { exact: true }).click();
+  await dashboard.getByRole('button', { name: 'Show as a table' }).click();
+  await expect(dashboard.getByRole('table').getByRole('row')).toHaveCount(4);
+  await dashboard.getByRole('link', { name: 'View all' }).click();
+  await expect(owner.getByRole('tab', { name: 'Movements' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 });
 
 test('28 verifies the financial ledger: balanced, with deposits kept apart from income', async () => {

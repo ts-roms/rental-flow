@@ -63,6 +63,17 @@ A CHECK constraint (`0 ≤ unavailable ≤ total`) holds the rule in the databas
 
 A product with variants is stocked per variant; stock without a variant is refused for it, and variants cannot be added to a product that already has variant-less stock.
 
+## Inventory dashboard
+
+The Inventory page opens on a dashboard. `GET /inventory/dashboard` works out every figure from the records at the moment of asking; nothing is stored. It covers the branches the reader may work in.
+
+- **Units** are rentable units: assets that are not retired, bookable resources that are not inactive, and counted stock. Each is in exactly one of three states. **Out of service** means an asset in maintenance, damaged or lost, a resource in maintenance, or counted units held back. **In use** means held by a booking for this moment or out with a customer on an active rental. **Free now** is the rest.
+- **Replacement value** adds each unit's value: the asset's own replacement value, else its product's. Units with neither are counted and shown as "without a value".
+- **Inventory overview** shows units added (assets registered, stock received, upward count corrections) and removed (assets retired, write-offs, downward corrections) per month in the business's time zone, for the last 3, 6 or 12 months. Transfers between branches are neither. Adding a bookable resource is not a stock movement, so resources are not in this chart.
+- **Short of units** lists products with a third or less of their units free now.
+- **Most booked** counts units on confirmed, handed-over or completed bookings made in the last 30 days. It is shown only to those who may read bookings.
+- **Out of service** lists the five units most recently taken out of renting.
+
 ## Branches and restriction
 
 Assets, balances, movements, and resources belong to a branch. A member restricted to branches sees and changes only those branches' records; anything else is reported as not found. Stock totals on products count only branches the member may see. Categories and products themselves are business-wide.

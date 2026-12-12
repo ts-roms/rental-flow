@@ -4,6 +4,11 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Inventory dashboard (2026-12-12)
+
+- The Inventory page opens on a dashboard, above the stock list and movement history. It shows units free, in use and out of service (a ring chart), the replacement value of the stock, products short of units, units added and removed month by month (3, 6 or 12 months, with a table view), recent movements, the most booked products of the last 30 days, each branch's share of units in use, stock by category, and the units most recently taken out of service. The assistant panel sits beside the charts. Receive stock and Register an asset are on the dashboard; a refresh button recounts.
+- `GET /api/v1/inventory/dashboard` (`inventory.read`) returns every figure in one answer, limited to the reader's branches. Booking demand is included only for those who may read bookings.
+
 ### Changed — Form inputs (2026-12-12)
 
 - Text boxes, dropdowns and text areas across the app share a new look: a softly tinted field with a clearer border that darkens on hover, turns to the card colour with a wider focus ring when active, and is tinted red when its value is refused. Disabled fields are greyed, and a file input's button reads as part of the field. Sizes are unchanged, so no form's layout moves. Checkboxes use the same focus ring.
