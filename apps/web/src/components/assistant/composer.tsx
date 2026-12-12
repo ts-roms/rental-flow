@@ -2,11 +2,20 @@
 
 import { AI_MESSAGE_MAX_LENGTH } from '@rentflow/types';
 import { Button, Spinner, cn } from '@rentflow/ui';
-import { SendHorizontal } from 'lucide-react';
+import { Mic, MicOff, SendHorizontal } from 'lucide-react';
 import { useId, type FormEvent, type KeyboardEvent, type Ref } from 'react';
 
 /** The count is shown once the question is within this many characters of the limit. */
 const COUNTER_FROM = AI_MESSAGE_MAX_LENGTH - 100;
+
+/** Speaking a question instead of typing it. Left out where the browser cannot listen. */
+export interface ComposerVoice {
+  listening: boolean;
+  /** What has been heard so far. */
+  interim: string;
+  error: string | null;
+  onToggle: () => void;
+}
 
 interface ComposerProps {
   value: string;
@@ -16,6 +25,7 @@ interface ComposerProps {
   inputRef: Ref<HTMLTextAreaElement>;
   /** The narrow form, for the floating panel. */
   compact?: boolean;
+  voice?: ComposerVoice;
 }
 
 /** Where a question is written. Enter sends it; Shift and Enter starts a new line. */
@@ -26,6 +36,7 @@ export function Composer({
   sending,
   inputRef,
   compact = false,
+  voice,
 }: ComposerProps) {
   const inputId = useId();
   const hintId = useId();
@@ -56,15 +67,31 @@ export function Composer({
           id={inputId}
           ref={inputRef}
           rows={compact ? 1 : 2}
-          value={value}
+          value={voice?.listening && voice.interim ? voice.interim : value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
           maxLength={AI_MESSAGE_MAX_LENGTH}
           disabled={sending}
-          placeholder="Ask about bookings, stock, overdue rentals, money…"
+          placeholder={
+            voice?.listening ? 'Listening…' : 'Ask about bookings, stock, overdue rentals, money…'
+          }
           aria-describedby={hintId}
           className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-sm leading-normal outline-none [field-sizing:content] placeholder:text-muted-foreground disabled:opacity-60"
         />
+        {voice && (
+          <Button
+            type="button"
+            size="sm"
+            variant={voice.listening ? 'primary' : 'ghost'}
+            disabled={sending}
+            onClick={voice.onToggle}
+            aria-pressed={voice.listening}
+            aria-label={voice.listening ? 'Stop listening' : 'Ask by voice'}
+            className={cn('size-9 shrink-0 rounded-xl p-0', voice.listening && 'animate-pulse')}
+          >
+            {voice.listening ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+          </Button>
+        )}
         <Button
           type="submit"
           size="sm"
@@ -79,7 +106,13 @@ export function Composer({
         id={hintId}
         className="flex flex-wrap justify-between gap-x-4 px-1 text-[0.6875rem] text-muted-foreground"
       >
-        <span>Enter to ask, Shift and Enter for a new line.</span>
+        {voice?.error ? (
+          <span role="alert" className="text-destructive">
+            {voice.error}
+          </span>
+        ) : (
+          <span>Enter to ask, Shift and Enter for a new line.</span>
+        )}
         {value.length >= COUNTER_FROM && (
           <span
             aria-live="polite"

@@ -9,6 +9,7 @@ import { ConversationService } from './application/conversation.service.js';
 import { FeedbackService } from './application/feedback.service.js';
 import { HeuristicProvider } from './application/heuristic.provider.js';
 import { RecommendationService } from './application/recommendation.service.js';
+import { RentflowVoiceAdapter } from './application/rentflow-voice.adapter.js';
 import { AiController } from './http/ai.controller.js';
 
 /**
@@ -28,6 +29,8 @@ import { AiController } from './http/ai.controller.js';
     ConversationService,
     FeedbackService,
     RecommendationService,
+    RentflowVoiceAdapter,
   ],
+  exports: [RentflowVoiceAdapter],
 })
 export class AiModule {}

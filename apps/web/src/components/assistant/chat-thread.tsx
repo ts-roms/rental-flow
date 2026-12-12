@@ -23,6 +23,7 @@ import { Composer } from './composer';
 import { assistantErrorMessage } from './errors';
 import { AnswerBubble, AnswerWaiting, QuestionBubble } from './message';
 import { useAsk } from './use-ask';
+import { useSpeechRecognition, useSpeechSynthesis } from '@rentflow/voice-react';
 
 export const CHAT_LIMIT = 'You can ask up to 30 questions a minute.';
 
@@ -111,9 +112,13 @@ export function ChatThread({
     wasSending.current = chat.isPending;
   }, [chat.isPending]);
 
-  function ask(text: string) {
+  const synthesis = useSpeechSynthesis();
+  const recognition = useSpeechRecognition({ onFinal: (heard) => ask(heard, 'voice') });
+
+  function ask(text: string, source: 'typed' | 'voice' = 'typed') {
     if (chat.isPending) return;
-    const parsed = aiChatSchema.safeParse({ message: text, conversationId: activeId });
+    synthesis.cancel();
+    const parsed = aiChatSchema.safeParse({ message: text, conversationId: activeId, source });
     if (!parsed.success) {
       setInvalid(parsed.error.issues[0]?.message ?? 'Write a question');
       return;
@@ -122,6 +127,8 @@ export function ChatThread({
     setDraft('');
     chat.mutate(parsed.data, {
       onSuccess: (reply, input) => {
+        // A spoken question is answered aloud as well as on screen.
+        if (source === 'voice') synthesis.speak(reply.answer.content);
         // A first question starts a conversation, unless the person has moved on meanwhile.
         if (!input.conversationId && activeRef.current === undefined) {
           onStarted(reply.conversation.id);
@@ -252,6 +259,20 @@ export function ChatThread({
         sending={chat.isPending}
         inputRef={inputRef}
         compact={compact}
+        voice={
+          recognition.supported
+            ? {
+                listening: recognition.listening,
+                interim: recognition.interim,
+                error: recognition.error,
+                onToggle: () => {
+                  synthesis.cancel();
+                  if (recognition.listening) recognition.stop();
+                  else recognition.start();
+                },
+              }
+            : undefined
+        }
       />
     </div>
   );

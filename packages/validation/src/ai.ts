@@ -12,6 +12,8 @@ export const aiChatSchema = z.object({
     .trim()
     .min(1, 'Write a question')
     .max(AI_MESSAGE_MAX_LENGTH, `Keep a question to ${AI_MESSAGE_MAX_LENGTH} characters`),
+  /** Spoken questions are tidied before they are read; typed ones are used as written. */
+  source: z.enum(['typed', 'voice']).optional(),
 });
 export type AiChatInput = z.infer<typeof aiChatSchema>;
 

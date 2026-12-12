@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   // @rentflow/ui ships TypeScript source and is compiled by Next.
-  transpilePackages: ['@rentflow/ui'],
+  transpilePackages: ['@rentflow/ui', '@rentflow/voice-react'],
   // Container images set NEXT_OUTPUT=standalone for a minimal runtime bundle.
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),

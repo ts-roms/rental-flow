@@ -1,0 +1,26 @@
+{
+  "name": "@rentflow/voice-react",
+  "version": "0.1.0",
+  "private": true,
+  "description": "React hooks for speaking to an assistant and hearing its answers, using the browser's built-in speech. Ships TypeScript source; compile it with Next's transpilePackages.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@rentflow/voice-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
