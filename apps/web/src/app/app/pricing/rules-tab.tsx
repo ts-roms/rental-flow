@@ -1,6 +1,6 @@
 'use client';
 
-import type { PricingRuleInfo } from '@rentflow/types';
+import type { PricingRuleInfo, PricingRuleType } from '@rentflow/types';
 import {
   Button,
   Dialog,
@@ -13,7 +13,20 @@ import {
   TableRow,
 } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Percent, Plus } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
+  Hourglass,
+  Moon,
+  PartyPopper,
+  Percent,
+  Plus,
+  Sun,
+  TrendingUp,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import {
@@ -22,12 +35,41 @@ import {
   ruleWhen,
   scopeLabel,
 } from '@/components/pricing/labels';
-import { ActiveBadge, ListSection, RowActions } from '@/components/pricing/list-section';
+import { ActiveBadge, ListSection, RowActions, RowTile } from '@/components/pricing/list-section';
 import { PricingRuleForm } from '@/components/pricing/pricing-rule-form';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 
 type Panel = { mode: 'create' } | { mode: 'edit'; rule: PricingRuleInfo };
+
+const RULE_ICONS: Record<PricingRuleType, LucideIcon> = {
+  PEAK: TrendingUp,
+  OFF_PEAK: Moon,
+  WEEKEND: CalendarDays,
+  HOLIDAY: PartyPopper,
+  SEASONAL: Sun,
+  CUSTOMER: Users,
+  LONG_TERM: Hourglass,
+};
+
+/** The price change as a chip: amber when it adds, green when it takes off. */
+function PriceChange({ percent }: { percent: string }) {
+  // For colour only; the text is the exact decimal the API sent.
+  const sign = Math.sign(Number(percent));
+  const Icon = sign < 0 ? ArrowDown : ArrowUp;
+  return (
+    <span
+      className={
+        sign === 0
+          ? 'inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums'
+          : `inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${sign < 0 ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'}`
+      }
+    >
+      {sign !== 0 && <Icon aria-hidden="true" className="size-3" />}
+      {formatSignedPercent(percent)}
+    </span>
+  );
+}
 
 /** Rules that raise or lower the price at certain times, for certain customers, or for long rentals. */
 export function RulesTab({ canManage }: { canManage: boolean }) {
@@ -76,8 +118,18 @@ export function RulesTab({ canManage }: { canManage: boolean }) {
             </TableHeader>
             <TableBody>
               {items.map((rule) => (
-                <TableRow key={rule.id}>
-                  <TableCell className="font-medium">{rule.name}</TableCell>
+                <TableRow key={rule.id} className={rule.isActive ? undefined : 'opacity-60'}>
+                  <TableCell>
+                    <span className="flex items-center gap-3">
+                      <RowTile tone="bg-primary/10 text-primary">
+                        {(() => {
+                          const Icon = RULE_ICONS[rule.type];
+                          return <Icon />;
+                        })()}
+                      </RowTile>
+                      <span className="font-medium">{rule.name}</span>
+                    </span>
+                  </TableCell>
                   <TableCell className="whitespace-nowrap">{RULE_TYPE_LABELS[rule.type]}</TableCell>
                   <TableCell>
                     {scopeLabel(rule, 'Every product')}
@@ -86,10 +138,14 @@ export function RulesTab({ canManage }: { canManage: boolean }) {
                     </span>
                   </TableCell>
                   <TableCell className="min-w-48 text-muted-foreground">{ruleWhen(rule)}</TableCell>
-                  <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
-                    {formatSignedPercent(rule.adjustmentPercent)}
+                  <TableCell className="whitespace-nowrap text-right">
+                    <PriceChange percent={rule.adjustmentPercent} />
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{rule.priority}</TableCell>
+                  <TableCell className="text-right">
+                    <span className="inline-flex min-w-7 justify-center rounded-md border border-border px-1.5 py-0.5 text-xs font-medium tabular-nums">
+                      {rule.priority}
+                    </span>
+                  </TableCell>
                   <TableCell>
                     <ActiveBadge active={rule.isActive} />
                   </TableCell>

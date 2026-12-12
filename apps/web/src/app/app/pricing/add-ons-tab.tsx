@@ -14,12 +14,12 @@ import {
   TableRow,
 } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, PlusCircle } from 'lucide-react';
+import { PackagePlus, Plus, PlusCircle, Receipt } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import { AddOnForm } from '@/components/pricing/add-on-form';
 import { addOnPrice, scopeLabel } from '@/components/pricing/labels';
-import { ActiveBadge, ListSection, RowActions } from '@/components/pricing/list-section';
+import { ActiveBadge, ListSection, RowActions, RowTile } from '@/components/pricing/list-section';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
@@ -72,14 +72,27 @@ export function AddOnsTab({ canManage }: { canManage: boolean }) {
             </TableHeader>
             <TableBody>
               {items.map((addOn) => (
-                <TableRow key={addOn.id}>
+                <TableRow key={addOn.id} className={addOn.isActive ? undefined : 'opacity-60'}>
                   <TableCell>
-                    <span className="font-medium">{addOn.name}</span>
-                    {addOn.description && (
-                      <span className="block max-w-xs text-xs text-muted-foreground">
-                        {addOn.description}
+                    <span className="flex items-center gap-3">
+                      {addOn.isMandatory ? (
+                        <RowTile tone="bg-chart-blue/15 text-chart-blue">
+                          <Receipt />
+                        </RowTile>
+                      ) : (
+                        <RowTile tone="bg-success/15 text-success">
+                          <PackagePlus />
+                        </RowTile>
+                      )}
+                      <span className="min-w-0">
+                        <span className="font-medium">{addOn.name}</span>
+                        {addOn.description && (
+                          <span className="block max-w-xs text-xs text-muted-foreground">
+                            {addOn.description}
+                          </span>
+                        )}
                       </span>
-                    )}
+                    </span>
                   </TableCell>
                   <TableCell>
                     {addOn.isMandatory ? (
@@ -88,7 +101,7 @@ export function AddOnsTab({ canManage }: { canManage: boolean }) {
                       <Badge>Optional extra</Badge>
                     )}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums">
+                  <TableCell className="whitespace-nowrap font-semibold tabular-nums">
                     {addOnPrice(addOn, currency)}
                   </TableCell>
                   <TableCell>{scopeLabel(addOn, 'Every product')}</TableCell>
