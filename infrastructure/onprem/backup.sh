@@ -16,7 +16,11 @@
 # between; restore.sh copes with that (an extra file is harmless).
 #
 #   --keep-days N           afterwards, delete this script's backups older than N days
-#   --passphrase-file PATH  encrypt everything with this passphrase (AES-256; needs gpg)
+#   --passphrase-file PATH  encrypt the database dump and the file and proxy archives with
+#                           this passphrase (AES-256; needs gpg). The .manifest (row counts
+#                           and schema facts, no row data) and .roles.sql (no passwords)
+#                           beside the dump stay readable. upgrade.sh runs this script, so
+#                           set BACKUP_PASSPHRASE_FILE to have its backup encrypted too.
 #
 # NOT in the backup: the .env file. It holds the secrets; keep a copy of it
 # somewhere safe yourself. And a backup on this server does not survive this
