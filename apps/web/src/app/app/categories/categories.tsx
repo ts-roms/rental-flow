@@ -7,17 +7,29 @@ import {
   Dialog,
   EmptyState,
   Spinner,
+  StatCard,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  cn,
 } from '@rentflow/ui';
-import { CornerDownRight, FolderTree, LayoutTemplate, Plus } from 'lucide-react';
+import {
+  Archive,
+  ArchiveRestore,
+  CornerDownRight,
+  FolderOpen,
+  FolderTree,
+  LayoutTemplate,
+  Package,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
-import { CATALOG_STATUS, StatusBadge } from '@/components/catalog/labels';
+import { CATALOG_STATUS, INVENTORY_MODEL_ICONS, StatusBadge } from '@/components/catalog/labels';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { CategoryAllowanceNotice } from '@/components/billing/category-allowance';
 import { PageHeader } from '@/components/page-header';
@@ -43,6 +55,41 @@ function grouped(categories: readonly CategoryInfo[]): CategoryInfo[] {
     ]);
 }
 
+/** The figures above the list, counted from the categories already loaded. */
+function CategoryFigures({ categories }: { categories: readonly CategoryInfo[] }) {
+  const main = categories.filter((category) => category.parentId === null);
+  const active = categories.filter((category) => category.status === 'ACTIVE');
+  const products = categories.reduce((sum, category) => sum + category.productCount, 0);
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <StatCard
+        label="Main categories"
+        icon={<FolderTree />}
+        value={main.length.toLocaleString()}
+      />
+      <StatCard
+        label="Subcategories"
+        icon={<CornerDownRight />}
+        tone="accent"
+        value={(categories.length - main.length).toLocaleString()}
+      />
+      <StatCard
+        label="Products in them"
+        icon={<Package />}
+        tone="success"
+        value={products.toLocaleString()}
+      />
+      <StatCard
+        label="Archived"
+        icon={<Archive />}
+        tone="neutral"
+        value={(categories.length - active.length).toLocaleString()}
+        detail="Kept, but not offered for new products"
+      />
+    </div>
+  );
+}
+
 function CategoriesTable({
   categories,
   canManage,
@@ -53,11 +100,13 @@ function CategoriesTable({
   onDelete: (category: CategoryInfo) => void;
 }) {
   const status = useCategoryStatus();
+  const { can } = useAuth();
+  const linkProducts = can('catalog.read');
 
   return (
     <Table>
       <TableHeader>
-        <TableRow>
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
           <TableHead>Name</TableHead>
           <TableHead>Tracked as</TableHead>
           <TableHead className="text-right">Products</TableHead>
@@ -70,22 +119,66 @@ function CategoriesTable({
         {grouped(categories).map((category) => {
           const busy = status.isPending && status.variables.category.id === category.id;
           const archived = category.status === 'ARCHIVED';
+          const sub = category.parentId !== null;
+          const ModelIcon = INVENTORY_MODEL_ICONS[category.inventoryModel];
           return (
-            <TableRow key={category.id}>
-              <TableCell className="font-medium">
-                <span className={category.parentId ? 'flex items-center gap-2 pl-5' : undefined}>
-                  {category.parentId && (
+            <TableRow
+              key={category.id}
+              className={cn(!sub && 'bg-muted/15', archived && 'opacity-70')}
+            >
+              <TableCell>
+                <span className={cn('flex items-center gap-3', sub && 'pl-6')}>
+                  {sub && (
                     <CornerDownRight
                       aria-label="Subcategory"
-                      className="size-3.5 shrink-0 text-muted-foreground"
+                      className="size-4 shrink-0 text-muted-foreground"
                     />
                   )}
-                  <TextLink href={`/app/categories/${category.id}`}>{category.name}</TextLink>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'inline-flex shrink-0 items-center justify-center rounded-lg',
+                      sub
+                        ? 'size-8 bg-muted text-muted-foreground'
+                        : 'size-10 bg-primary/10 text-primary',
+                    )}
+                  >
+                    {sub ? <FolderOpen className="size-4" /> : <FolderTree className="size-5" />}
+                  </span>
+                  <TextLink
+                    href={`/app/categories/${category.id}`}
+                    className={sub ? 'font-medium' : 'font-semibold'}
+                  >
+                    {category.name}
+                  </TextLink>
                 </span>
               </TableCell>
-              <TableCell>{INVENTORY_MODEL_LABELS[category.inventoryModel]}</TableCell>
-              <TableCell className="text-right tabular-nums">{category.productCount}</TableCell>
-              <TableCell className="text-right tabular-nums">{category.attributeCount}</TableCell>
+              <TableCell>
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm">
+                  <ModelIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                  {INVENTORY_MODEL_LABELS[category.inventoryModel]}
+                </span>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {linkProducts && category.productCount > 0 ? (
+                  <TextLink
+                    href={`/app/products?category=${category.id}`}
+                    aria-label={`${category.productCount} products in ${category.name}`}
+                    className="font-semibold"
+                  >
+                    {category.productCount}
+                  </TextLink>
+                ) : (
+                  <span className="text-muted-foreground">{category.productCount}</span>
+                )}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                <span
+                  className={category.attributeCount === 0 ? 'text-muted-foreground' : undefined}
+                >
+                  {category.attributeCount}
+                </span>
+              </TableCell>
               <TableCell>
                 <StatusBadge map={CATALOG_STATUS} status={category.status} />
               </TableCell>
@@ -93,7 +186,7 @@ function CategoriesTable({
                 <TableCell>
                   <span className="flex justify-end gap-2">
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       disabled={busy}
                       aria-label={`${archived ? 'Restore' : 'Archive'} ${category.name}`}
@@ -101,17 +194,24 @@ function CategoriesTable({
                         status.mutate({ category, status: archived ? 'ACTIVE' : 'ARCHIVED' })
                       }
                     >
-                      {busy && <Spinner />}
+                      {busy ? (
+                        <Spinner />
+                      ) : archived ? (
+                        <ArchiveRestore aria-hidden="true" />
+                      ) : (
+                        <Archive aria-hidden="true" />
+                      )}
                       {archived ? 'Restore' : 'Archive'}
                     </Button>
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      className="text-destructive"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                       aria-label={`Delete ${category.name}`}
+                      title="Delete"
                       onClick={() => onDelete(category)}
                     >
-                      Delete
+                      <Trash2 aria-hidden="true" />
                     </Button>
                   </span>
                 </TableCell>
@@ -139,6 +239,9 @@ function CategoriesView({
   return (
     <>
       {canManage && <CategoryAllowanceNotice />}
+      {categories.data && categories.data.length > 0 && (
+        <CategoryFigures categories={categories.data} />
+      )}
       <Card>
         {categories.isPending ? (
           <RowsSkeleton label="Loading categories" />

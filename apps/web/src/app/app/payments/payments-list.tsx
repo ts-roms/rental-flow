@@ -6,8 +6,8 @@ import {
   type PaymentMethod,
   type PaymentStatus,
 } from '@rentflow/types';
-import { Button, Card, EmptyState } from '@rentflow/ui';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Button, Card, EmptyState, cn } from '@rentflow/ui';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { Banknote } from 'lucide-react';
 import { useBranchFilterOptions } from '@/components/inventory/use-active-branches';
 import {
@@ -27,6 +27,14 @@ import { queryKeys } from '@/lib/query-keys';
 import { parseChoice, parseId, parsePage } from '@/lib/url-state';
 
 const PAGE_SIZE = 20;
+
+/** The status tabs, from what needs someone to what is settled. */
+const STATUS_TABS: readonly { value: PaymentStatus | undefined; label: string }[] = [
+  { value: undefined, label: 'All' },
+  { value: 'PENDING', label: PAYMENT_STATUS_LABELS.PENDING },
+  { value: 'SUCCEEDED', label: PAYMENT_STATUS_LABELS.SUCCEEDED },
+  { value: 'FAILED', label: PAYMENT_STATUS_LABELS.FAILED },
+];
 
 const STATUSES: readonly PaymentStatus[] = ['PENDING', 'SUCCEEDED', 'FAILED'];
 const METHODS: readonly PaymentMethod[] = [
@@ -68,9 +76,63 @@ function PaymentsView() {
     queryFn: ({ signal }) => api.payments.list(query, { signal }),
     placeholderData: keepPreviousData,
   });
+  // Each tab's count under the same search, method, branch, and dates.
+  const counts = useQueries({
+    queries: STATUS_TABS.map((tab) => {
+      const countQuery = { ...query, page: 1, pageSize: 1, status: tab.value };
+      return {
+        queryKey: queryKeys.payments.list(countQuery),
+        queryFn: ({ signal }: { signal: AbortSignal }) => api.payments.list(countQuery, { signal }),
+        placeholderData: keepPreviousData,
+      };
+    }),
+  });
 
   return (
     <Card>
+      <div className="px-5 pt-5">
+        <div
+          role="group"
+          aria-label="Show payments by status"
+          className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1"
+        >
+          {STATUS_TABS.map((tab, index) => {
+            const selected = view.status === tab.value;
+            const total = counts[index]?.data?.pagination.total;
+            const waiting = tab.value === 'PENDING' && total !== undefined && total > 0;
+            return (
+              <button
+                key={tab.value ?? 'all'}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => show({ ...view, page: 1, status: tab.value })}
+                className={cn(
+                  'inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  selected
+                    ? 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {tab.label}
+                {total !== undefined && (
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-px text-xs tabular-nums',
+                      waiting
+                        ? 'bg-warning text-white'
+                        : selected
+                          ? 'bg-primary/10 text-primary'
+                          : 'bg-background/70',
+                    )}
+                  >
+                    {total.toLocaleString()}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <FilterForm
         resetKey={[view.q, view.status, view.method, view.branch, view.from, view.to].join('|')}
         filtered={filtered}
@@ -79,7 +141,7 @@ function PaymentsView() {
           show({
             page: 1,
             q: read('q'),
-            status: parseChoice(read('status'), STATUSES),
+            status: view.status,
             method: parseChoice(read('method'), METHODS),
             branch: parseId(read('branch')),
             ...orderedDays(parseDay(read('from')), parseDay(read('to'))),
@@ -87,16 +149,6 @@ function PaymentsView() {
         }
       >
         <SearchInput defaultValue={view.q} placeholder="Reference, booking, or customer" />
-        <FilterSelect
-          name="status"
-          label="Status"
-          allLabel="All statuses"
-          defaultValue={view.status}
-          options={STATUSES.map((status) => ({
-            value: status,
-            label: PAYMENT_STATUS_LABELS[status],
-          }))}
-        />
         <FilterSelect
           name="method"
           label="Method"

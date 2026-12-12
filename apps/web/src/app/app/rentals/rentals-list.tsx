@@ -9,19 +9,19 @@ import {
   Input,
   Label,
   Select,
-  tabClasses,
-  tabListClasses,
-  tabCountClasses,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  cn,
 } from '@rentflow/ui';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
-import { ArrowLeftRight } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ArrowLeftRight, MapPin, Package, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useId, useState, type MouseEvent } from 'react';
+import { initialsOf } from '@/components/avatar';
 import { useBranchFilterOptions } from '@/components/inventory/use-active-branches';
 import { SEARCH_MAX_LENGTH } from '@/components/list/filter-form';
 import { PagedList } from '@/components/list/paged-list';
@@ -63,52 +63,144 @@ const EMPTY_TITLES: Record<Tab, string> = {
   all: 'No rentals yet',
 };
 
+/** A span of time, shortly: "45 min", "5 h", "2 d". */
+function shortSpan(ms: number): string {
+  const minutes = Math.round(Math.abs(ms) / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} h`;
+  return `${Math.round(hours / 24)} d`;
+}
+
+/** When an active rental is due, against now: "due in 2 d" or "5 h late". */
+function DueNote({ rental, now }: { rental: RentalSummary; now: number }) {
+  if (rental.status !== 'ACTIVE') return null;
+  const left = Date.parse(rental.dueAt) - now;
+  return left < 0 ? (
+    <span className="text-xs font-medium text-destructive">{shortSpan(left)} late</span>
+  ) : (
+    <span
+      className={cn(
+        'text-xs',
+        left < 86_400_000 ? 'font-medium text-warning' : 'text-muted-foreground',
+      )}
+    >
+      due in {shortSpan(left)}
+    </span>
+  );
+}
+
+/** How much of the rental period has gone, for a rental still out. */
+function PeriodBar({ rental, now }: { rental: RentalSummary; now: number }) {
+  if (rental.status !== 'ACTIVE') return null;
+  const from = Date.parse(rental.checkedOutAt);
+  const to = Date.parse(rental.dueAt);
+  const share = to > from ? Math.min(1, Math.max(0, (now - from) / (to - from))) : 1;
+  return (
+    <span aria-hidden="true" className="block h-1 w-full overflow-hidden rounded-full bg-muted">
+      <span
+        className={cn(
+          'block h-full rounded-full',
+          rental.overdue ? 'bg-destructive' : share > 0.8 ? 'bg-warning' : 'bg-primary',
+        )}
+        style={{ width: `${Math.round(share * 100)}%` }}
+      />
+    </span>
+  );
+}
+
 function RentalsTable({ rentals, stale }: { rentals: RentalSummary[]; stale: boolean }) {
+  const router = useRouter();
+  const [now] = useState(() => Date.now());
+
+  // A click anywhere on a row opens the rental; links inside it keep their own.
+  function openRow(event: MouseEvent<HTMLTableRowElement>, id: string) {
+    if ((event.target as HTMLElement).closest('a, button')) return;
+    if (window.getSelection()?.toString()) return;
+    router.push(`/app/rentals/${id}`);
+  }
+
   return (
     <Table aria-busy={stale}>
       <TableHeader>
-        <TableRow>
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
           <TableHead>Booking</TableHead>
           <TableHead>Customer</TableHead>
           <TableHead>Items</TableHead>
-          <TableHead>Handed over</TableHead>
-          <TableHead>Due</TableHead>
-          <TableHead className="text-right">Charges owed</TableHead>
+          <TableHead>Period</TableHead>
           <TableHead>Status</TableHead>
+          <TableHead className="text-right">Charges owed</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody className={stale ? 'opacity-60' : undefined}>
         {rentals.map((rental) => (
-          <TableRow key={rental.id}>
-            <TableCell className="whitespace-nowrap font-medium">
-              <TextLink href={`/app/rentals/${rental.id}`}>{rental.booking.reference}</TextLink>
-              <span className="block text-xs font-normal text-muted-foreground">
-                {rental.branch.name}
+          <TableRow
+            key={rental.id}
+            onClick={(event) => openRow(event, rental.id)}
+            className={cn('cursor-pointer', rental.overdue && 'bg-destructive/[0.03]')}
+          >
+            <TableCell className="whitespace-nowrap">
+              <span className="flex flex-col gap-0.5">
+                <TextLink href={`/app/rentals/${rental.id}`} className="font-mono font-semibold">
+                  {rental.booking.reference}
+                </TextLink>
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <MapPin aria-hidden="true" className="size-3" />
+                  {rental.branch.name}
+                </span>
               </span>
             </TableCell>
-            <TableCell>{rental.customer.displayName}</TableCell>
-            <TableCell className="max-w-xs">{rental.itemSummary || '—'}</TableCell>
-            <TableCell className="whitespace-nowrap">
-              {formatDateTime(rental.checkedOutAt, rental.timezone)}
+            <TableCell>
+              <span className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                >
+                  {initialsOf(rental.customer.displayName)}
+                </span>
+                <span className="whitespace-nowrap font-medium">{rental.customer.displayName}</span>
+              </span>
             </TableCell>
-            <TableCell className="whitespace-nowrap">
-              <span className="flex flex-wrap items-center gap-2">
-                {formatDateTime(rental.dueAt, rental.timezone)}
+            <TableCell className="max-w-xs">
+              <span className="flex items-start gap-1.5">
+                <Package
+                  aria-hidden="true"
+                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                />
+                <span className="line-clamp-2">{rental.itemSummary || '—'}</span>
+              </span>
+            </TableCell>
+            <TableCell className="min-w-56 whitespace-nowrap">
+              <span className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">
+                  Out {formatDateTime(rental.checkedOutAt, rental.timezone)}
+                </span>
+                <PeriodBar rental={rental} now={now} />
+                <span className="flex flex-wrap items-center gap-x-2">
+                  <span>
+                    {rental.returnedAt
+                      ? `Back ${formatDateTime(rental.returnedAt, rental.timezone)}`
+                      : `Due ${formatDateTime(rental.dueAt, rental.timezone)}`}
+                  </span>
+                  <DueNote rental={rental} now={now} />
+                </span>
+              </span>
+            </TableCell>
+            <TableCell>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <RentalStatusBadge status={rental.status} overdue={false} />
                 {rental.overdue && <Badge variant="danger">Overdue</Badge>}
               </span>
-              {rental.returnedAt && (
-                <span className="block text-xs text-muted-foreground">
-                  Returned {formatDateTime(rental.returnedAt, rental.timezone)}
-                </span>
-              )}
             </TableCell>
-            <TableCell className="whitespace-nowrap text-right tabular-nums">
+            <TableCell
+              className={cn(
+                'whitespace-nowrap text-right tabular-nums',
+                !isZeroMoney(rental.chargesOutstanding) && 'font-semibold text-destructive',
+              )}
+            >
               {isZeroMoney(rental.chargesOutstanding)
                 ? '—'
                 : formatMoney(rental.chargesOutstanding, rental.currency)}
-            </TableCell>
-            <TableCell>
-              <RentalStatusBadge status={rental.status} overdue={false} />
             </TableCell>
           </TableRow>
         ))}
@@ -173,43 +265,75 @@ function RentalsView() {
 
   return (
     <Card>
-      <div role="tablist" aria-label="Rentals by state" className={`${tabListClasses} px-4 pt-3`}>
-        {TABS.map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={view.tab === value}
-            onClick={() => go({ tab: value, page: 1, branch: view.branch })}
-            className={tabClasses(view.tab === value)}
-          >
-            {TAB_LABELS[value]}
-            {counts[TABS.indexOf(value)]?.data && (
-              <span className={tabCountClasses(view.tab === value)}>
-                {counts[TABS.indexOf(value)]?.data?.pagination.total.toLocaleString()}
-              </span>
-            )}
-          </button>
-        ))}
+      <div className="px-5 pt-5">
+        <div
+          role="tablist"
+          aria-label="Rentals by state"
+          className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1"
+        >
+          {TABS.map((value) => {
+            const selected = view.tab === value;
+            const total = counts[TABS.indexOf(value)]?.data?.pagination.total;
+            const alarming = value === 'overdue' && total !== undefined && total > 0;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => go({ tab: value, page: 1, branch: view.branch })}
+                className={cn(
+                  'inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  selected
+                    ? 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {TAB_LABELS[value]}
+                {total !== undefined && (
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-px text-xs tabular-nums',
+                      alarming
+                        ? 'bg-destructive text-white'
+                        : selected
+                          ? 'bg-primary/10 text-primary'
+                          : 'bg-background/70',
+                    )}
+                  >
+                    {total.toLocaleString()}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div role="tabpanel" aria-label={TAB_LABELS[view.tab]}>
         <div role="search" className="flex flex-wrap items-end gap-3 border-b border-border p-5">
           <div className="flex basis-full flex-col gap-1.5 sm:max-w-xs sm:flex-1 sm:basis-48">
             <Label htmlFor={searchId}>Search</Label>
-            <Input
-              id={searchId}
-              type="search"
-              value={text}
-              maxLength={SEARCH_MAX_LENGTH}
-              placeholder="Reference or customer"
-              autoComplete="off"
-              onChange={(event) => {
-                setText(event.target.value);
-                // A new search starts from its first page.
-                if (view.page > 1) go({ ...view, page: 1 });
-              }}
-            />
+            <span className="relative">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                id={searchId}
+                className="pl-9"
+                type="search"
+                value={text}
+                maxLength={SEARCH_MAX_LENGTH}
+                placeholder="Reference or customer"
+                autoComplete="off"
+                onChange={(event) => {
+                  setText(event.target.value);
+                  // A new search starts from its first page.
+                  if (view.page > 1) go({ ...view, page: 1 });
+                }}
+              />
+            </span>
           </div>
           {branchOptions.length > 0 && (
             <div className="flex basis-full flex-col gap-1.5 sm:w-44 sm:basis-auto">

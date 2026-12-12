@@ -9,12 +9,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  cn,
 } from '@rentflow/ui';
 import { useState } from 'react';
 import { TextLink } from '@/components/text-link';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { PaymentStatusBadge, personName, targetLabel } from './labels';
+import { MethodTile } from './method-icon';
 import { isPositive } from './money';
 import { RejectDialog, VerifyDialog } from './payment-dialogs';
 import { ReceiptButton } from './receipt-button';
@@ -48,7 +50,7 @@ export function PaymentsTable({
     <>
       <Table aria-busy={stale}>
         <TableHeader>
-          <TableRow>
+          <TableRow className="bg-muted/40 hover:bg-muted/40">
             <TableHead>Date</TableHead>
             {showBooking && <TableHead>Booking</TableHead>}
             <TableHead>Method</TableHead>
@@ -87,17 +89,24 @@ export function PaymentsTable({
                   </TableCell>
                 )}
                 <TableCell>
-                  <span className="whitespace-nowrap">{PAYMENT_METHOD_LABELS[payment.method]}</span>
-                  {payment.reference && (
-                    <span className="block break-all text-xs text-muted-foreground">
-                      Ref. {payment.reference}
+                  <span className="flex items-start gap-2.5">
+                    <MethodTile method={payment.method} status={payment.status} />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="whitespace-nowrap font-medium">
+                        {PAYMENT_METHOD_LABELS[payment.method]}
+                      </span>
+                      {payment.reference && (
+                        <span className="break-all text-xs text-muted-foreground">
+                          Ref. {payment.reference}
+                        </span>
+                      )}
+                      {payment.receipt && (
+                        <span className="text-xs text-muted-foreground">
+                          Receipt {payment.receipt.number}
+                        </span>
+                      )}
                     </span>
-                  )}
-                  {payment.receipt && (
-                    <span className="block text-xs text-muted-foreground">
-                      Receipt {payment.receipt.number}
-                    </span>
-                  )}
+                  </span>
                 </TableCell>
                 <TableCell>
                   <PaymentStatusBadge status={payment.status} />
@@ -107,11 +116,16 @@ export function PaymentsTable({
                     </span>
                   )}
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-right tabular-nums">
+                <TableCell
+                  className={cn(
+                    'whitespace-nowrap text-right font-semibold tabular-nums',
+                    payment.status === 'FAILED' && 'text-muted-foreground line-through',
+                  )}
+                >
                   {money(payment.amount)}
                   {isPositive(payment.refundedAmount) && (
                     <span className="block text-xs text-muted-foreground">
-                      {money(payment.refundedAmount)} refunded
+                      <span className="font-normal">{money(payment.refundedAmount)} refunded</span>
                     </span>
                   )}
                 </TableCell>

@@ -20,20 +20,32 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  cn,
 } from '@rentflow/ui';
 import { financeSummaryQuerySchema } from '@rentflow/validation';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Banknote, CircleCheck, HandCoins, TrendingUp, Undo2 } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Banknote,
+  CalendarRange,
+  CircleCheck,
+  HandCoins,
+  PiggyBank,
+  TrendingUp,
+  Undo2,
+} from 'lucide-react';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { initialsOf } from '@/components/avatar';
 import { BookingStatusBadge } from '@/components/bookings/labels';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
-import { Detail, DetailList } from '@/components/detail-list';
 import { useBranchFilterOptions } from '@/components/inventory/use-active-branches';
 import { PagedList } from '@/components/list/paged-list';
 import { useUrlView } from '@/components/list/use-url-view';
 import { PageHeader } from '@/components/page-header';
 import { parseDay } from '@/components/payments/filter-date';
+import { MethodTile } from '@/components/payments/method-icon';
 import { centsOf } from '@/components/payments/money';
 import { issueErrors, type FieldErrors } from '@/components/pricing/form-issues';
 import { RequirePermission } from '@/components/require-permission';
@@ -56,6 +68,24 @@ interface Period {
 function defaultPeriod(): { from: string; to: string } {
   const today = toLocalInputValue(new Date()).slice(0, 10);
   return { from: `${today.slice(0, 8)}01`, to: today };
+}
+
+/** The periods offered with one click, by the calendar of the person looking. */
+function presetPeriods(): { label: string; from: string; to: string }[] {
+  const day = (date: Date) => toLocalInputValue(date).slice(0, 10);
+  const now = new Date();
+  const today = day(now);
+  const weekAgo = new Date(now);
+  weekAgo.setDate(now.getDate() - 6);
+  const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+  const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return [
+    { label: 'Today', from: today, to: today },
+    { label: 'Last 7 days', from: day(weekAgo), to: today },
+    { label: 'This month', from: `${today.slice(0, 8)}01`, to: today },
+    { label: 'Last month', from: day(lastMonthStart), to: day(lastMonthEnd) },
+    { label: 'This year', from: `${today.slice(0, 5)}01-01`, to: today },
+  ];
 }
 
 /** What is wrong with a period, by field. Empty when it can be reported on. */
@@ -87,7 +117,7 @@ function PeriodForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-wrap items-start gap-3 p-5">
+    <form onSubmit={submit} noValidate className="flex flex-wrap items-start gap-3">
       <Field label="From" error={errors.from} className="basis-full sm:w-44 sm:basis-auto">
         {(props) => (
           <Input
@@ -135,43 +165,144 @@ function PeriodForm({
   );
 }
 
-function ByDay({ summary }: { summary: FinanceSummary }) {
-  const days = summary.collections.byDay.filter((day) => centsOf(day.amount) > 0);
-  const most = Math.max(0, ...days.map((day) => centsOf(day.amount)));
-  if (days.length === 0) {
+/** The days of a period, "YYYY-MM-DD", first to last. */
+function daysBetween(from: string, to: string): string[] {
+  const days: string[] = [];
+  const cursor = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  while (cursor <= end && days.length < 400) {
+    days.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return days;
+}
+
+const MONTH_LABEL = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/**
+ * Money in for each day of the period, or each month of a long one, as columns. The columns
+ * only repeat the list read out to screen readers, which carries every figure.
+ */
+function CollectionsChart({ summary }: { summary: FinanceSummary }) {
+  const byDay = new Map(summary.collections.byDay.map((day) => [day.date, centsOf(day.amount)]));
+  const days = daysBetween(summary.from, summary.to);
+  const monthly = days.length > 62;
+  const buckets: { key: string; label: string; cents: number }[] = [];
+  for (const date of days) {
+    const key = monthly ? date.slice(0, 7) : date;
+    const last = buckets.at(-1);
+    const cents = byDay.get(date) ?? 0;
+    if (last && last.key === key) last.cents += cents;
+    else
+      buckets.push({
+        key,
+        label: monthly
+          ? MONTH_LABEL.format(new Date(`${key}-01T00:00:00Z`))
+          : formatCalendarDate(date),
+        cents,
+      });
+  }
+  const most = Math.max(0, ...buckets.map((bucket) => bucket.cents));
+  const money = (cents: number) => formatMoney((cents / 100).toFixed(2), summary.currency);
+  if (most === 0) {
     return <p className="text-sm text-muted-foreground">No money came in during this period.</p>;
   }
+
   return (
-    <ol className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1">
-      {days.map((day) => (
-        <li
-          key={day.date}
-          className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm"
-        >
-          <span className="whitespace-nowrap text-muted-foreground">
-            {formatCalendarDate(day.date)}
-          </span>
-          {/* The bar only repeats the figure beside it, so it is hidden from screen readers. */}
-          <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
-            <span
-              className="block h-full rounded-full bg-primary"
-              style={{ width: `${Math.max(1, (centsOf(day.amount) / most) * 100)}%` }}
+    <div className="flex flex-col gap-2">
+      <div aria-hidden="true" className="flex h-44 items-end gap-[2px] border-b border-border">
+        {buckets.map((bucket) => (
+          <div
+            key={bucket.key}
+            className="group relative flex h-full min-w-0 flex-1 items-end justify-center"
+          >
+            <div
+              className={cn(
+                'w-full max-w-8 rounded-t-[4px] transition-colors',
+                bucket.cents > 0 ? 'bg-primary/80 group-hover:bg-primary' : 'bg-muted',
+              )}
+              style={{
+                height: bucket.cents > 0 ? `${Math.max(3, (bucket.cents / most) * 100)}%` : '2px',
+              }}
             />
-          </span>
-          <span className="whitespace-nowrap text-right tabular-nums">
-            {formatMoney(day.amount, summary.currency)}
-          </span>
-        </li>
-      ))}
-    </ol>
+            <div className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-md border border-border bg-card px-2 py-1 text-xs shadow-md group-hover:block">
+              <span className="text-muted-foreground">{bucket.label}</span>{' '}
+              <span className="font-semibold tabular-nums">{money(bucket.cents)}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div aria-hidden="true" className="flex justify-between text-xs text-muted-foreground">
+        <span>{buckets[0]?.label}</span>
+        <span>Highest {money(most)}</span>
+        <span>{buckets.at(-1)?.label}</span>
+      </div>
+      <ol className="sr-only">
+        {buckets
+          .filter((bucket) => bucket.cents > 0)
+          .map((bucket) => (
+            <li key={bucket.key}>
+              {bucket.label}: {money(bucket.cents)}
+            </li>
+          ))}
+      </ol>
+    </div>
   );
 }
+
+/** A label and its figure on one line; the figure follows the label in the text. */
+function Line({
+  label,
+  children,
+  strong = false,
+  swatch,
+}: {
+  label: string;
+  children: ReactNode;
+  strong?: boolean;
+  swatch?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex items-baseline justify-between gap-4 py-1.5 text-sm',
+        strong && 'mt-1 border-t border-border pt-3',
+      )}
+    >
+      <dt
+        className={cn(
+          'flex items-center gap-2',
+          strong ? 'font-semibold' : 'text-muted-foreground',
+        )}
+      >
+        {swatch && <span aria-hidden="true" className={cn('size-2.5 rounded-sm', swatch)} />}
+        {label}
+      </dt>
+      <dd className={cn('tabular-nums', strong ? 'text-base font-semibold' : 'font-medium')}>
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+const INCOME_PARTS = [
+  { key: 'rental', label: 'Rentals', swatch: 'bg-primary' },
+  { key: 'lateFees', label: 'Late fees', swatch: 'bg-warning' },
+  { key: 'damages', label: 'Damage and loss', swatch: 'bg-destructive' },
+  { key: 'services', label: 'Services', swatch: 'bg-accent' },
+] as const;
 
 function SummaryView({ summary, stale }: { summary: FinanceSummary; stale: boolean }) {
   const { can } = useAuth();
   const money = (amount: string) => formatMoney(amount, summary.currency);
-  const figure = (amount: string) => <span className="tabular-nums">{money(amount)}</span>;
   const { collections, revenue, deposits, refunds, outstanding } = summary;
+  const collected = centsOf(collections.total);
+  const incomeCents = INCOME_PARTS.map((part) => Math.max(0, centsOf(revenue[part.key])));
+  const incomeSum = incomeCents.reduce((sum, cents) => sum + cents, 0);
 
   return (
     <div aria-busy={stale} className={`flex flex-col gap-6 ${stale ? 'opacity-60' : ''}`}>
@@ -205,111 +336,170 @@ function SummaryView({ summary, stale }: { summary: FinanceSummary; stale: boole
         />
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader>
-            <CardTitle>Collections by method</CardTitle>
-            <CardDescription>Money that came in during the period.</CardDescription>
+            <CardTitle>Collections by day</CardTitle>
+            <CardDescription>
+              Money that came in, counted in {summary.timezone} time. Point at a column for its
+              figure.
+            </CardDescription>
           </CardHeader>
-          {collections.byMethod.length === 0 ? (
-            <CardContent>
-              <p className="text-sm text-muted-foreground">No money came in during this period.</p>
-            </CardContent>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Method</TableHead>
-                  <TableHead className="text-right">Payments</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {collections.byMethod.map((row) => (
-                  <TableRow key={row.method}>
-                    <TableCell>{PAYMENT_METHOD_LABELS[row.method]}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {row.count.toLocaleString()}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{money(row.amount)}</TableCell>
-                  </TableRow>
-                ))}
-                <TableRow>
-                  <TableCell className="font-semibold">Total</TableCell>
-                  <TableCell />
-                  <TableCell className="text-right font-semibold tabular-nums">
-                    {money(collections.total)}
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          )}
+          <CardContent>
+            <CollectionsChart summary={summary} />
+          </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Collections by day</CardTitle>
-            <CardDescription>Days are counted in {summary.timezone} time.</CardDescription>
+            <CardTitle>Collections by method</CardTitle>
+            <CardDescription>How the money came in during the period.</CardDescription>
           </CardHeader>
           <CardContent>
-            <ByDay summary={summary} />
+            {collections.byMethod.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No money came in during this period.</p>
+            ) : (
+              <ul className="flex flex-col gap-4">
+                {collections.byMethod.map((row) => {
+                  const share = collected > 0 ? centsOf(row.amount) / collected : 0;
+                  return (
+                    <li key={row.method} className="flex items-center gap-3">
+                      <MethodTile method={row.method} status="SUCCEEDED" />
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <div className="flex items-baseline justify-between gap-3 text-sm">
+                          <span className="font-medium">
+                            {PAYMENT_METHOD_LABELS[row.method]}
+                            <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                              {row.count.toLocaleString()}{' '}
+                              {row.count === 1 ? 'payment' : 'payments'}
+                            </span>
+                          </span>
+                          <span className="font-semibold tabular-nums">{money(row.amount)}</span>
+                        </div>
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 overflow-hidden rounded-full bg-muted"
+                        >
+                          <span
+                            className="block h-full rounded-full bg-success"
+                            style={{ width: `${Math.max(2, share * 100)}%` }}
+                          />
+                        </span>
+                      </div>
+                      <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
+                        {Math.round(share * 100)}%
+                      </span>
+                    </li>
+                  );
+                })}
+                <li className="flex items-baseline justify-between border-t border-border pt-3 text-sm">
+                  <span className="font-semibold">Total</span>
+                  <span className="font-semibold tabular-nums">{money(collections.total)}</span>
+                </li>
+              </ul>
+            )}
           </CardContent>
         </Card>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Income</CardTitle>
-            <CardDescription>
-              What was earned in the period, after refunds. Tax and deposits are not income.
-            </CardDescription>
+          <CardHeader className="flex flex-row items-start gap-3 space-y-0">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+            >
+              <TrendingUp className="size-5" />
+            </span>
+            <div className="flex flex-col gap-0.5">
+              <CardTitle>Income</CardTitle>
+              <CardDescription>
+                What was earned in the period, after refunds. Tax and deposits are not income.
+              </CardDescription>
+            </div>
           </CardHeader>
-          <CardContent>
-            <DetailList>
-              <Detail label="Rentals">{figure(revenue.rental)}</Detail>
-              <Detail label="Late fees">{figure(revenue.lateFees)}</Detail>
-              <Detail label="Damage and loss">{figure(revenue.damages)}</Detail>
-              <Detail label="Services">{figure(revenue.services)}</Detail>
-              <Detail label="Total income">
-                <span className="text-base font-semibold tabular-nums">{money(revenue.total)}</span>
-              </Detail>
-              <Detail label="Tax collected, kept apart from income">
-                {figure(summary.taxCollected)}
-              </Detail>
-            </DetailList>
+          <CardContent className="flex flex-col gap-4">
+            {incomeSum > 0 && (
+              <div aria-hidden="true" className="flex h-3 gap-[2px] overflow-hidden rounded-full">
+                {INCOME_PARTS.map((part, index) =>
+                  (incomeCents[index] ?? 0) > 0 ? (
+                    <span
+                      key={part.key}
+                      className={part.swatch}
+                      style={{ width: `${((incomeCents[index] ?? 0) / incomeSum) * 100}%` }}
+                    />
+                  ) : null,
+                )}
+              </div>
+            )}
+            <dl>
+              {INCOME_PARTS.map((part) => (
+                <Line key={part.key} label={part.label} swatch={part.swatch}>
+                  {money(revenue[part.key])}
+                </Line>
+              ))}
+              <Line label="Total income" strong>
+                {money(revenue.total)}
+              </Line>
+              <Line label="Tax collected, kept apart from income">
+                {money(summary.taxCollected)}
+              </Line>
+            </dl>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Deposits and refunds</CardTitle>
-            <CardDescription>
-              A deposit is money owed back to the customer, not income, until it is used to pay
-              something they owe.
-            </CardDescription>
+          <CardHeader className="flex flex-row items-start gap-3 space-y-0">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success"
+            >
+              <PiggyBank className="size-5" />
+            </span>
+            <div className="flex flex-col gap-0.5">
+              <CardTitle>Deposits and refunds</CardTitle>
+              <CardDescription>
+                A deposit is money owed back to the customer, not income, until it is used to pay
+                something they owe.
+              </CardDescription>
+            </div>
           </CardHeader>
-          <CardContent>
-            <DetailList>
-              <Detail label="Deposits collected in the period">{figure(deposits.collected)}</Detail>
-              <Detail label="Deposits used for charges in the period">
-                {figure(deposits.deducted)}
-              </Detail>
-              <Detail label="Deposits refunded in the period">{figure(deposits.refunded)}</Detail>
-              <Detail label="Held now, owed back to customers">
-                <span className="text-base font-semibold tabular-nums">
-                  {money(deposits.heldNow)}
-                </span>
-              </Detail>
-              <Detail label="All refunds in the period">
-                {figure(refunds.total)}
-                {can('payments.read') && (
-                  <TextLink href="/app/refunds" className="block text-xs font-normal">
-                    See the refunds
-                  </TextLink>
-                )}
-              </Detail>
-            </DetailList>
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-4 rounded-xl bg-success/10 px-4 py-3">
+              <span className="text-sm font-medium">Held now, owed back to customers</span>
+              <span className="text-xl font-bold tabular-nums">{money(deposits.heldNow)}</span>
+            </div>
+            <dl>
+              <div className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
+                <dt className="flex items-center gap-2 text-muted-foreground">
+                  <ArrowDownLeft aria-hidden="true" className="size-4 text-success" />
+                  Deposits collected in the period
+                </dt>
+                <dd className="font-medium tabular-nums">{money(deposits.collected)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
+                <dt className="flex items-center gap-2 text-muted-foreground">
+                  <ArrowUpRight aria-hidden="true" className="size-4 text-warning" />
+                  Deposits used for charges in the period
+                </dt>
+                <dd className="font-medium tabular-nums">{money(deposits.deducted)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
+                <dt className="flex items-center gap-2 text-muted-foreground">
+                  <ArrowUpRight aria-hidden="true" className="size-4 text-destructive" />
+                  Deposits refunded in the period
+                </dt>
+                <dd className="font-medium tabular-nums">{money(deposits.refunded)}</dd>
+              </div>
+              <Line label="All refunds in the period" strong>
+                {money(refunds.total)}
+              </Line>
+            </dl>
+            {can('payments.read') && (
+              <TextLink href="/app/refunds" className="text-sm">
+                See the refunds
+              </TextLink>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -324,7 +514,7 @@ function OutstandingTable({ rows, stale }: { rows: OutstandingRow[]; stale: bool
   return (
     <Table aria-busy={stale}>
       <TableHeader>
-        <TableRow>
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
           <TableHead>Booking</TableHead>
           <TableHead>Customer</TableHead>
           <TableHead>Branch</TableHead>
@@ -343,16 +533,29 @@ function OutstandingTable({ rows, stale }: { rows: OutstandingRow[]; stale: bool
               <TableCell className="whitespace-nowrap">
                 <span className="flex flex-wrap items-center gap-2">
                   {linkBookings ? (
-                    <TextLink href={`/app/bookings/${row.booking.id}`}>
+                    <TextLink
+                      href={`/app/bookings/${row.booking.id}`}
+                      className="font-mono font-semibold"
+                    >
                       {row.booking.reference}
                     </TextLink>
                   ) : (
-                    <span className="font-medium">{row.booking.reference}</span>
+                    <span className="font-mono font-semibold">{row.booking.reference}</span>
                   )}
                   <BookingStatusBadge status={row.booking.status} />
                 </span>
               </TableCell>
-              <TableCell>{row.customer.displayName}</TableCell>
+              <TableCell>
+                <span className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                  >
+                    {initialsOf(row.customer.displayName)}
+                  </span>
+                  <span className="whitespace-nowrap font-medium">{row.customer.displayName}</span>
+                </span>
+              </TableCell>
               <TableCell>{row.branch.name}</TableCell>
               <TableCell className="whitespace-nowrap">
                 {formatDateTime(row.endsAt, timezone)}
@@ -360,7 +563,7 @@ function OutstandingTable({ rows, stale }: { rows: OutstandingRow[]; stale: bool
               <TableCell className="text-right tabular-nums">{money(row.charges)}</TableCell>
               <TableCell className="text-right tabular-nums">{money(row.deposit)}</TableCell>
               <TableCell className="text-right tabular-nums">{money(row.extraCharges)}</TableCell>
-              <TableCell className="text-right font-semibold tabular-nums">
+              <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums text-warning">
                 {money(row.total)}
               </TableCell>
             </TableRow>
@@ -376,6 +579,7 @@ function FinanceView() {
   const branchOptions = useBranchFilterOptions();
   // Worked out once, so the period does not move if the page stays open past midnight.
   const [fallback] = useState(defaultPeriod);
+  const [presets] = useState(presetPeriods);
 
   const view = {
     from: parseDay(params.get('from')) ?? fallback.from,
@@ -402,7 +606,38 @@ function FinanceView() {
 
   return (
     <>
-      <Card>
+      <Card className="flex flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-2 text-sm font-medium">
+            <CalendarRange aria-hidden="true" className="size-4 text-muted-foreground" />
+            Period
+          </span>
+          <div
+            role="group"
+            aria-label="Quick periods"
+            className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1"
+          >
+            {presets.map((preset) => {
+              const selected = preset.from === view.from && preset.to === view.to;
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => show({ ...view, from: preset.from, to: preset.to, page: 1 })}
+                  className={cn(
+                    'whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    selected
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <PeriodForm
           key={`${view.from}|${view.to}|${view.branch ?? ''}`}
           period={view}
