@@ -4,6 +4,11 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — Dropdown lists and navigation font (2026-12-12)
+
+- **Dropdowns.** The list a dropdown opens is drawn in the app's own look (rounded card, soft highlight on hover, the chosen line tinted with a tick) in light and dark themes, instead of the operating system's list. The control is still a native select, so keyboard, screen-reader and phone behaviour are unchanged. This uses the browser's customisable select, available in Chrome and Edge; Firefox and Safari keep the platform's list until they support it.
+- **Navigation.** Links in the app's side navigation and the landing page's top menu use a regular weight; the current page in the side navigation is medium rather than semibold.
+
 ### Changed — Sign-up, asset form and landing page (2026-12-12)
 
 - **Sign-up, step 2.** The business-type cards scroll inside their own box with an always-visible scrollbar, so the page itself stays still (on windows shorter than about 700px the page still scrolls). One type is now **required**: Continue stays on the step and says so until a card is chosen, and a chosen card can be swapped but not cleared. The web form enforces this; the sign-up API still accepts a registration without a type (the administrator and on-premises paths create businesses that way).
