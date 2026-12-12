@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, EmptyState } from '@rentflow/ui';
+import { Button, Card, EmptyState, Input } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -12,10 +12,13 @@ import {
   PackageOpen,
   Phone,
   ScrollText,
+  Search,
   Tag,
+  Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { ErrorState } from '@/components/data-state';
 import { api } from '@/lib/api';
 import { addressLine, openingHours, storeImageUrl } from '@/lib/store';
@@ -93,6 +96,9 @@ const plural = (count: number, one: string) =>
 
 export function StoreHome() {
   const { slug, info, href } = useStore();
+  const router = useRouter();
+  const searchId = useId();
+  const [search, setSearch] = useState('');
   const products = useQuery({
     queryKey: storeKeys.products(slug, HOME_PRODUCTS),
     queryFn: ({ signal }) => api.store(slug).products(HOME_PRODUCTS, { signal }),
@@ -103,6 +109,11 @@ export function StoreHome() {
   const address = addressLine([info.addressLine, info.city, info.province]);
   const hasPolicies = Boolean(info.bookingPolicy || info.rentalPolicy || info.cancellationPolicy);
   const hasContact = Boolean(address || info.contactPhone || info.contactEmail);
+  const find = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const q = search.trim();
+    router.push(href(q ? `/products?q=${encodeURIComponent(q)}` : '/products'));
+  };
   const heroFocus =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar';
 
@@ -153,6 +164,37 @@ export function StoreHome() {
               <p className="text-lg text-white/80 text-pretty sm:text-xl">{info.tagline}</p>
             )}
           </div>
+          <form
+            role="search"
+            onSubmit={find}
+            className="flex w-full max-w-xl items-center gap-2 rounded-2xl border border-white/15 bg-white/10 p-1.5 backdrop-blur-sm"
+          >
+            <label htmlFor={searchId} className="sr-only">
+              Search the products
+            </label>
+            <div className="relative min-w-0 flex-1">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/70"
+              />
+              <Input
+                id={searchId}
+                type="search"
+                value={search}
+                maxLength={80}
+                autoComplete="off"
+                placeholder="What are you looking for?"
+                onChange={(event) => setSearch(event.target.value)}
+                className="h-10 border-0 bg-transparent pl-9 text-white shadow-none placeholder:text-white/60 focus-visible:ring-white/60"
+              />
+            </div>
+            <Button
+              type="submit"
+              className="bg-white text-slate-900 hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-sidebar"
+            >
+              Search
+            </Button>
+          </form>
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href={href('/products')}
@@ -279,6 +321,49 @@ export function StoreHome() {
               {info.about}
             </p>
           </Card>
+        </Section>
+      )}
+
+      {info.onlineBooking && (
+        <Section
+          title="How booking works"
+          lead="Three steps, and you see the full price before you send."
+        >
+          <ol className="grid gap-4 md:grid-cols-3">
+            {[
+              {
+                icon: Search,
+                title: 'Choose a product',
+                body: 'Browse by category or search for what you need.',
+              },
+              {
+                icon: CalendarCheck,
+                title: 'Pick your time',
+                body: 'See what is free on the calendar and what it costs, add-ons included.',
+              },
+              {
+                icon: Wallet,
+                title: 'Book and follow it',
+                body: 'Send your booking, then follow its status and payments from your account.',
+              },
+            ].map(({ icon: Icon, title, body }, index) => (
+              <li
+                key={title}
+                className="flex gap-4 rounded-2xl border border-border bg-card p-5 shadow-card"
+              >
+                <IconTile>
+                  <Icon />
+                </IconTile>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <h3 className="font-semibold">
+                    <span className="text-muted-foreground">{index + 1}. </span>
+                    {title}
+                  </h3>
+                  <p className="text-sm text-muted-foreground">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </Section>
       )}
 

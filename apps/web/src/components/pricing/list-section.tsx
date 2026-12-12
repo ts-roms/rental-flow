@@ -1,4 +1,5 @@
-import { Badge, Button } from '@rentflow/ui';
+import { Badge, Button, cn } from '@rentflow/ui';
+import { Pencil, Trash2 } from 'lucide-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
@@ -66,17 +67,19 @@ export function RowActions({
   return (
     <span className="flex justify-end gap-2">
       {onEdit && (
-        <Button variant="outline" size="sm" aria-label={`Edit ${name}`} onClick={onEdit}>
+        <Button variant="ghost" size="sm" aria-label={`Edit ${name}`} onClick={onEdit}>
+          <Pencil aria-hidden="true" />
           Edit
         </Button>
       )}
       <Button
-        variant="outline"
+        variant="ghost"
         size="sm"
-        className="text-destructive"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
         aria-label={`${deleteLabel} ${name}`}
         onClick={onDelete}
       >
+        <Trash2 aria-hidden="true" />
         {deleteLabel}
       </Button>
     </span>
@@ -85,4 +88,19 @@ export function RowActions({
 
 export function ActiveBadge({ active }: { active: boolean }) {
   return active ? <Badge variant="success">Active</Badge> : <Badge>Inactive</Badge>;
+}
+
+/** A small icon tile at the start of a row. Decorative: the row's text names it. */
+export function RowTile({ tone, children }: { tone: string; children: ReactNode }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'inline-flex size-9 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4',
+        tone,
+      )}
+    >
+      {children}
+    </span>
+  );
 }

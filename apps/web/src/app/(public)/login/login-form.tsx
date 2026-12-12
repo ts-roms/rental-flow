@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Field, Input } from '@rentflow/ui';
 import { loginSchema } from '@rentflow/validation';
+import { LogIn } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { AuthCard } from '@/components/auth-card';
 import { SubmitButton } from '@/components/submit-button';
@@ -34,7 +35,8 @@ export function LoginForm() {
 
   return (
     <AuthCard
-      title="Sign in"
+      title="Welcome back"
+      icon={<LogIn />}
       description="Use the email address and password for your RentFlow account."
       footer={
         // A self-hosted installation serves one business; nobody signs up there.
@@ -57,8 +59,10 @@ export function LoginForm() {
             <PasswordInput autoComplete="current-password" {...control} {...register('password')} />
           )}
         </Field>
-        <SubmitButton pending={isSubmitting}>Sign in</SubmitButton>
-        <p className="text-sm">
+        <SubmitButton pending={isSubmitting} className="w-full">
+          Sign in
+        </SubmitButton>
+        <p className="text-center text-sm">
           <TextLink href="/forgot-password">Forgot your password?</TextLink>
         </p>
       </form>

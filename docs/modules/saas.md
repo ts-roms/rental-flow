@@ -32,6 +32,7 @@ Feature keys (`packages/types/src/saas.ts`) and what each one gates in the API:
 | `custom_roles`           | Creating and editing custom roles. Changing a built-in role's permissions is open on every plan.                                                                         |
 | `audit_log`              | Reading the audit log.                                                                                                                                                   |
 | `ai_assistant`           | The assistant.                                                                                                                                                           |
+| `voice_transcription`    | Recorded voice questions, turned into text by an outside speech service (needs `ai_assistant` too).                                                                      |
 | `advanced_reports`       | The advanced reports.                                                                                                                                                    |
 | `custom_domain`          | Adding and checking custom domains.                                                                                                                                      |
 | `maintenance`            | Every `/maintenance` endpoint.                                                                                                                                           |

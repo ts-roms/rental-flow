@@ -316,7 +316,7 @@ export function QuoteTab() {
         </div>
       </form>
 
-      <div aria-live="polite">
+      <div aria-live="polite" className="lg:sticky lg:top-24 lg:self-start">
         {quote.isError ? (
           <Alert
             variant={noRate ? 'warning' : 'danger'}
