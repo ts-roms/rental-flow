@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Field, Input, Skeleton } from '@rentflow/ui';
 import { loginSchema } from '@rentflow/validation';
-import { CalendarCheck, ClipboardList, MessageCircle } from 'lucide-react';
+import { CalendarCheck, ClipboardList, LogIn, MessageCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
@@ -155,6 +155,7 @@ export function StoreLoginForm() {
     <StoreGuestOnly target={target}>
       <AuthCard
         title={`Sign in to ${info.name}`}
+        icon={<LogIn />}
         description="Use the email address and password of your account to book and to see your bookings."
         footer={
           <>
@@ -178,8 +179,10 @@ export function StoreLoginForm() {
               />
             )}
           </Field>
-          <SubmitButton pending={isSubmitting}>Sign in</SubmitButton>
-          <p className="text-sm">
+          <SubmitButton pending={isSubmitting} className="w-full">
+            Sign in
+          </SubmitButton>
+          <p className="text-center text-sm">
             <TextLink href={appHref('/forgot-password')}>Forgot your password?</TextLink>
           </p>
         </form>
