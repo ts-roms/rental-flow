@@ -20,6 +20,8 @@ import { passes, useBookingWindow } from './use-booking-window';
 import { WindowNotes } from './window-notes';
 
 const HOUR_PX = 52;
+/** The height of one lane of multi-day bars, in rem: three lines of text. */
+const BAR_REM = 3;
 const DAY_PX = HOUR_PX * 24;
 /** The shortest a booking is drawn, so a fifteen-minute one can still be read and clicked. */
 const MIN_PX = 22;
@@ -160,6 +162,15 @@ export function TimeGridView({ state, timezone, go, filter, today, onAdd }: View
   const shown = (bookings.data?.items ?? []).filter((booking) => passes(booking, filter));
   const { timed, spanning, spanLanes } = layout(shown, days, timezone);
   const now = useNowMinutes(timezone);
+  // "9 AM" rather than "9:00 AM", so a whole period fits a narrow column.
+  const shortTime = (iso: string) => formatTime(iso, timezone).replace(':00', '');
+  const shortDay = (iso: string) =>
+    new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: timezone }).format(
+      new Date(iso),
+    );
+  /** For a bar: "Dec 13, 9 AM – Dec 16, 9 AM". */
+  const spanWhen = (booking: BookingSummary) =>
+    `${shortDay(booking.startsAt)}, ${shortTime(booking.startsAt)} – ${shortDay(booking.endsAt)}, ${shortTime(booking.endsAt)}`;
   const scroller = useRef<HTMLDivElement>(null);
 
   // Opens on the working day: 07:00, or earlier when something is booked earlier.
@@ -248,7 +259,7 @@ export function TimeGridView({ state, timezone, go, filter, today, onAdd }: View
               className="relative border-l border-border"
               style={{
                 gridColumn: `2 / span ${days.length}`,
-                height: `${Math.max(spanLanes, 1) * 1.75 + 0.5}rem`,
+                height: `${Math.max(spanLanes, 1) * BAR_REM + 0.5}rem`,
               }}
             >
               {spanning.length === 0 && ready && (
@@ -262,7 +273,7 @@ export function TimeGridView({ state, timezone, go, filter, today, onAdd }: View
                   href={`/app/bookings/${item.booking.id}`}
                   title={`${item.booking.reference} · ${item.booking.customer.displayName} · ${BOOKING_STATUS_LABELS[item.booking.status]} · ${formatPeriod(item.booking.startsAt, item.booking.endsAt, timezone)}`}
                   className={cn(
-                    'absolute h-6 truncate border px-2 text-xs font-medium leading-[1.375rem] hover:brightness-95 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'absolute flex min-w-0 flex-col justify-center gap-px border px-2 text-xs leading-tight hover:brightness-95 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     item.before ? 'rounded-l-none border-l-0' : 'rounded-l-md',
                     item.after ? 'rounded-r-none border-r-0' : 'rounded-r-md',
                     bookingBarClasses(item.booking.status),
@@ -270,18 +281,23 @@ export function TimeGridView({ state, timezone, go, filter, today, onAdd }: View
                   style={{
                     left: `calc(${(item.from / days.length) * 100}% + ${item.before ? 0 : 4}px)`,
                     width: `calc(${((item.to - item.from + 1) / days.length) * 100}% - ${(item.before ? 0 : 4) + (item.after ? 0 : 4)}px)`,
-                    top: `${item.lane * 1.75 + 0.25}rem`,
+                    top: `${item.lane * BAR_REM + 0.25}rem`,
+                    height: `${BAR_REM - 0.25}rem`,
                   }}
                 >
-                  {item.before && <span aria-hidden="true">← </span>}
-                  <span className="tabular-nums opacity-80">
-                    {item.before ? '' : `${formatTime(item.booking.startsAt, timezone)} `}
+                  <span className="truncate text-[0.6875rem] tabular-nums opacity-80">
+                    {item.before && <span aria-hidden="true">← </span>}
+                    {spanWhen(item.booking)}
+                    {item.after && <span aria-hidden="true"> →</span>}
                   </span>
-                  {item.booking.customer.displayName}
-                  <span className="opacity-70"> · {item.booking.reference}</span>
-                  {item.after && <span aria-hidden="true"> →</span>}
+                  <span className="truncate font-semibold">
+                    {item.booking.customer.displayName}
+                  </span>
+                  <span className="truncate text-[0.6875rem] opacity-75">
+                    {item.booking.itemSummary || item.booking.reference}
+                  </span>
                   <span className="sr-only">
-                    , {BOOKING_STATUS_LABELS[item.booking.status]},{' '}
+                    , {item.booking.reference}, {BOOKING_STATUS_LABELS[item.booking.status]},{' '}
                     {formatPeriod(item.booking.startsAt, item.booking.endsAt, timezone)}
                   </span>
                 </Link>
@@ -326,7 +342,6 @@ export function TimeGridView({ state, timezone, go, filter, today, onAdd }: View
                       {items.map((item) => {
                         const { booking } = item;
                         // Each further line needs its own room, so a short booking shows only what fits.
-                        const roomy = item.height >= 44;
                         const lines = Math.floor((item.height - 6) / 15);
                         return (
                           <li
@@ -344,21 +359,22 @@ export function TimeGridView({ state, timezone, go, filter, today, onAdd }: View
                                 href={`/app/bookings/${booking.id}`}
                                 title={`${booking.reference} · ${booking.customer.displayName} · ${BOOKING_STATUS_LABELS[booking.status]} · ${formatPeriod(booking.startsAt, booking.endsAt, timezone)}`}
                                 className={cn(
-                                  'flex h-full flex-col overflow-hidden rounded-md border border-l-4 px-1.5 py-0.5 text-xs leading-tight hover:brightness-95 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                  'flex h-full flex-col gap-px overflow-hidden rounded-md border border-l-[3px] px-1.5 py-1 text-xs leading-tight hover:brightness-95 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                                   bookingBarClasses(booking.status),
                                 )}
                               >
+                                {lines >= 2 && (
+                                  <span className="truncate text-[0.6875rem] tabular-nums opacity-80">
+                                    {shortTime(booking.startsAt)} – {shortTime(booking.endsAt)}
+                                  </span>
+                                )}
                                 <span className="truncate font-semibold">
                                   {booking.customer.displayName}
                                 </span>
-                                {roomy && (
-                                  <span className="truncate tabular-nums opacity-80">
-                                    {formatTime(booking.startsAt, timezone)} –{' '}
-                                    {formatTime(booking.endsAt, timezone)}
+                                {lines >= 3 && (
+                                  <span className="truncate text-[0.6875rem] opacity-75">
+                                    {booking.itemSummary || booking.reference}
                                   </span>
-                                )}
-                                {single && lines >= 3 && booking.itemSummary && (
-                                  <span className="truncate opacity-80">{booking.itemSummary}</span>
                                 )}
                                 {single && lines >= 4 && (
                                   <span className="truncate opacity-70">
