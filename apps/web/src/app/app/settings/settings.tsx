@@ -1,7 +1,8 @@
 'use client';
 
-import { Card } from '@rentflow/ui';
+import { Card, cn } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { AppearanceCard } from '@/components/appearance-card';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { PageHeader } from '@/components/page-header';
@@ -10,6 +11,71 @@ import { useAuth } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
 import { BusinessForm } from './business-form';
 import { HolidaysCard } from './holidays-card';
+import { SECTIONS, type SettingsSection } from './sections';
+
+/**
+ * Links to each section, marking the one in view. On narrow screens it is a
+ * row that scrolls sideways; on wide ones it stays beside the cards.
+ */
+function SectionMenu({ sections }: { sections: readonly SettingsSection[] }) {
+  const [current, setCurrent] = useState(sections[0]?.id);
+  useEffect(() => {
+    const seen = new Map<string, boolean>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) seen.set(entry.target.id, entry.isIntersecting);
+        const first = sections.find((section) => seen.get(section.id));
+        if (first) setCurrent(first.id);
+      },
+      { rootMargin: '-80px 0px -55% 0px' },
+    );
+    for (const section of sections) {
+      const element = document.getElementById(section.id);
+      if (element) observer.observe(element);
+    }
+    return () => observer.disconnect();
+  }, [sections]);
+
+  return (
+    <nav aria-label="Settings sections" className="xl:sticky xl:top-24">
+      <ul className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5 shadow-sm xl:flex-col xl:overflow-visible">
+        {sections.map((section) => {
+          const Icon = section.icon;
+          const active = current === section.id;
+          return (
+            <li key={section.id}>
+              <a
+                href={`#${section.id}`}
+                aria-current={active ? 'true' : undefined}
+                onClick={() => setCurrent(section.id)}
+                className={cn(
+                  'flex items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  active
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+              >
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                {section.title}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+const BUSINESS_SECTIONS = [
+  SECTIONS.appearance,
+  SECTIONS.profile,
+  SECTIONS.regional,
+  SECTIONS.tax,
+  SECTIONS.hours,
+  SECTIONS.policies,
+  SECTIONS.payments,
+  SECTIONS.holidays,
+];
 
 function BusinessSettings({ canManage }: { canManage: boolean }) {
   const business = useQuery({
@@ -54,13 +120,20 @@ export function Settings() {
             : 'How RentFlow looks for you on this device.'
         }
       />
-      <AppearanceCard />
-      {/* The business's own settings are for the roles that may see them. */}
-      {canRead && (
-        <>
-          <BusinessSettings canManage={canManage} />
-          <HolidaysCard canManage={canManage} />
-        </>
+      {canRead ? (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[13rem_minmax(0,1fr)]">
+          <SectionMenu sections={BUSINESS_SECTIONS} />
+          <div className="flex min-w-0 flex-col gap-6">
+            <div id={SECTIONS.appearance.id} className="scroll-mt-24">
+              <AppearanceCard />
+            </div>
+            {/* The business's own settings are for the roles that may see them. */}
+            <BusinessSettings canManage={canManage} />
+            <HolidaysCard canManage={canManage} />
+          </div>
+        </div>
+      ) : (
+        <AppearanceCard />
       )}
     </>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { SECTIONS, SectionHeader } from './sections';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { BranchInfo, HolidayInfo } from '@rentflow/types';
 import {
@@ -7,9 +8,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   ConfirmDialog,
   EmptyState,
   Field,
@@ -142,11 +140,11 @@ export function HolidaysCard({ canManage }: { canManage: boolean }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Holidays</CardTitle>
-        <CardDescription>Dates on which the business, or one branch, is closed.</CardDescription>
-      </CardHeader>
+    <Card id={SECTIONS.holidays.id} className="scroll-mt-24">
+      <SectionHeader
+        section={SECTIONS.holidays}
+        description="Dates on which the business, or one branch, is closed."
+      />
 
       {canManage && (
         <CardContent className="border-b border-border">

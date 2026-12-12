@@ -8,7 +8,7 @@ import {
   CardTitle,
   RadioGroup,
 } from '@rentflow/ui';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Palette, Sun } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import {
   applyPreference,
@@ -56,12 +56,20 @@ export function AppearanceCard() {
   );
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Appearance</CardTitle>
-        <CardDescription>
-          How RentFlow looks for you in this browser. System follows your device’s light or dark
-          setting. Nobody else is affected.
-        </CardDescription>
+      <CardHeader className="flex flex-row items-start gap-3 space-y-0">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-chart-violet/15 text-chart-violet"
+        >
+          <Palette className="size-5" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <CardTitle>Appearance</CardTitle>
+          <CardDescription>
+            How RentFlow looks for you in this browser. System follows your device’s light or dark
+            setting. Nobody else is affected.
+          </CardDescription>
+        </div>
       </CardHeader>
       <CardContent>
         <RadioGroup

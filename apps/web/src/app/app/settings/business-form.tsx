@@ -6,9 +6,6 @@ import {
   Alert,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Checkbox,
   Field,
   Input,
@@ -22,6 +19,7 @@ import { useId, useMemo } from 'react';
 import { useController, useForm, type Control, type Path } from 'react-hook-form';
 import type { z } from 'zod';
 import { SubmitButton } from '@/components/submit-button';
+import { SECTIONS, SectionHeader } from './sections';
 import { api } from '@/lib/api';
 import { reportFormError } from '@/lib/errors';
 import { supportedTimezones } from '@/lib/format';
@@ -199,11 +197,11 @@ export function BusinessForm({ profile, canManage }: BusinessFormProps) {
       <fieldset disabled={locked} className="flex min-w-0 flex-col gap-6">
         <legend className="sr-only">Business settings</legend>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Business profile</CardTitle>
-            <CardDescription>How your business is named and reached.</CardDescription>
-          </CardHeader>
+        <Card id={SECTIONS.profile.id} className="scroll-mt-24">
+          <SectionHeader
+            section={SECTIONS.profile}
+            description={<>How your business is named and reached.</>}
+          />
           <CardContent className="flex flex-col gap-4">
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <Field label="Business name" error={errors.name?.message}>
@@ -265,13 +263,11 @@ export function BusinessForm({ profile, canManage }: BusinessFormProps) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Regional</CardTitle>
-            <CardDescription>
-              The currency you charge in and the time zone you work in.
-            </CardDescription>
-          </CardHeader>
+        <Card id={SECTIONS.regional.id} className="scroll-mt-24">
+          <SectionHeader
+            section={SECTIONS.regional}
+            description={<>The currency you charge in and the time zone you work in.</>}
+          />
           <CardContent className="grid items-start gap-4 sm:grid-cols-2">
             <Field
               label="Currency"
@@ -302,11 +298,11 @@ export function BusinessForm({ profile, canManage }: BusinessFormProps) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Tax</CardTitle>
-            <CardDescription>How tax is applied to what you charge.</CardDescription>
-          </CardHeader>
+        <Card id={SECTIONS.tax.id} className="scroll-mt-24">
+          <SectionHeader
+            section={SECTIONS.tax}
+            description={<>How tax is applied to what you charge.</>}
+          />
           <CardContent className="flex flex-col gap-4">
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <Field label="Tax registration number" error={errors.taxRegistrationNo?.message}>
@@ -335,11 +331,11 @@ export function BusinessForm({ profile, canManage }: BusinessFormProps) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Business hours</CardTitle>
-            <CardDescription>When the business is open, in its own time zone.</CardDescription>
-          </CardHeader>
+        <Card id={SECTIONS.hours.id} className="scroll-mt-24">
+          <SectionHeader
+            section={SECTIONS.hours}
+            description={<>When the business is open, in its own time zone.</>}
+          />
           <CardContent>
             <div className="divide-y divide-border">
               {WEEKDAYS.map((day) => (
@@ -349,11 +345,11 @@ export function BusinessForm({ profile, canManage }: BusinessFormProps) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Policies</CardTitle>
-            <CardDescription>Shown to customers when they book and rent.</CardDescription>
-          </CardHeader>
+        <Card id={SECTIONS.policies.id} className="scroll-mt-24">
+          <SectionHeader
+            section={SECTIONS.policies}
+            description={<>Shown to customers when they book and rent.</>}
+          />
           <CardContent className="flex flex-col gap-4">
             <Field label="Booking policy" error={errors.bookingPolicy?.message}>
               {(props) => <Textarea maxLength={5000} {...props} {...register('bookingPolicy')} />}
@@ -369,11 +365,11 @@ export function BusinessForm({ profile, canManage }: BusinessFormProps) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Payments</CardTitle>
-            <CardDescription>What a customer must have paid before units go out.</CardDescription>
-          </CardHeader>
+        <Card id={SECTIONS.payments.id} className="scroll-mt-24">
+          <SectionHeader
+            section={SECTIONS.payments}
+            description={<>What a customer must have paid before units go out.</>}
+          />
           <CardContent>
             <Field
               label="Payment before hand-over"
