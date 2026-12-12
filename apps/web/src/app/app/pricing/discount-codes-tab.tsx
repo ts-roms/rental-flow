@@ -82,16 +82,19 @@ export function DiscountCodesTab({ canAdd }: { canAdd: boolean }) {
             </TableHeader>
             <TableBody>
               {items.map((code) => (
-                <TableRow key={code.id}>
+                <TableRow key={code.id} className={code.isActive ? undefined : 'opacity-60'}>
                   <TableCell>
-                    <code className="font-medium">{code.code}</code>
+                    <code className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 py-0.5 font-mono text-sm font-semibold tracking-wide text-primary">
+                      <Ticket aria-hidden="true" className="size-3.5" />
+                      {code.code}
+                    </code>
                     {code.description && (
                       <span className="block max-w-xs text-xs text-muted-foreground">
                         {code.description}
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums">
+                  <TableCell className="whitespace-nowrap font-semibold tabular-nums">
                     {code.type === 'PERCENT'
                       ? formatPercent(code.value)
                       : formatMoney(code.value, currency)}
@@ -103,6 +106,19 @@ export function DiscountCodesTab({ canAdd }: { canAdd: boolean }) {
                     {code.maxUses === null
                       ? code.usedCount.toLocaleString()
                       : `${code.usedCount.toLocaleString()} / ${code.maxUses.toLocaleString()}`}
+                    {code.maxUses !== null && code.maxUses > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="mt-1 block h-1.5 w-20 overflow-hidden rounded-full bg-muted"
+                      >
+                        <span
+                          className={`block h-full rounded-full ${code.usedCount >= code.maxUses ? 'bg-destructive' : 'bg-primary'}`}
+                          style={{
+                            width: `${Math.min(100, (code.usedCount / code.maxUses) * 100)}%`,
+                          }}
+                        />
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="min-w-44 text-muted-foreground">
                     {validWindow(code, tenant?.timezone)}
