@@ -79,12 +79,15 @@ export class AiController {
 
   @Post('transcribe')
   @HttpCode(200)
+  // Replaces the assistant's own check for this route, which ensureVoiceAllowed repeats.
+  @RequireFeature('voice_transcription')
   @RateLimit({ name: 'ai-transcribe', by: 'user', limit: 20, windowSeconds: MINUTE })
   @ApiOperation({ summary: 'Turn a recorded question into text. Nothing is stored.' })
   transcribe(
+    @CurrentPrincipal() principal: Principal,
     @Body(new ZodValidationPipe(aiTranscribeSchema)) body: AiTranscribeInput,
   ): Promise<AiTranscript> {
-    this.ai.ensureEnabled();
+    this.ai.ensureVoiceAllowed(principal);
     return this.transcription.transcribe(body);
   }
 

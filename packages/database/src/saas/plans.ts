@@ -61,6 +61,7 @@ const INITIAL_PLANS = [
       'custom_roles',
       'audit_log',
       'ai_assistant',
+      'voice_transcription',
       'advanced_reports',
       'online_booking',
       'pricing_rules',

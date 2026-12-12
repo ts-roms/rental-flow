@@ -15,13 +15,13 @@ const answer: AiAnswer = {
   suggestions: [],
 };
 
-function setup() {
+function setup(env: Partial<ApiEnv> = {}) {
   const provider: AiProvider = { name: 'heuristic', answer: vi.fn(async () => answer) };
   const record = vi.fn(async (..._args: unknown[]) => ({}));
   const service = new AiService(
     { current: () => provider } as unknown as AiProviderFactory,
     { record } as unknown as ConversationService,
-    { AI_ENABLED: true, AI_MAX_RESPONSE_TOKENS: 1000 } as ApiEnv,
+    { AI_ENABLED: true, AI_MAX_RESPONSE_TOKENS: 1000, ...env } as ApiEnv,
   );
   return { provider, record, service };
 }
@@ -45,5 +45,29 @@ describe('AiService.chat', () => {
     const { provider, service } = setup();
     await service.chat(principal, { message: 'um two pm', source: 'typed' });
     expect(provider.answer).toHaveBeenCalledWith(expect.objectContaining({ message: 'um two pm' }));
+  });
+});
+
+describe('recorded questions and the plan', () => {
+  const whisper = { VOICE_PROVIDER: 'whisper' } as const;
+  const withFeatures = (...features: string[]) =>
+    ({ permissions: new Set(), features: new Set(features) }) as unknown as Principal;
+
+  it('offers recordings only when the server has them on and the plan includes them', () => {
+    const on = setup(whisper).service;
+    expect(on.status(withFeatures('ai_assistant', 'voice_transcription')).voice).toBe('whisper');
+    expect(on.status(withFeatures('ai_assistant')).voice).toBe('browser');
+    const off = setup({ VOICE_PROVIDER: 'browser' }).service;
+    expect(off.status(withFeatures('ai_assistant', 'voice_transcription')).voice).toBe('browser');
+  });
+
+  it('refuses recordings without the assistant, even with the voice feature', () => {
+    const { service } = setup(whisper);
+    expect(() => service.ensureVoiceAllowed(withFeatures('voice_transcription'))).toThrow(
+      expect.objectContaining({ status: 403, code: 'FEATURE_NOT_IN_PLAN' }),
+    );
+    expect(() =>
+      service.ensureVoiceAllowed(withFeatures('ai_assistant', 'voice_transcription')),
+    ).not.toThrow();
   });
 });

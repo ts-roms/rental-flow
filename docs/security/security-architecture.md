@@ -68,7 +68,7 @@ A customer signs in with the same `users` table but holds no staff permission. P
 
 ### Plan features and limits
 
-- Features (`custom_roles`, `audit_log`, `ai_assistant`, `advanced_reports`, `api_access`, `custom_domain`) are read from the plan row on each request and enforced by `@RequireFeature` in the guard, or by the service where one route serves several features.
+- Features (`custom_roles`, `audit_log`, `ai_assistant`, `voice_transcription`, `advanced_reports`, `api_access`, `custom_domain`) are read from the plan row on each request and enforced by `@RequireFeature` in the guard, or by the service where one route serves several features.
 - Limits (users, branches, bookings per month, storage) are enforced in `EntitlementsService`, inside the caller's transaction and under a lock, so two concurrent requests cannot both take the last place (`apps/api/src/modules/entitlements/entitlements.service.ts`).
 - Nothing about entitlements is decided in the frontend; the web app only hides what the API would refuse.
 
