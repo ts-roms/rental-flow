@@ -13,6 +13,8 @@ export interface ComposerVoice {
   listening: boolean;
   /** What has been heard so far. */
   interim: string;
+  /** The recording is being turned into text. */
+  busy?: boolean;
   error: string | null;
   onToggle: () => void;
 }
@@ -73,7 +75,11 @@ export function Composer({
           maxLength={AI_MESSAGE_MAX_LENGTH}
           disabled={sending}
           placeholder={
-            voice?.listening ? 'Listening…' : 'Ask about bookings, stock, overdue rentals, money…'
+            voice?.busy
+              ? 'Turning your voice into text…'
+              : voice?.listening
+                ? 'Listening…'
+                : 'Ask about bookings, stock, overdue rentals, money…'
           }
           aria-describedby={hintId}
           className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-sm leading-normal outline-none [field-sizing:content] placeholder:text-muted-foreground disabled:opacity-60"
@@ -83,7 +89,7 @@ export function Composer({
             type="button"
             size="sm"
             variant={voice.listening ? 'primary' : 'ghost'}
-            disabled={sending}
+            disabled={sending || voice.busy}
             onClick={voice.onToggle}
             aria-pressed={voice.listening}
             aria-label={voice.listening ? 'Stop listening' : 'Ask by voice'}

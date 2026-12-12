@@ -15,10 +15,11 @@ export const OPENAPI_PATH = 'api/docs';
 /** Health probes are unversioned and live outside the /api prefix. */
 const UNPREFIXED_ROUTES = ['health/live', 'health/ready'];
 
-/** The routes that accept a whole file in the request body. */
+/** The routes that accept a whole file or recording in the request body. */
 const LARGE_BODY_ROUTES = [
   `/${API_PREFIX}/v${API_DEFAULT_VERSION}/products/import`,
   `/${API_PREFIX}/v${API_DEFAULT_VERSION}/assets/import`,
+  `/${API_PREFIX}/v${API_DEFAULT_VERSION}/ai/transcribe`,
 ];
 
 /**
@@ -36,8 +37,8 @@ export function configureApp(app: INestApplication): void {
     'trust proxy',
     env.TRUST_PROXY,
   );
-  // Only the CSV imports (capped at 900,000 characters by their schema) may
-  // send a large body. They are parsed here, first; every other route gets the
+  // Only the CSV imports (capped at 900,000 characters by their schema) and
+  // spoken questions (capped by theirs) may send a large body. They are parsed here, first; every other route gets the
   // small limit below, so a large body is refused before it is read into memory.
   app.use(LARGE_BODY_ROUTES, json({ limit: '1mb' }));
   (app as NestExpressApplication).useBodyParser('json', { limit: '100kb' });

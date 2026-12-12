@@ -73,6 +73,13 @@ export interface AiStatus {
   builtIn: boolean;
   /** Questions this person can ask, by what they may see. */
   examples: string[];
+  /** What turns speech into text: the browser's own, or recordings sent to the server. */
+  voice: 'browser' | 'whisper';
+}
+
+export interface AiTranscript {
+  /** Empty when nothing was heard. */
+  text: string;
 }
 
 export type AiRecommendationKind =
@@ -115,6 +122,11 @@ export const AI_INTENT_PERMISSIONS: Record<AiIntent, PermissionKey | null> = {
 
 export const AiErrorCodes = {
   AI_DISABLED: 'AI_DISABLED',
+  VOICE_UNAVAILABLE: 'VOICE_UNAVAILABLE',
+  TRANSCRIPTION_FAILED: 'TRANSCRIPTION_FAILED',
 } as const;
 
 export const AI_MESSAGE_MAX_LENGTH = 500;
+
+/** The longest spoken question that is recorded and sent, in seconds. */
+export const AI_VOICE_MAX_SECONDS = 20;

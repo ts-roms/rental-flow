@@ -88,6 +88,28 @@ export const apiEnvSchema = baseEnvSchema
     AI_FALLBACK_PROVIDER: aiProvider.default('heuristic'),
     AI_CONFIDENCE_THRESHOLD: z.coerce.number().min(0).max(1).default(0.7),
     AI_MAX_RESPONSE_TOKENS: z.coerce.number().int().positive().default(1000),
+    /**
+     * What turns a spoken question into text. `browser`: the browser's own
+     * speech recognition, which is free and sends no audio to this server.
+     * `whisper`: the recording is sent here and transcribed by an
+     * OpenAI-compatible speech-to-text service, which reads Filipino and mixed
+     * English better. Needs VOICE_TRANSCRIBE_API_KEY.
+     */
+    VOICE_PROVIDER: z.enum(['browser', 'whisper']).default('browser'),
+    VOICE_TRANSCRIBE_URL: z.url().default('https://api.openai.com/v1'),
+    VOICE_TRANSCRIBE_MODEL: z.string().min(1).default('gpt-4o-mini-transcribe'),
+    VOICE_TRANSCRIBE_API_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(8).optional(),
+    ),
+    /** An ISO 639-1 code such as "tl". Leave empty to let the service detect it. */
+    VOICE_TRANSCRIBE_LANGUAGE: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .regex(/^[a-z]{2}$/, 'must be a two-letter language code')
+        .optional(),
+    ),
     JWT_ACCESS_SECRET: secret,
     CSRF_SECRET: secret,
     ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
@@ -134,6 +156,13 @@ export const apiEnvSchema = baseEnvSchema
       'S3_SECRET_ACCESS_KEY',
       'PAYMENT_WEBHOOK_SECRET',
     ]);
+    if (env.VOICE_PROVIDER === 'whisper' && !env.VOICE_TRANSCRIBE_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VOICE_TRANSCRIBE_API_KEY'],
+        message: 'is required when VOICE_PROVIDER is whisper',
+      });
+    }
     if (env.PAYMENT_PROVIDER !== 'none' && !env.PAYMENT_WEBHOOK_SECRET) {
       ctx.addIssue({
         code: 'custom',

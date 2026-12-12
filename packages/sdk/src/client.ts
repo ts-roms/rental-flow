@@ -1,6 +1,7 @@
 import type {
   AddOnInfo,
   AiChatReply,
+  AiTranscript,
   AiConversationDetail,
   AiConversationSummary,
   AiMessageInfo,
@@ -63,6 +64,7 @@ import {
   type AcceptInvitationInput,
   type AdminSubscriptionInput,
   type AiChatInput,
+  type AiTranscribeInput,
   type AiFeedbackBody,
   type AiRecommendationResolveInput,
   type AuditQuery,
@@ -1100,6 +1102,8 @@ export function createApiClient(options: ApiClientOptions) {
     ai: {
       status: (init?: Signal) => data<AiStatus>('GET', `${V1}/ai/status`, init),
       chat: (body: AiChatInput) => data<AiChatReply>('POST', `${V1}/ai/chat`, { body }),
+      transcribe: (body: AiTranscribeInput) =>
+        data<AiTranscript>('POST', `${V1}/ai/transcribe`, { body }),
       conversations: {
         list: (query: { page?: number; pageSize?: number } = {}, init?: Signal) =>
           page<AiConversationSummary>(`${V1}/ai/conversations`, { ...init, query }),

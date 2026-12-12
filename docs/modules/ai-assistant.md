@@ -123,6 +123,17 @@ A suggestion covers either the whole business or one branch. People limited to b
 
 On refresh, open suggestions that no longer hold are removed, ones that still hold are updated, and ones already dismissed or done stay that way for the rest of the month (the month is part of the de-duplication key).
 
+## Voice questions
+
+A microphone button sits beside the question box. A spoken question goes through the same `POST /ai/chat` as a typed one, with `source: 'voice'`: the server first tidies the words (filler sounds removed, spoken numbers and spelled-out booking references turned into digits) with `@rentflow/voice-core`, then the normal provider, permission checks, rate limit and conversation record apply. Answers to spoken questions are also read aloud.
+
+`VOICE_PROVIDER` decides how speech becomes text:
+
+- `browser` (default): the browser's own speech recognition. Free; nothing reaches this server. Chrome and Edge send the audio to the browser vendor's service. Not available in Firefox.
+- `whisper`: the browser records up to 20 seconds, the API sends it to an OpenAI-compatible speech-to-text service (`POST /ai/transcribe`) and returns the text. Better for Filipino and mixed English. Needs `VOICE_TRANSCRIBE_API_KEY`. Set `VOICE_TRANSCRIBE_URL` and `VOICE_TRANSCRIBE_MODEL` to use another compatible service.
+
+Audio is personal data under the Data Privacy Act. The API holds a recording in memory for the one request and never stores or logs it or the words; tell customers which service processes it before switching `whisper` on. Voice only reads: a proposed change would have to be confirmed on screen (`requiresConfirmation` in `@rentflow/voice-core`), and nothing proposes one yet.
+
 ## Adding a real model provider
 
 Write a class implementing `AiProvider`, register it in `AiProviderFactory`, and add its credentials to the environment schema. Keep these rules, which the built-in provider follows and the tests check:

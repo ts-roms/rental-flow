@@ -16,6 +16,7 @@ import {
   Spinner,
   useToast,
 } from '@rentflow/ui';
+import { CalendarClock, Gem } from 'lucide-react';
 import { useState } from 'react';
 import {
   INTERVAL_LABELS,
@@ -92,12 +93,25 @@ export function CurrentPlanCard({ overview, canManage }: CurrentPlanCardProps) {
   return (
     <Card>
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <CardTitle>Current plan</CardTitle>
-          <SubscriptionStatusBadge status={subscription.status} />
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"
+          >
+            <Gem className="size-5" />
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>Current plan</CardTitle>
+            <SubscriptionStatusBadge status={subscription.status} />
+          </div>
         </div>
         {canManage && usable && !subscription.cancelAtPeriodEnd && (
-          <Button variant="outline" size="sm" onClick={() => setConfirmingCancel(true)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => setConfirmingCancel(true)}
+          >
             Cancel subscription
           </Button>
         )}
@@ -114,6 +128,24 @@ export function CurrentPlanCard({ overview, canManage }: CurrentPlanCardProps) {
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        {/* The headline repeats the plan and price listed below, so it is hidden from screen readers. */}
+        <div
+          aria-hidden="true"
+          className="flex flex-wrap items-end justify-between gap-4 rounded-xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4"
+        >
+          <div className="flex flex-col">
+            <span className="text-2xl font-bold tracking-tight">{plan.name}</span>
+            <span className="text-sm text-muted-foreground">
+              {price === null
+                ? formatPrice(price, plan.currency)
+                : `${formatMoney(price, plan.currency)} per ${INTERVAL_UNITS[subscription.interval]}`}
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-sm font-medium shadow-sm">
+            <CalendarClock className="size-4 text-muted-foreground" />
+            {end.label} {end.date}
+          </span>
+        </div>
         <DetailList>
           <Detail label="Plan">{plan.name}</Detail>
           <Detail label="Billing">{INTERVAL_LABELS[subscription.interval]}</Detail>

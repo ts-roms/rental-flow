@@ -29,6 +29,21 @@ describe('parseEnv(apiEnvSchema)', () => {
     expect(env.AI_MAX_RESPONSE_TOKENS).toBe(1000);
   });
 
+  it('keeps speech in the browser unless the transcription service is set up', () => {
+    expect(parseEnv(apiEnvSchema, validApiEnv).VOICE_PROVIDER).toBe('browser');
+    expect(() => parseEnv(apiEnvSchema, { ...validApiEnv, VOICE_PROVIDER: 'whisper' })).toThrow(
+      /VOICE_TRANSCRIBE_API_KEY/,
+    );
+    const env = parseEnv(apiEnvSchema, {
+      ...validApiEnv,
+      VOICE_PROVIDER: 'whisper',
+      VOICE_TRANSCRIBE_API_KEY: 'test-key-12345',
+      VOICE_TRANSCRIBE_LANGUAGE: '',
+    });
+    expect(env.VOICE_PROVIDER).toBe('whisper');
+    expect(env.VOICE_TRANSCRIBE_LANGUAGE).toBeUndefined();
+  });
+
   it('splits and trims CORS origins', () => {
     const env = parseEnv(apiEnvSchema, validApiEnv);
     expect(env.CORS_ORIGINS).toEqual(['http://localhost:3000', 'https://example.test']);

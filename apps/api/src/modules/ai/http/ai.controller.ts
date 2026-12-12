@@ -6,11 +6,13 @@ import type {
   AiMessageInfo,
   AiRecommendationInfo,
   AiStatus,
+  AiTranscript,
 } from '@rentflow/types';
 import {
   aiChatSchema,
   aiConversationQuerySchema,
   aiFeedbackSchema,
+  aiTranscribeSchema,
   aiRecommendationQuerySchema,
   aiRecommendationResolveSchema,
   idParamSchema,
@@ -18,6 +20,7 @@ import {
   type AiChatInput,
   type AiConversationQuery,
   type AiFeedbackInput,
+  type AiTranscribeInput,
   type AiRecommendationQuery,
   type AiRecommendationResolveInput,
 } from '@rentflow/validation';
@@ -33,6 +36,7 @@ import {
 import { AiService } from '../application/ai.service.js';
 import { ConversationService } from '../application/conversation.service.js';
 import { FeedbackService } from '../application/feedback.service.js';
+import { TranscriptionService } from '../application/transcription.service.js';
 import { RecommendationService } from '../application/recommendation.service.js';
 
 const MINUTE = 60;
@@ -53,6 +57,7 @@ export class AiController {
     private readonly conversations: ConversationService,
     private readonly feedback: FeedbackService,
     private readonly recommendations: RecommendationService,
+    private readonly transcription: TranscriptionService,
   ) {}
 
   @Get('status')
@@ -70,6 +75,17 @@ export class AiController {
     @Body(new ZodValidationPipe(aiChatSchema)) body: AiChatInput,
   ): Promise<AiChatReply> {
     return this.ai.chat(principal, body);
+  }
+
+  @Post('transcribe')
+  @HttpCode(200)
+  @RateLimit({ name: 'ai-transcribe', by: 'user', limit: 20, windowSeconds: MINUTE })
+  @ApiOperation({ summary: 'Turn a recorded question into text. Nothing is stored.' })
+  transcribe(
+    @Body(new ZodValidationPipe(aiTranscribeSchema)) body: AiTranscribeInput,
+  ): Promise<AiTranscript> {
+    this.ai.ensureEnabled();
+    return this.transcription.transcribe(body);
   }
 
   @Get('conversations')
