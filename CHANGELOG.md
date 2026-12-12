@@ -4,6 +4,14 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed — Assistant, page headings and New booking (2026-12-12)
+
+- **Assistant page redesigned.** A Questions | Suggestions switch; conversations grouped by Today, Yesterday, Previous 7 days and Older, with New conversation on top; a greeting with ready-made questions as cards; answers beside the assistant's mark; one rounded box to write in.
+- **The assistant from any page.** A round button at the bottom right opens a chat over the page, for people whose plan and role include the assistant. The conversation stays open from page to page; the expand button opens it on the full page; Escape closes it. It is not shown on the assistant's own page.
+- **No breadcrumbs.** Page headings no longer show a "Dashboard ›" trail. A page below another, such as one booking below Bookings, has a "← Bookings" link back instead.
+- **New booking redesigned** as four numbered steps (Customer, Where and when, Items, Options), each marked once filled in. Discount, note, repeat and how to book share one Options card. The summary says who, where and when above the price.
+- **Finding a customer** lists nobody until something is typed. The matches open in a list under the search box, which the arrow keys and Enter move through, and **Add customer** is the last choice in that list, with what was typed already filled in as the name, email or phone.
+
 ### Changed — Enterprise during the demo (2026-12-12)
 
 - While the platform marks its prices as demo prices (Platform settings), a business owner can switch to Enterprise themselves from Billing. It applies at once and nothing is invoiced; an unpaid invoice for the current period is voided. Once demo prices are switched off, Enterprise is "Contact us" again and is set by an administrator.

@@ -458,8 +458,14 @@ test('12 submits an online booking', async () => {
 
 test('13 creates a staff-assisted booking', async () => {
   await staff.goto('/app/bookings/new');
-  await staff.getByRole('button', { name: 'Add customer' }).click();
+  // Nobody is listed until a search; adding a customer is the last choice in the list.
+  await expect(staff.getByRole('listbox', { name: 'Matching customers' })).toBeHidden();
+  await staff.getByLabel('Find a customer').fill('Walter Walkin');
+  await expect(staff.getByText('No active customer matches “Walter Walkin”.')).toBeVisible();
+  await staff.getByRole('option', { name: 'Add customer “Walter Walkin”' }).click();
   const dialog = await openDialog(staff, 'Add customer');
+  // What was searched for is already filled in.
+  await expect(dialog.getByLabel('First name')).toHaveValue('Walter');
   await dialog.getByLabel('First name').fill('Walter');
   await dialog.getByLabel('Last name (optional)').fill('Walkin');
   await dialog.getByLabel('Phone (optional)').fill('09191234567');

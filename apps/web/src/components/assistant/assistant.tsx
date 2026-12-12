@@ -1,11 +1,10 @@
 'use client';
 
-import { Button, Card, EmptyState } from '@rentflow/ui';
+import { Button, Card, EmptyState, cn } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Lock, PowerOff } from 'lucide-react';
+import { Lightbulb, Lock, MessagesSquare, PowerOff, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
-import { Tabs } from '@/components/notifications/tabs';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
 import { api } from '@/lib/api';
@@ -20,6 +19,51 @@ const TAB_LABELS: Record<AssistantTab, string> = {
   chat: 'Questions',
   suggestions: 'Suggestions',
 };
+
+const TAB_ICONS: Record<AssistantTab, LucideIcon> = {
+  chat: MessagesSquare,
+  suggestions: Lightbulb,
+};
+
+/** Questions or suggestions, as one segmented switch. The open one is kept in the address. */
+function ViewSwitch({
+  current,
+  onChange,
+}: {
+  current: AssistantTab;
+  onChange: (tab: AssistantTab) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Assistant"
+      className="inline-flex self-start rounded-full border border-border bg-muted/60 p-1"
+    >
+      {ASSISTANT_TABS.map((tab) => {
+        const Icon = TAB_ICONS[tab];
+        const selected = tab === current;
+        return (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(tab)}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              selected
+                ? 'bg-card text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <Icon aria-hidden="true" className="size-4" />
+            {TAB_LABELS[tab]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function NotInPlan() {
   const { can } = useAuth();
@@ -88,13 +132,7 @@ function AssistantView() {
 
   return (
     <>
-      <Tabs
-        label="Assistant"
-        tabs={ASSISTANT_TABS}
-        labels={TAB_LABELS}
-        current={url.tab}
-        onChange={(tab) => url.show({ tab })}
-      />
+      <ViewSwitch current={url.tab} onChange={(tab) => url.show({ tab })} />
       <div role="tabpanel" aria-label={TAB_LABELS[url.tab]} className="flex flex-col gap-6">
         {url.tab === 'chat' ? <Chat status={status.data} /> : <SuggestionsPanel />}
       </div>

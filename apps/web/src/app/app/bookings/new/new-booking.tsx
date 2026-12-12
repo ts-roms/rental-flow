@@ -13,7 +13,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
   Checkbox,
@@ -23,11 +22,19 @@ import {
   RadioGroup,
   Select,
   Textarea,
+  cn,
   useToast,
 } from '@rentflow/ui';
 import { bookingCreateSchema, type BookingCreateBody, type QuoteBody } from '@rentflow/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BookOpenCheck, Plus } from 'lucide-react';
+import {
+  BookOpenCheck,
+  CalendarClock,
+  Package,
+  Plus,
+  SlidersHorizontal,
+  UserRound,
+} from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { CustomerPicker } from '@/components/bookings/customer-picker';
@@ -59,6 +66,7 @@ import {
 } from './draft';
 import { ItemRow } from './item-row';
 import { PricePanel } from './price-panel';
+import { StepHeader } from './step-header';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_ITEMS = 20;
@@ -354,11 +362,14 @@ export function NewBooking() {
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-6">
         {/* Outside the form below: adding a customer is a form of its own. */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Customer</CardTitle>
-            <CardDescription>Who the booking is for.</CardDescription>
-          </CardHeader>
+        <Card className="rounded-2xl">
+          <StepHeader
+            step={1}
+            icon={UserRound}
+            title="Customer"
+            description="Who the booking is for."
+            done={customer !== null}
+          />
           <CardContent>
             <CustomerPicker
               value={customer}
@@ -373,11 +384,14 @@ export function NewBooking() {
         </Card>
 
         <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Where and when</CardTitle>
-              <CardDescription>One period for everything in the booking.</CardDescription>
-            </CardHeader>
+          <Card className="rounded-2xl">
+            <StepHeader
+              step={2}
+              icon={CalendarClock}
+              title="Where and when"
+              description="One period for everything in the booking."
+              done={Boolean(branchId && period)}
+            />
             <CardContent className="flex flex-col gap-4">
               <Field
                 label="Branch"
@@ -439,13 +453,14 @@ export function NewBooking() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Items</CardTitle>
-              <CardDescription>
-                What is rented. List each product once and set its quantity.
-              </CardDescription>
-            </CardHeader>
+          <Card className="rounded-2xl">
+            <StepHeader
+              step={3}
+              icon={Package}
+              title="Items"
+              description="What is rented. List each product once and set its quantity."
+              done={draft.items.some((item) => item.productId)}
+            />
             <CardContent className="flex flex-col gap-4">
               {products.isError && (
                 <Alert variant="danger" title="We could not load the products">
@@ -504,11 +519,15 @@ export function NewBooking() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Extras</CardTitle>
-            </CardHeader>
+          <Card className="rounded-2xl">
+            <StepHeader
+              step={4}
+              icon={SlidersHorizontal}
+              title="Options"
+              description="A discount, a note, repeats, and how the booking is held."
+            />
             <CardContent className="flex flex-col gap-4">
+              <h3 className="text-sm font-semibold">Discount and note</h3>
               <Field
                 label="Discount code (optional)"
                 error={errors.discountCode}
@@ -542,60 +561,54 @@ export function NewBooking() {
                 )}
               </Field>
             </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Repeat</CardTitle>
-              <CardDescription>
-                Makes the same booking again at the same times. All or nothing: if any one of them
-                cannot be booked, none are made.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid items-start gap-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,12rem)]">
-              <Field label="Repeats" error={errors['repeat.every'] ?? errors.repeat}>
-                {(props) => (
-                  <Select
-                    {...props}
-                    value={draft.repeatEvery}
-                    onChange={(event) =>
-                      change({ repeatEvery: event.target.value as BookingDraft['repeatEvery'] })
-                    }
-                  >
-                    <option value="">Does not repeat</option>
-                    <option value="DAY">Every day</option>
-                    <option value="WEEK">Every week</option>
-                  </Select>
-                )}
-              </Field>
-              {draft.repeatEvery && (
-                <Field
-                  label="Bookings in all"
-                  hint="From 2 to 52, counting the first."
-                  error={errors['repeat.count']}
-                >
+            <CardContent className="flex flex-col gap-4 border-t border-border pt-5">
+              <div className="flex flex-col gap-0.5">
+                <h3 className="text-sm font-semibold">Repeat</h3>
+                <p className="text-sm text-muted-foreground">
+                  Makes the same booking again at the same times. All or nothing: if any one of them
+                  cannot be booked, none are made.
+                </p>
+              </div>
+              <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,12rem)]">
+                <Field label="Repeats" error={errors['repeat.every'] ?? errors.repeat}>
                   {(props) => (
-                    <Input
-                      type="number"
-                      min={2}
-                      max={52}
-                      step={1}
-                      className="tabular-nums"
+                    <Select
                       {...props}
-                      value={draft.repeatCount}
-                      onChange={(event) => change({ repeatCount: event.target.value })}
-                    />
+                      value={draft.repeatEvery}
+                      onChange={(event) =>
+                        change({ repeatEvery: event.target.value as BookingDraft['repeatEvery'] })
+                      }
+                    >
+                      <option value="">Does not repeat</option>
+                      <option value="DAY">Every day</option>
+                      <option value="WEEK">Every week</option>
+                    </Select>
                   )}
                 </Field>
-              )}
+                {draft.repeatEvery && (
+                  <Field
+                    label="Bookings in all"
+                    hint="From 2 to 52, counting the first."
+                    error={errors['repeat.count']}
+                  >
+                    {(props) => (
+                      <Input
+                        type="number"
+                        min={2}
+                        max={52}
+                        step={1}
+                        className="tabular-nums"
+                        {...props}
+                        value={draft.repeatCount}
+                        onChange={(event) => change({ repeatCount: event.target.value })}
+                      />
+                    )}
+                  </Field>
+                )}
+              </div>
             </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>How to book</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+            <CardContent className="flex flex-col gap-4 border-t border-border pt-5">
+              <h3 className="text-sm font-semibold">How to book</h3>
               <Field
                 label="Where the booking came from"
                 error={errors.channel}
@@ -680,11 +693,36 @@ export function NewBooking() {
       </div>
 
       <aside className="lg:sticky lg:top-20">
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden rounded-2xl">
+          <CardHeader className="border-b border-border bg-muted/40">
             <CardTitle>Summary</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-4 pt-5">
+            <dl className="flex flex-col gap-2.5 text-sm">
+              {(
+                [
+                  ['Customer', customer?.displayName],
+                  ['Branch', branch?.name],
+                  [
+                    'When',
+                    period ? formatPeriod(period.startsAt, period.endsAt, viewerTimezone()) : null,
+                  ],
+                ] as const
+              ).map(([label, shown]) => (
+                <div key={label} className="flex items-baseline justify-between gap-4">
+                  <dt className="shrink-0 text-muted-foreground">{label}</dt>
+                  <dd
+                    className={cn(
+                      'min-w-0 text-right font-medium',
+                      !shown && 'font-normal text-muted-foreground',
+                    )}
+                  >
+                    {shown || 'Not chosen yet'}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className="border-t border-border" />
             {canQuote ? (
               <PricePanel
                 requests={quoteRequests}

@@ -10,6 +10,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { queryKeys } from '@/lib/query-keys';
+import { AssistantAvatar } from './assistant-avatar';
 import { FactList, isAppPath } from './fact-list';
 
 const COMMENT_MAX_LENGTH = 500;
@@ -26,7 +27,7 @@ export function QuestionBubble({
     <li className="flex justify-end">
       <div
         className={cn(
-          'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm text-primary-foreground',
+          'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm text-primary-foreground shadow-sm',
           waiting && 'opacity-70',
         )}
       >
@@ -40,10 +41,11 @@ export function QuestionBubble({
 /** Shown in the place of an answer while one is being worked out. */
 export function AnswerWaiting() {
   return (
-    <li className="flex justify-start">
+    <li className="flex items-start justify-start gap-2.5">
+      <AssistantAvatar size="sm" />
       <div
         role="status"
-        className="flex items-center gap-2 rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-sm text-muted-foreground"
+        className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-border bg-muted/50 px-4 py-2.5 text-sm text-muted-foreground"
       >
         <Spinner />
         Looking through your records…
@@ -206,37 +208,40 @@ export function AnswerBubble({
   const links = message.links.filter((link) => isAppPath(link.href));
   const note = caption(message);
   return (
-    <li className="flex flex-col items-start gap-2">
-      <div className="flex w-full max-w-[min(100%,40rem)] flex-col gap-3 rounded-2xl rounded-bl-md bg-muted px-4 py-3 text-sm">
-        <span className="sr-only">Answer: </span>
-        {/* Plain text from the server: line breaks are kept, nothing is read as markup. */}
-        <p className="whitespace-pre-wrap break-words leading-relaxed">{message.content}</p>
-        <FactList facts={message.facts} />
-        {links.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {links.map((link) => (
-              <Button key={`${link.href}:${link.label}`} asChild variant="outline" size="sm">
-                <Link href={link.href}>
-                  {link.label}
-                  <ArrowUpRight aria-hidden="true" />
-                </Link>
-              </Button>
-            ))}
-          </div>
+    <li className="flex items-start gap-2.5">
+      <AssistantAvatar size="sm" />
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+        <div className="flex w-full max-w-[min(100%,40rem)] flex-col gap-3 rounded-2xl rounded-tl-md border border-border bg-muted/50 px-4 py-3 text-sm">
+          <span className="sr-only">Answer: </span>
+          {/* Plain text from the server: line breaks are kept, nothing is read as markup. */}
+          <p className="whitespace-pre-wrap break-words leading-relaxed">{message.content}</p>
+          <FactList facts={message.facts} />
+          {links.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {links.map((link) => (
+                <Button key={`${link.href}:${link.label}`} asChild variant="outline" size="sm">
+                  <Link href={link.href}>
+                    {link.label}
+                    <ArrowUpRight aria-hidden="true" />
+                  </Link>
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="flex w-full max-w-[min(100%,40rem)] flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <Feedback message={message} conversationId={conversationId} />
+          {note && <p className="py-1.5 text-xs text-muted-foreground">{note}</p>}
+        </div>
+        {latest && message.suggestions.length > 0 && (
+          <QuestionChips
+            label="Questions you could ask next"
+            questions={message.suggestions}
+            onAsk={onAsk}
+            disabled={asking}
+          />
         )}
       </div>
-      <div className="flex w-full max-w-[min(100%,40rem)] flex-wrap items-start justify-between gap-x-4 gap-y-1">
-        <Feedback message={message} conversationId={conversationId} />
-        {note && <p className="py-1.5 text-xs text-muted-foreground">{note}</p>}
-      </div>
-      {latest && message.suggestions.length > 0 && (
-        <QuestionChips
-          label="Questions you could ask next"
-          questions={message.suggestions}
-          onAsk={onAsk}
-          disabled={asking}
-        />
-      )}
     </li>
   );
 }
