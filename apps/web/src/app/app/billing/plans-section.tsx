@@ -17,10 +17,11 @@ import {
   ConfirmDialog,
   EmptyState,
   RadioGroup,
+  cn,
   useToast,
 } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Package } from 'lucide-react';
+import { Check, Package } from 'lucide-react';
 import { useState } from 'react';
 import { INTERVAL_LABELS, INTERVAL_UNITS } from '@/components/billing/status-badges';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
@@ -141,7 +142,13 @@ export function PlansSection({ overview, canManage }: PlansSectionProps) {
             const chosenPrice = priceFor(plan, interval);
             return (
               <li key={plan.id} className="flex">
-                <Card className="flex w-full flex-col">
+                <Card
+                  className={cn(
+                    'flex w-full flex-col',
+                    current && 'ring-2 ring-primary',
+                    pending && 'ring-2 ring-warning',
+                  )}
+                >
                   <CardHeader>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <CardTitle>{plan.name}</CardTitle>
@@ -151,7 +158,16 @@ export function PlansSection({ overview, canManage }: PlansSectionProps) {
                     {plan.description && <CardDescription>{plan.description}</CardDescription>}
                   </CardHeader>
                   <CardContent className="flex flex-1 flex-col gap-4 text-sm">
-                    <dl className="flex flex-col gap-1">
+                    {/* The headline repeats the price listed under it, so it is hidden from screen readers. */}
+                    <p aria-hidden="true" className="flex items-baseline gap-1">
+                      <span className="text-2xl font-bold tracking-tight">
+                        {formatPrice(chosenPrice, plan.currency)}
+                      </span>
+                      {chosenPrice !== null && (
+                        <span className="text-muted-foreground">/ {INTERVAL_UNITS[interval]}</span>
+                      )}
+                    </p>
+                    <dl className="flex flex-col gap-1 border-t border-border pt-3">
                       <div className="flex items-baseline justify-between gap-3">
                         <dt className="text-muted-foreground">Monthly</dt>
                         <dd className="font-semibold tabular-nums">
@@ -169,7 +185,13 @@ export function PlansSection({ overview, canManage }: PlansSectionProps) {
                       <h3 className="font-medium">Limits</h3>
                       <ul className="flex flex-col gap-1 text-muted-foreground">
                         {planLimitLines(plan.limits).map((line) => (
-                          <li key={line}>{line}</li>
+                          <li key={line} className="flex items-start gap-2">
+                            <Check
+                              aria-hidden="true"
+                              className="mt-0.5 size-4 shrink-0 text-primary"
+                            />
+                            {line}
+                          </li>
                         ))}
                       </ul>
                     </div>
@@ -180,7 +202,13 @@ export function PlansSection({ overview, canManage }: PlansSectionProps) {
                       ) : (
                         <ul className="flex flex-col gap-1 text-muted-foreground">
                           {plan.features.map((feature) => (
-                            <li key={feature}>{FEATURES[feature] ?? feature}</li>
+                            <li key={feature} className="flex items-start gap-2">
+                              <Check
+                                aria-hidden="true"
+                                className="mt-0.5 size-4 shrink-0 text-success"
+                              />
+                              {FEATURES[feature] ?? feature}
+                            </li>
                           ))}
                         </ul>
                       )}

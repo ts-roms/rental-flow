@@ -63,9 +63,17 @@ function InvoicesCard() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Invoices</CardTitle>
-        <CardDescription>What RentFlow has billed this business.</CardDescription>
+      <CardHeader className="flex flex-row items-start gap-3 space-y-0">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success"
+        >
+          <Receipt className="size-5" />
+        </span>
+        <div className="flex flex-col gap-0.5">
+          <CardTitle>Invoices</CardTitle>
+          <CardDescription>What RentFlow has billed this business.</CardDescription>
+        </div>
       </CardHeader>
       {invoices.isPending ? (
         <RowsSkeleton label="Loading invoices" rows={3} />
