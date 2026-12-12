@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AuthErrorCodes } from '@rentflow/types';
 import { Alert, Button, Checkbox, Field, Input } from '@rentflow/ui';
+import { UserPlus } from 'lucide-react';
 import { customerRegisterSchema } from '@rentflow/validation';
 import Link from 'next/link';
 import { useId, useState } from 'react';
@@ -77,6 +78,7 @@ export function StoreRegisterForm() {
     <StoreGuestOnly target={target}>
       <AuthCard
         title="Create an account"
+        icon={<UserPlus />}
         description={`Book with ${info.name} and keep track of your bookings.`}
         footer={
           <>

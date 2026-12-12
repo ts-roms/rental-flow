@@ -1,7 +1,5 @@
-import { Button } from '@rentflow/ui';
 import {
   AlarmClock,
-  ArrowRight,
   BarChart3,
   Boxes,
   CalendarCheck,
@@ -26,13 +24,13 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Brand } from '@/components/brand';
-import { AccountLinks } from '@/components/landing/account-links';
+import { CloudOnly } from '@/components/landing/cloud-only';
+import { HeroActions } from '@/components/landing/hero-actions';
+import { LandingFooter } from '@/components/landing/landing-footer';
+import { LandingHeader } from '@/components/landing/landing-header';
 import { Pricing } from '@/components/landing/pricing';
 import { JsonLd } from '@/components/json-ld';
-import { ThemeToggle } from '@/components/theme-toggle';
 import { appUrl, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/site';
 
 export const metadata: Metadata = {
@@ -75,23 +73,15 @@ function structuredData() {
   };
 }
 
-const NAV = [
-  { href: '#rentals', label: 'Who it’s for' },
-  { href: '#features', label: 'Features' },
-  { href: '#assistant', label: 'AI Assistant' },
-  { href: '#how', label: 'How it works' },
-  { href: '#pricing', label: 'Pricing' },
-] as const;
-
-const RENTALS: readonly { icon: LucideIcon; label: string; tone: string }[] = [
-  { icon: Car, label: 'Cars and motorcycles', tone: 'bg-chart-blue/15 text-chart-blue' },
-  { icon: Shirt, label: 'Dresses and formal wear', tone: 'bg-chart-violet/15 text-chart-violet' },
-  { icon: Trophy, label: 'Courts and sports halls', tone: 'bg-chart-good/15 text-chart-good' },
-  { icon: Camera, label: 'Cameras and gear', tone: 'bg-chart-orange/15 text-chart-orange' },
-  { icon: PartyPopper, label: 'Party supplies and furniture', tone: 'bg-primary/10 text-primary' },
-  { icon: Hammer, label: 'Tools and machinery', tone: 'bg-chart-warning/15 text-chart-warning' },
-  { icon: House, label: 'Houses and rooms', tone: 'bg-chart-blue/15 text-chart-blue' },
-  { icon: Tags, label: 'Your own categories', tone: 'bg-chart-violet/15 text-chart-violet' },
+const RENTALS: readonly { icon: LucideIcon; label: string }[] = [
+  { icon: Car, label: 'Cars and motorcycles' },
+  { icon: Shirt, label: 'Dresses and formal wear' },
+  { icon: Trophy, label: 'Courts and sports halls' },
+  { icon: Camera, label: 'Cameras and gear' },
+  { icon: PartyPopper, label: 'Party supplies and furniture' },
+  { icon: Hammer, label: 'Tools and machinery' },
+  { icon: House, label: 'Houses and rooms' },
+  { icon: Tags, label: 'Your own categories' },
 ];
 
 const FEATURES: readonly { icon: LucideIcon; title: string; body: string }[] = [
@@ -234,7 +224,7 @@ function Section({
   className?: string;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={`scroll-mt-20 ${className ?? ''}`}>
+    <section id={id} aria-labelledby={`${id}-title`} className={`scroll-mt-16 ${className ?? ''}`}>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-5 py-16 sm:px-8 lg:py-24">
         <div className="flex max-w-2xl flex-col gap-3">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">{eyebrow}</p>
@@ -252,6 +242,37 @@ function Section({
   );
 }
 
+function IconBadge({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ${className ?? ''}`}
+    >
+      <Icon className="size-5" />
+    </span>
+  );
+}
+
+const CARD = 'rounded-2xl border border-border bg-card shadow-card';
+
+const KINDS: readonly { icon: LucideIcon; title: string; body: string }[] = [
+  {
+    icon: Car,
+    title: 'Single items',
+    body: 'Cars, gowns, cameras and machines, each with its own plate, serial number, condition and history.',
+  },
+  {
+    icon: Boxes,
+    title: 'Counted stock',
+    body: 'Chairs, tables, tents and tools rented by quantity, with the count that is free on any date.',
+  },
+  {
+    icon: Trophy,
+    title: 'Courts and spaces',
+    body: 'Courts, halls and rooms booked by the hour or half hour, with opening hours and peak prices.',
+  },
+];
+
 export default function LandingPage() {
   return (
     <div className="flex min-h-dvh flex-col">
@@ -262,89 +283,66 @@ export default function LandingPage() {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-6 px-5 sm:px-8">
-          <Link
-            href="/"
-            aria-label="RentFlow home"
-            className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Brand subtitle="Rental management" />
-          </Link>
-          <nav aria-label="Sections" className="hidden flex-1 items-center gap-1 lg:flex">
-            {NAV.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="rounded-lg px-3 py-2 text-sm font-normal text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <ThemeToggle />
-            <AccountLinks />
-          </div>
-        </div>
-      </header>
+      <LandingHeader />
 
       <main id="main" className="flex flex-1 flex-col">
-        <section aria-labelledby="hero-title" className="relative overflow-hidden">
+        {/* Dark in both themes, like the app's navigation column and the business sites. */}
+        <section
+          aria-labelledby="hero-title"
+          className="relative isolate overflow-hidden bg-sidebar text-sidebar-foreground"
+        >
           <div
             aria-hidden="true"
-            className="absolute inset-0 -z-10 bg-linear-to-b from-primary/10 via-background to-background"
+            className="pointer-events-none absolute -right-24 -top-32 -z-10 size-[28rem] rounded-full bg-sidebar-marker/25 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-48 -left-24 -z-10 size-[28rem] rounded-full bg-sidebar-accent/70 blur-3xl"
           />
           <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:py-24">
             <div className="flex flex-col items-start gap-6">
-              <p className="rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-muted-foreground">
+              <p className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-sidebar-muted">
                 One system for every kind of rental
               </p>
               <h1
                 id="hero-title"
                 className="text-4xl font-black tracking-tight text-balance sm:text-5xl lg:text-6xl"
               >
-                Run your rental business from <span className="text-primary">one place</span>
+                Run your rental business from one place
               </h1>
-              <p className="max-w-xl text-lg text-muted-foreground text-pretty">
+              <p className="max-w-xl text-lg text-sidebar-muted text-pretty">
                 RentFlow handles bookings, inventory, pricing, payments, deposits and agreements,
                 and gives your customers a website to book on. It works for cars, gowns, courts,
                 equipment, venues and whatever else you rent out.
               </p>
               <div className="flex flex-wrap items-center gap-3">
-                <Button asChild size="lg">
-                  <Link href="/register">
-                    Create your business account
-                    <ArrowRight aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button asChild size="lg" variant="outline">
-                  <a href="#pricing">See pricing</a>
-                </Button>
+                <HeroActions />
               </div>
-              <p className="text-sm text-muted-foreground">
-                Already use RentFlow?{' '}
-                <Link
-                  href="/login"
-                  className="rounded font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Sign in
-                </Link>
-              </p>
+              <CloudOnly>
+                <p className="text-sm text-sidebar-muted">
+                  Plans for every size of business.{' '}
+                  <a
+                    href="#pricing"
+                    className="rounded font-medium text-sidebar-foreground underline underline-offset-4 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    See pricing
+                  </a>
+                </p>
+              </CloudOnly>
             </div>
 
             <ul
               aria-label="Kinds of rental RentFlow is used for"
               className="grid grid-cols-2 gap-3 sm:gap-4"
             >
-              {RENTALS.map(({ icon: Icon, label, tone }) => (
+              {RENTALS.map(({ icon: Icon, label }) => (
                 <li
                   key={label}
-                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-card"
+                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm"
                 >
                   <span
                     aria-hidden="true"
-                    className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${tone}`}
+                    className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10"
                   >
                     <Icon className="size-5" />
                   </span>
@@ -360,36 +358,11 @@ export default function LandingPage() {
           eyebrow="Who it’s for"
           title="Three ways to rent, one system"
           lead="Different rentals work differently. RentFlow covers all three, so a shop that rents cars, courts and party chairs can run them side by side."
-          className="border-y border-border bg-card"
         >
           <ul className="grid gap-5 md:grid-cols-3">
-            {[
-              {
-                icon: Car,
-                title: 'Single items',
-                body: 'Cars, gowns, cameras and machines, each with its own plate, serial number, condition and history.',
-              },
-              {
-                icon: Boxes,
-                title: 'Counted stock',
-                body: 'Chairs, tables, tents and tools rented by quantity, with the count that is free on any date.',
-              },
-              {
-                icon: Trophy,
-                title: 'Courts and spaces',
-                body: 'Courts, halls and rooms booked by the hour or half hour, with opening hours and peak prices.',
-              },
-            ].map(({ icon: Icon, title, body }) => (
-              <li
-                key={title}
-                className="flex flex-col gap-3 rounded-2xl border border-border bg-background p-6"
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                >
-                  <Icon className="size-5" />
-                </span>
+            {KINDS.map(({ icon, title, body }) => (
+              <li key={title} className={`${CARD} flex flex-col gap-4 p-6`}>
+                <IconBadge icon={icon} />
                 <h3 className="text-lg font-semibold">{title}</h3>
                 <p className="text-sm text-muted-foreground">{body}</p>
               </li>
@@ -402,19 +375,12 @@ export default function LandingPage() {
           eyebrow="Features"
           title="Everything from the first booking to the last refund"
           lead="The whole rental, in one place, with the records to back it up."
+          className="border-y border-border bg-muted/50"
         >
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, body }) => (
-              <li
-                key={title}
-                className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-6 shadow-card"
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                >
-                  <Icon className="size-5" />
-                </span>
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {FEATURES.map(({ icon, title, body }) => (
+              <li key={title} className={`${CARD} flex flex-col gap-3 p-5`}>
+                <IconBadge icon={icon} className="size-10" />
                 <h3 className="font-semibold">{title}</h3>
                 <p className="text-sm text-muted-foreground">{body}</p>
               </li>
@@ -430,34 +396,28 @@ export default function LandingPage() {
         >
           <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
             <ul className="grid gap-4 sm:grid-cols-2">
-              {ASSISTANT.map(({ icon: Icon, title, body, ask }) => (
-                <li
-                  key={title}
-                  className="flex gap-4 rounded-2xl border border-border bg-card p-5 shadow-card"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                  >
-                    <Icon className="size-5" />
-                  </span>
-                  <div className="flex min-w-0 flex-col gap-1.5">
+              {ASSISTANT.map(({ icon, title, body, ask }) => (
+                <li key={title} className={`${CARD} flex gap-4 p-5`}>
+                  <IconBadge icon={icon} className="size-10" />
+                  <div className="flex min-w-0 flex-col gap-2">
                     <h3 className="font-semibold">{title}</h3>
                     <p className="text-sm text-muted-foreground">{body}</p>
                     <p className="text-sm">
                       <span className="sr-only">For example: </span>
-                      <q className="rounded-md bg-muted px-2 py-0.5 text-foreground">{ask}</q>
+                      <q className="inline-block rounded-2xl rounded-bl-sm bg-secondary px-3 py-1.5 text-secondary-foreground">
+                        {ask}
+                      </q>
                     </p>
                   </div>
                 </li>
               ))}
             </ul>
-            <div className="flex h-fit flex-col gap-4 rounded-2xl border border-border bg-card p-6 lg:sticky lg:top-24">
+            <div className={`${CARD} flex h-fit flex-col gap-4 p-6 lg:sticky lg:top-24`}>
               <h3 className="flex items-center gap-2 font-semibold">
                 <Sparkles aria-hidden="true" className="size-5 text-primary" />
                 What you can count on
               </h3>
-              <ul className="flex flex-col gap-2.5 text-sm">
+              <ul className="flex flex-col gap-3 text-sm">
                 {ASSISTANT_PROMISES.map((line) => (
                   <li key={line} className="flex items-start gap-2">
                     <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
@@ -473,12 +433,12 @@ export default function LandingPage() {
           id="how"
           eyebrow="How it works"
           title="Up and running in three steps"
-          className="border-y border-border bg-card"
+          className="border-y border-border bg-muted/50"
         >
-          <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr]">
+          <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
             <ol className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1">
               {STEPS.map((step, index) => (
-                <li key={step.title} className="flex gap-4">
+                <li key={step.title} className={`${CARD} flex gap-4 p-5`}>
                   <span
                     aria-hidden="true"
                     className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
@@ -492,12 +452,12 @@ export default function LandingPage() {
                 </li>
               ))}
             </ol>
-            <div className="flex flex-col gap-4 rounded-2xl border border-border bg-background p-6">
+            <div className={`${CARD} flex h-fit flex-col gap-4 p-6`}>
               <h3 className="flex items-center gap-2 font-semibold">
                 <ShieldCheck aria-hidden="true" className="size-5 text-primary" />
                 Built for a team
               </h3>
-              <ul className="flex flex-col gap-2.5 text-sm">
+              <ul className="flex flex-col gap-3 text-sm">
                 {TRUST.map((line) => (
                   <li key={line} className="flex items-start gap-2">
                     <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
@@ -509,69 +469,39 @@ export default function LandingPage() {
           </div>
         </Section>
 
-        <Section
-          id="pricing"
-          eyebrow="Pricing"
-          title="A plan for the size of your business"
-          lead="Start small and move up when you add staff, branches or bookings."
-        >
-          <Pricing />
-        </Section>
+        <CloudOnly>
+          <Section
+            id="pricing"
+            eyebrow="Pricing"
+            title="A plan for the size of your business"
+            lead="Start small and move up when you add staff, branches or bookings."
+          >
+            <Pricing />
+          </Section>
+        </CloudOnly>
 
-        <section aria-labelledby="cta-title" className="px-5 pb-16 sm:px-8 lg:pb-24">
-          <div className="mx-auto flex w-full max-w-6xl flex-col items-start gap-6 rounded-3xl bg-sidebar p-8 text-sidebar-foreground sm:p-12 lg:flex-row lg:items-center lg:justify-between">
+        <section aria-labelledby="cta-title" className="px-5 pb-16 pt-4 sm:px-8 lg:pb-24">
+          <div className="relative isolate mx-auto flex w-full max-w-6xl flex-col items-start gap-6 overflow-hidden rounded-3xl bg-sidebar p-8 text-sidebar-foreground sm:p-12 lg:flex-row lg:items-center lg:justify-between">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-20 -top-28 -z-10 size-80 rounded-full bg-sidebar-marker/25 blur-3xl"
+            />
             <div className="flex max-w-xl flex-col gap-2">
               <h2 id="cta-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
                 Ready to put your rentals in order?
               </h2>
               <p className="text-sidebar-muted">
-                Create your business account and add your first item today.
+                Add your first item and take your first booking today.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Button
-                asChild
-                size="lg"
-                className="bg-white text-slate-900 hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-sidebar"
-              >
-                <Link href="/register">
-                  Create your account
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="ghost"
-                className="text-sidebar-foreground hover:bg-white/10 focus-visible:ring-white focus-visible:ring-offset-sidebar"
-              >
-                <Link href="/login">Sign in</Link>
-              </Button>
+              <HeroActions />
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p>© {new Date().getFullYear()} RentFlow. Rental management software.</p>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2">
-            {[
-              { href: '/login', label: 'Sign in' },
-              { href: '/register', label: 'Create an account' },
-              { href: '/status', label: 'System status' },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      </footer>
+      <LandingFooter />
     </div>
   );
 }

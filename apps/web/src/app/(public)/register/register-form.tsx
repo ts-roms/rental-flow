@@ -5,7 +5,8 @@ import { AuthErrorCodes } from '@rentflow/types';
 import { Alert, Button, Field, Input, Spinner, cn } from '@rentflow/ui';
 import { registerSchema } from '@rentflow/validation';
 import { useQuery } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
+import { Building2, Check } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { AuthCard } from '@/components/auth-card';
@@ -15,6 +16,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useDeploymentMode } from '@/lib/deployment';
 import { reportFormError } from '@/lib/errors';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -31,7 +33,7 @@ const FIELDS = STEPS.flatMap((step) => step.fields);
 
 function StepList({ current }: { current: number }) {
   return (
-    <ol className="flex items-center gap-2 text-xs" aria-label="Steps">
+    <ol className="flex gap-2 text-xs" aria-label="Steps">
       {STEPS.map((step, index) => {
         const done = index < current;
         const active = index === current;
@@ -39,29 +41,35 @@ function StepList({ current }: { current: number }) {
           <li
             key={step.title}
             aria-current={active ? 'step' : undefined}
-            // On a phone only the current step shows its name; the others keep their number.
-            className={'flex min-w-0 items-center gap-2 ' + (active ? 'flex-1' : 'sm:flex-1')}
+            // On a phone the current step is the widest, so its name fits.
+            className={
+              'flex min-w-0 flex-col gap-1.5 ' + (active ? 'flex-[2] sm:flex-1' : 'flex-1')
+            }
           >
             <span
               aria-hidden="true"
               className={
-                'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium ' +
-                (done || active
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border text-muted-foreground')
+                'h-1.5 rounded-full transition-colors ' +
+                (done || active ? 'bg-primary' : 'bg-border')
               }
-            >
-              {done ? <Check className="size-3.5" /> : index + 1}
-            </span>
+            />
             <span
               className={
-                active
-                  ? 'truncate font-medium'
-                  : 'sr-only truncate text-muted-foreground sm:not-sr-only'
+                'flex items-center gap-1.5 truncate ' +
+                (active ? 'font-semibold text-foreground' : 'text-muted-foreground')
               }
             >
-              {step.title}
-              {done && <span className="sr-only"> (done)</span>}
+              {done ? (
+                <Check aria-hidden="true" className="size-3.5 shrink-0 text-success" />
+              ) : (
+                <span aria-hidden="true" className="tabular-nums">
+                  {index + 1}.
+                </span>
+              )}
+              <span className="truncate">
+                {step.title}
+                {done && <span className="sr-only"> (done)</span>}
+              </span>
             </span>
           </li>
         );
@@ -72,6 +80,7 @@ function StepList({ current }: { current: number }) {
 
 export function RegisterForm() {
   const { setSession } = useAuth();
+  const mode = useDeploymentMode();
   const [step, setStep] = useState(0);
   const {
     register,
@@ -149,9 +158,30 @@ export function RegisterForm() {
     setStep(step + 1);
   };
 
+  // A self-hosted installation serves one business; the API refuses sign-ups there.
+  if (mode === 'onprem') {
+    return (
+      <AuthCard
+        title="Sign-up is not offered here"
+        icon={<Building2 />}
+        description="This RentFlow installation serves a single business. Ask its administrator for an invitation, or sign in if you already have an account."
+        footer={
+          <>
+            Already have an account? <TextLink href="/login">Sign in</TextLink>
+          </>
+        }
+      >
+        <Button asChild className="w-full">
+          <Link href="/login">Go to sign in</Link>
+        </Button>
+      </AuthCard>
+    );
+  }
+
   return (
     <AuthCard
       title="Create your business account"
+      icon={<Building2 />}
       description="Set up RentFlow for your rental business. You will be its owner."
       footer={
         <>
@@ -212,7 +242,7 @@ export function RegisterForm() {
             )}
             {businessTypes.data && (
               // The list scrolls inside its own box and takes the height the window has
-              // left (32.5rem is everything above and below it), so the page itself
+              // left (38rem is everything above and below it), so the page itself
               // stays still. On a very short window it keeps 11rem and the page scrolls.
               // The padding keeps focus rings visible.
               <div
@@ -220,7 +250,7 @@ export function RegisterForm() {
                 aria-required="true"
                 aria-label="Business types"
                 tabIndex={0}
-                className="-mx-1 grid max-h-[max(11rem,calc(100dvh-32.5rem))] gap-2 scrollbar-visible overscroll-contain rounded-lg p-1 pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-2"
+                className="-mx-1 grid max-h-[max(11rem,calc(100dvh-38rem))] gap-2 scrollbar-visible overscroll-contain rounded-lg p-1 pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-2"
               >
                 {businessTypes.data.map((type) => {
                   const selected = chosen.includes(type.key);
