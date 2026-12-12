@@ -4,7 +4,12 @@ RentFlow on a customer's own server: one business, one server, everything in Doc
 
 Files: `infrastructure/onprem/` (compose file, proxy configuration, env template, scripts). The scripts reuse `infrastructure/scripts/backup.sh` and `restore.sh`, `infrastructure/docker/postgres/init-roles.sh` and `infrastructure/deployment/storage-init.mjs`.
 
-**What was verified, and how.** On 2026-12-11 the package was run on a development machine (Windows 11, Docker Desktop 29.9, scripts under Git Bash) with throwaway secrets, the name `rentflow.localhost`, ports 18080/18443 and `TLS_MODE=internal`. In that run: the images were built, `install.sh` created the business, the owner and the administrator and installed a licence; every service reported healthy; through the proxy over HTTPS the application answered, sign-up and the plan and invoice routes answered 404, the administrator read the licence, and the owner uploaded and downloaded a file; `backup.sh`, `restore.sh` (onto emptied volumes, files and certificate authority included) and `upgrade.sh` (to a re-tagged copy of the same images) completed. **Not verified:** a Linux server, `TLS_MODE=files` and `acme`, `build-bundle.sh` and an installation from the package it makes, encrypted backups, an upgrade that carries a real migration, and the on-premises screens in a browser (they were served, not looked at: the test browser does not trust the private certificate).
+**What was verified, and how.** The package was run on a development machine (Windows 11, Docker Desktop 29.9, scripts under Git Bash) with throwaway secrets, the name `rentflow.localhost` and ports 18080/18443, in two runs.
+
+- _2026-12-11, `TLS_MODE=internal`, images built from the working tree:_ `install.sh` created the business, the owner and the administrator and installed a licence; every service reported healthy; through the proxy over HTTPS the application answered, sign-up and the plan and invoice routes answered 404, the administrator read the licence, and the owner uploaded and downloaded a file; `backup.sh`, `restore.sh` (onto emptied volumes, files and certificate authority included) and `upgrade.sh` (to a re-tagged copy of the same images) completed.
+- _2026-12-12, `TLS_MODE=files`, from packages made by `build-bundle.sh`:_ two packages were built (the earlier and the current version) with a throwaway signing key, and their checksums verified. An installation from the first one came up healthy and accepted a licence signed with that key, so a key built into the images works; the proxy served exactly the supplied certificate and its HTTP redirect kept the non-standard port. `backup.sh --passphrase-file` encrypted the database dump and the file and proxy archives; after the volumes were emptied, `restore.sh` with the passphrase brought back the database, the file store and the data, and with a wrong passphrase it stopped with a non-zero status and left the database empty, so the right one then worked. `upgrade.sh` then moved the installation to the second package, applying a real migration (19 to 20 migrations), and the data survived.
+
+**Not verified:** a Linux server, `TLS_MODE=acme`, and the on-premises screens in a browser (they were served, not looked at: the test browser does not trust a private or self-signed certificate). The signing key used was a throwaway; no production key exists yet (see `packages/licensing/src/keys.ts`), and `build-bundle.sh` refuses to build without one.
 
 ## What changes in on-premises mode
 
@@ -105,6 +110,8 @@ Plain HTTP is redirected to `APP_URL`.
 The backup does not contain `.env`. Keep a copy of it with the server's own backup; without it a restore still works with a newly generated `.env` (everyone signs in again). A backup kept only on the server does not survive the server. The licence is in the database and therefore in the backup.
 
 Going back after an upgrade means restoring the backup `upgrade.sh` took and setting the old version; migrations only go forward.
+
+The backup `upgrade.sh` takes is encrypted only when `BACKUP_PASSPHRASE_FILE` is set in its environment. `--passphrase-file` encrypts the dump and the archives; the `.manifest` (row counts, no row data) and `.roles.sql` (no passwords) beside the dump stay readable.
 
 A second installation on the same server needs its own directory, its own `.env` with other ports, and `RENTFLOW_PROJECT=<name>` in the environment of every script.
 
