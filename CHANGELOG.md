@@ -4,6 +4,10 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added — Houses and rooms business type (2026-12-12)
+
+- A new business type and category template, **Houses and rooms** (houses, apartments, rooms and bed spaces rented by the night or month). Each house or room is one unit with its own calendar; the template records property type, bedrooms, bathrooms, how many it sleeps, furnishing and amenities on the listing, unit or room number, address and floor area on the unit, and occupants on the booking, with an inspection at hand-over and return and a valid ID required. It appears on sign-up step 2 and under Add from template. The landing page's list of rentals names it.
+
 ### Changed — Main categories are limited by plan, with extra categories as an add-on (2026-12-12)
 
 - **Every main category counts.** The plan's category limit (Starter 1, Basic 2, Professional 5, Enterprise none) now covers every active main category, whether it came from a template or was created blank. Before, only template categories counted and a blank one went round the limit. Subcategories and archived categories are not counted. The API checks the limit when a main category is created, restored from the archive, or made out of a subcategory.

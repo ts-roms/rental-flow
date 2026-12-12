@@ -94,7 +94,15 @@ describe('Catalogue and inventory', () => {
         key: string;
       }[];
       expect(templates.map((template) => template.key)).toEqual(
-        expect.arrayContaining(['dress', 'car', 'sports-court', 'equipment', 'venue', 'furniture']),
+        expect.arrayContaining([
+          'dress',
+          'car',
+          'sports-court',
+          'equipment',
+          'venue',
+          'property',
+          'furniture',
+        ]),
       );
 
       const created = await owner.post('/categories/from-template', { templateKey: 'car' });
@@ -108,6 +116,21 @@ describe('Catalogue and inventory', () => {
         'Automatic',
         'Manual',
       ]);
+
+      // Houses and rooms: each one a unit of its own, inspected at move-in and move-out.
+      const made = await owner.post('/categories/from-template', { templateKey: 'property' });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+      const property: CategoryDetail = made.body.data;
+      expect(property).toMatchObject({ name: 'Houses and rooms', inventoryModel: 'SERIALIZED' });
+      expect(property.settings.inspectionRequired).toBe(true);
+      expect(property.attributes.find((a) => a.key === 'property_type')).toMatchObject({
+        scope: 'PRODUCT',
+        isRequired: true,
+        dataType: 'SELECT',
+      });
+      expect(property.attributes.find((a) => a.key === 'property_type')!.options).toContain('Room');
+      expect(property.attributes.find((a) => a.key === 'unit_or_room_number')!.scope).toBe('ASSET');
+      expect(property.attributes.find((a) => a.key === 'occupants')!.scope).toBe('BOOKING');
 
       // Adding it twice gives a second, independent category with its own slug.
       const again: CategoryDetail = (
