@@ -4,6 +4,11 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed - Recorded voice questions are a plan feature (2026-12-13)
+
+- **New plan feature `voice_transcription`** ("Recorded voice questions"). `VOICE_PROVIDER=whisper` now only applies to businesses whose plan includes it; others keep the free browser microphone, and `POST /ai/transcribe` refuses them with `FEATURE_NOT_IN_PLAN`. It also needs the assistant (`ai_assistant`).
+- **Professional and Enterprise include it.** A migration adds it to those two plans in existing databases; Starter and Basic can be given it in the plan editor. Existing on-premises licences do not list it, so recordings stay off there until a new licence is issued.
+
 ### Added - Morning brief (2026-12-12)
 
 - **"Brief me on today"** on the assistant's welcome screen (page and floating assistant), and by asking "brief me", "start my day" or "what's on today". The assistant lays the day out in the order it needs doing: what is overdue, what is due back, bookings starting and waiting for confirmation, work orders past their finish, what was collected and what is still owed. It greets by the business's own time of day and reads the brief aloud where the browser can speak.

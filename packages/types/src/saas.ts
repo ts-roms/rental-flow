@@ -19,6 +19,7 @@ export const FEATURES = {
   custom_roles: 'Custom roles',
   audit_log: 'Audit log',
   ai_assistant: 'AI assistant',
+  voice_transcription: 'Recorded voice questions',
   advanced_reports: 'Advanced reports',
   api_access: 'API access',
   custom_domain: 'Custom domain',

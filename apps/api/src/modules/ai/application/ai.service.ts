@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   AI_MESSAGE_MAX_LENGTH,
   AiErrorCodes,
+  SaasErrorCodes,
   type AiChatReply,
   type AiStatus,
 } from '@rentflow/types';
@@ -37,6 +38,23 @@ export class AiService {
     }
   }
 
+  /**
+   * Recorded questions need the assistant as well as the voice feature. The
+   * route's own check covers the voice feature, so this one adds the assistant.
+   */
+  ensureVoiceAllowed(principal: Principal): void {
+    this.ensureEnabled();
+    if (!principal.features.has('ai_assistant')) {
+      throw new AppException(
+        403,
+        SaasErrorCodes.FEATURE_NOT_IN_PLAN,
+        this.env.DEPLOYMENT_MODE === 'onprem'
+          ? 'This feature is not included in your licence.'
+          : 'This feature is not included in your plan.',
+      );
+    }
+  }
+
   status(principal: Principal): AiStatus {
     const provider = this.providers.current();
     return {
@@ -46,7 +64,11 @@ export class AiService {
       examples: this.env.AI_ENABLED
         ? examplesFor((permission) => principal.permissions.has(permission))
         : [],
-      voice: this.env.VOICE_PROVIDER,
+      // Recordings go to an outside service, so they are a plan feature of their own.
+      voice:
+        this.env.VOICE_PROVIDER === 'whisper' && principal.features.has('voice_transcription')
+          ? 'whisper'
+          : 'browser',
     };
   }
 

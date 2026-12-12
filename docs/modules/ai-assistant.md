@@ -130,7 +130,7 @@ A microphone button sits beside the question box. A spoken question goes through
 `VOICE_PROVIDER` decides how speech becomes text:
 
 - `browser` (default): the browser's own speech recognition. Free; nothing reaches this server. Chrome and Edge send the audio to the browser vendor's service. Not available in Firefox.
-- `whisper`: the browser records up to 20 seconds, the API sends it to an OpenAI-compatible speech-to-text service (`POST /ai/transcribe`) and returns the text. Better for Filipino and mixed English. Needs `VOICE_TRANSCRIBE_API_KEY`. Set `VOICE_TRANSCRIBE_URL` and `VOICE_TRANSCRIBE_MODEL` to use another compatible service.
+- `whisper`: the browser records up to 20 seconds, the API sends it to an OpenAI-compatible speech-to-text service (`POST /ai/transcribe`) and returns the text. Better for Filipino and mixed English. Needs `VOICE_TRANSCRIBE_API_KEY`. It is also a plan feature (`voice_transcription`, included in Professional and Enterprise): a business without it keeps the browser microphone, `GET /ai/status` reports `voice: 'browser'` for it, and `POST /ai/transcribe` returns `FEATURE_NOT_IN_PLAN`. Set `VOICE_TRANSCRIBE_URL` and `VOICE_TRANSCRIBE_MODEL` to use another compatible service.
 
 Audio is personal data under the Data Privacy Act. The API holds a recording in memory for the one request and never stores or logs it or the words; tell customers which service processes it before switching `whisper` on. Voice only reads: a proposed change would have to be confirmed on screen (`requiresConfirmation` in `@rentflow/voice-core`), and nothing proposes one yet.
 
