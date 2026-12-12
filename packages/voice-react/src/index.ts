@@ -1,4 +1,11 @@
+export { baseMimeType, bytesToBase64, pickRecordingType } from './audio-recorder';
 export { recognitionErrorMessage } from './speech-api';
+export {
+  useAudioRecorder,
+  type AudioRecorderState,
+  type Recording,
+  type UseAudioRecorderOptions,
+} from './use-audio-recorder';
 export {
   useSpeechRecognition,
   type SpeechRecognitionState,

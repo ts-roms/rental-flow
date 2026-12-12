@@ -4,6 +4,12 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added - Whisper speech option for voice questions (2026-12-12)
+
+- **`VOICE_PROVIDER=whisper`** sends the recorded question to the API, which has an OpenAI-compatible speech-to-text service turn it into text (`POST /ai/transcribe`). It reads Filipino and mixed English better than the browser. The default stays `browser`: free, nothing sent to the server. Settings: `VOICE_TRANSCRIBE_API_KEY` (required with whisper, keep it in a secret manager), `VOICE_TRANSCRIBE_URL`, `VOICE_TRANSCRIBE_MODEL`, `VOICE_TRANSCRIBE_LANGUAGE`.
+- **Nothing is kept.** The recording is held in memory for the one request: not stored, not logged, and the provider's error text is never passed on. Recordings stop after 20 seconds, the route is limited to 20 a minute per person, and it needs the same plan feature and `ai.use` permission as the assistant.
+- The web app uses the server option automatically when the API reports it is on and the browser can record, and the browser's own speech otherwise.
+
 ### Added - Voice questions for the assistant (2026-12-12)
 
 - **Ask by voice.** A microphone button beside the question box (assistant page and the floating assistant) listens, shows what it hears, asks the question and reads the answer aloud. It uses the browser's own speech, so it is free; it is hidden in browsers without it, such as Firefox.
@@ -16,6 +22,7 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 - **The assistant from any page.** A round button at the bottom right opens a chat over the page, for people whose plan and role include the assistant. The conversation stays open from page to page; the expand button opens it on the full page; Escape closes it. It is not shown on the assistant's own page.
 - **No breadcrumbs.** Page headings no longer show a "Dashboard ›" trail. A page below another, such as one booking below Bookings, has a "← Bookings" link back instead.
 - **New booking redesigned** as four numbered steps (Customer, Where and when, Items, Options), each marked once filled in. Discount, note, repeat and how to book share one Options card. The summary says who, where and when above the price.
+- **Pricing** tabs show an icon and how many rules, add-ons, and discount codes there are. Each rule has an icon for its kind and its price change as a chip, amber when it adds and green when it takes off; add-ons show whether they are a fee or an optional extra; discount codes look like a ticket and show how much of their use limit is gone. The quote stays in view beside the form, and Edit and Delete are quieter buttons with icons here, on Rental rules, and on calendar blocks.
 - **Settings** has a menu of its sections (Appearance, Business profile, Regional, Tax, Business hours, Policies, Payments, Holidays) that stays beside the cards on wide screens and scrolls sideways above them on narrow ones, marking the section in view. Each card's header carries the section's icon.
 - **Billing** leads with the current plan's name, price, and renewal or trial end date in a highlighted band. Usage shows an icon for each limit with the amount used in bold, the plan cards show the price for the chosen billing interval in large type with a tick beside each limit and feature, and your current plan is outlined. A self-hosted installation's licence page shows the same usage.
 - **Team** opens with figures for members, active and suspended members, and invitations waiting. Each member shows their initials (filled for you) with their email under their name as a link, their branch access with a pin, and actions with icons; suspended members are dimmed. Inviting a person sits in its own card beside the invitations, each of which has a mail tile coloured by its status and its role as a chip.

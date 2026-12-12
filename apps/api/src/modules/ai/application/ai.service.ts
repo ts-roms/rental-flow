@@ -46,6 +46,7 @@ export class AiService {
       examples: this.env.AI_ENABLED
         ? examplesFor((permission) => principal.permissions.has(permission))
         : [],
+      voice: this.env.VOICE_PROVIDER,
     };
   }
 

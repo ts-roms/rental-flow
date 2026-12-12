@@ -17,6 +17,20 @@ export const aiChatSchema = z.object({
 });
 export type AiChatInput = z.infer<typeof aiChatSchema>;
 
+/** About 20 seconds of speech is far below this; it only stops a runaway upload. */
+export const AI_AUDIO_MAX_BASE64_LENGTH = 400_000;
+
+export const aiTranscribeSchema = z.object({
+  /** The recording, base64 encoded. */
+  audio: z
+    .string()
+    .min(100, 'Nothing was recorded')
+    .max(AI_AUDIO_MAX_BASE64_LENGTH, 'The recording is too long')
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'The recording is not valid'),
+  mimeType: z.enum(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/wav']),
+});
+export type AiTranscribeInput = z.infer<typeof aiTranscribeSchema>;
+
 export const aiFeedbackSchema = z.object({
   rating: z.enum(['HELPFUL', 'NOT_HELPFUL']),
   comment: z.string().trim().max(500).default(''),

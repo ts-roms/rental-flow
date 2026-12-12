@@ -1,9 +1,9 @@
 'use client';
 
-import type { AiStatus } from '@rentflow/types';
+import { AI_VOICE_MAX_SECONDS, type AiStatus } from '@rentflow/types';
 import { Alert, Button, cn } from '@rentflow/ui';
 import { aiChatSchema } from '@rentflow/validation';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
   Clock,
@@ -16,6 +16,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { api } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 import { useSession } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
 import { AssistantAvatar } from './assistant-avatar';
@@ -23,7 +24,12 @@ import { Composer } from './composer';
 import { assistantErrorMessage } from './errors';
 import { AnswerBubble, AnswerWaiting, QuestionBubble } from './message';
 import { useAsk } from './use-ask';
-import { useSpeechRecognition, useSpeechSynthesis } from '@rentflow/voice-react';
+import {
+  useAudioRecorder,
+  useSpeechRecognition,
+  useSpeechSynthesis,
+  type Recording,
+} from '@rentflow/voice-react';
 
 export const CHAT_LIMIT = 'You can ask up to 30 questions a minute.';
 
@@ -114,6 +120,20 @@ export function ChatThread({
 
   const synthesis = useSpeechSynthesis();
   const recognition = useSpeechRecognition({ onFinal: (heard) => ask(heard, 'voice') });
+  // When the server is set up to transcribe recordings, it hears better than the browser does.
+  const transcribe = useMutation({
+    mutationFn: (recording: Recording) =>
+      api.ai.transcribe({ audio: recording.audio, mimeType: recording.mimeType }),
+    onSuccess: ({ text }) => {
+      if (text) ask(text, 'voice');
+      else setInvalid('Nothing was heard. Try again.');
+    },
+  });
+  const recorder = useAudioRecorder({
+    maxSeconds: AI_VOICE_MAX_SECONDS,
+    onRecorded: (recording) => transcribe.mutate(recording),
+  });
+  const serverVoice = status.voice === 'whisper' && recorder.supported;
 
   function ask(text: string, source: 'typed' | 'voice' = 'typed') {
     if (chat.isPending) return;
@@ -260,18 +280,32 @@ export function ChatThread({
         inputRef={inputRef}
         compact={compact}
         voice={
-          recognition.supported
+          serverVoice
             ? {
-                listening: recognition.listening,
-                interim: recognition.interim,
-                error: recognition.error,
+                listening: recorder.recording,
+                interim: '',
+                busy: transcribe.isPending,
+                error:
+                  recorder.error ?? (transcribe.isError ? errorMessage(transcribe.error) : null),
                 onToggle: () => {
                   synthesis.cancel();
-                  if (recognition.listening) recognition.stop();
-                  else recognition.start();
+                  transcribe.reset();
+                  if (recorder.recording) recorder.stop();
+                  else recorder.start();
                 },
               }
-            : undefined
+            : recognition.supported
+              ? {
+                  listening: recognition.listening,
+                  interim: recognition.interim,
+                  error: recognition.error,
+                  onToggle: () => {
+                    synthesis.cancel();
+                    if (recognition.listening) recognition.stop();
+                    else recognition.start();
+                  },
+                }
+              : undefined
         }
       />
     </div>
