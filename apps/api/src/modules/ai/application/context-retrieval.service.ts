@@ -41,7 +41,13 @@ export interface BookingFound {
 export type AiContext =
   | { kind: 'greeting' | 'unknown' }
   | { kind: 'how_to'; topic: string | null }
-  | { kind: 'summary'; dashboard: DashboardMetrics }
+  | {
+      kind: 'summary';
+      dashboard: DashboardMetrics;
+      /** Asked for as a brief: laid out by what needs doing, to be read aloud. */
+      brief?: boolean;
+      partOfDay?: 'morning' | 'afternoon' | 'evening';
+    }
   | { kind: 'overdue'; rows: OverdueRentalRow[] }
   | { kind: 'booking_status'; reference: string | null; booking: BookingFound | null }
   | {
@@ -160,7 +166,12 @@ export class ContextRetrievalService {
       case 'how_to':
         return { kind: 'how_to', topic: detection.topic };
       case 'summary':
-        return { kind: 'summary', dashboard: await this.reports.dashboard(principal, now) };
+        return {
+          kind: 'summary',
+          dashboard: await this.reports.dashboard(principal, now),
+          brief: detection.topic === 'brief',
+          partOfDay: partOfDay(now, place.timezone),
+        };
       case 'overdue':
         return {
           kind: 'overdue',
@@ -361,4 +372,14 @@ export class ContextRetrievalService {
       };
     });
   }
+}
+
+/** Morning until noon, afternoon until six, then evening, by the business's own clock. */
+export function partOfDay(now: Date, timezone: string): 'morning' | 'afternoon' | 'evening' {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: timezone })
+      .formatToParts(now)
+      .find((part) => part.type === 'hour')?.value ?? 0,
+  );
+  return hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
 }
