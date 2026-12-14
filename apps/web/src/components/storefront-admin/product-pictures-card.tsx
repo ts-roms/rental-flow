@@ -24,6 +24,7 @@ import { ArrowLeft, ArrowRight, ImagePlus, Images } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
+import { CardIconTile } from '@/components/icon-card-header';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { UploadError } from '@/components/documents/use-upload';
@@ -191,9 +192,10 @@ export function ProductPicturesCard({
 
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Pictures</CardTitle>
+      <CardHeader className="flex-row flex-wrap items-start gap-3 space-y-0">
+        <CardIconTile icon={Images} />
+        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+          <CardTitle className="text-base leading-tight">Pictures</CardTitle>
           <CardDescription>
             Shown to customers on the public site. The first picture is the one on product cards. Up
             to {STORE_IMAGES_PER_PRODUCT} pictures; {STORE_IMAGE_RULE}

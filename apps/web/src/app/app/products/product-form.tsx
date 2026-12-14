@@ -146,7 +146,7 @@ export function ProductForm({ product, readOnly = false, embedded }: ProductForm
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form onSubmit={onSubmit} noValidate className="@container">
       <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
         {errors.root?.message && <Alert variant="danger">{errors.root.message}</Alert>}
         {categories.isError && (
@@ -194,7 +194,7 @@ export function ProductForm({ product, readOnly = false, embedded }: ProductForm
             )}
           </Field>
         </div>
-        <div className="grid items-start gap-4 sm:grid-cols-3">
+        <div className="grid items-start gap-4 @md:grid-cols-2 @3xl:grid-cols-3">
           <Field
             label="SKU"
             hint="Optional. Unique across products and variants."

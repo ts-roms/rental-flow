@@ -1,28 +1,27 @@
 'use client';
 
-import { INVENTORY_MODEL_LABELS, type ProductDetail, type ProductStatus } from '@rentflow/types';
 import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Spinner,
-  useToast,
-} from '@rentflow/ui';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+  INVENTORY_MODEL_LABELS,
+  RATE_UNIT_LABELS,
+  type ProductDetail,
+  type ProductStatus,
+} from '@rentflow/types';
+import { Button, Card, CardContent, Spinner, cn, useToast } from '@rentflow/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Boxes, FileText, Layers, ShieldCheck, Tag, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import { PRODUCT_STATUS, StatusBadge } from '@/components/catalog/labels';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
 import { ProductPicturesCard } from '@/components/storefront-admin/product-pictures-card';
 import { api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useAuth, useSession } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
+import { formatMoney } from '@/lib/format';
 import { useProduct } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { ProductForm } from '../product-form';
@@ -56,6 +55,126 @@ const STATUS_ACTIONS: Record<ProductStatus, readonly StatusAction[]> = {
   ],
   ARCHIVED: [{ to: 'DRAFT', label: 'Restore', done: 'Product restored as a draft' }],
 };
+
+/** One fact about the product at the top of its page. */
+function Fact({
+  icon: Icon,
+  label,
+  tone = 'primary',
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  tone?: 'primary' | 'warning';
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex items-start gap-3 rounded-xl border bg-card p-4',
+        tone === 'warning' ? 'border-warning/40 bg-warning/5' : 'border-border',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'inline-flex size-10 shrink-0 items-center justify-center rounded-lg',
+          tone === 'warning' ? 'bg-warning/15 text-warning' : 'bg-primary/10 text-primary',
+        )}
+      >
+        <Icon className="size-5" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** What the product has, what it costs, and what it is worth, read before the details. */
+function Facts({ product }: { product: ProductDetail }) {
+  const { can } = useAuth();
+  const currency = useSession().tenant?.currency ?? '';
+  const seesPrices = can('pricing.read');
+  const rates = useQuery({
+    queryKey: queryKeys.pricing.rates(product.id),
+    queryFn: ({ signal }) => api.pricing.rates(product.id, { signal }),
+    enabled: seesPrices,
+  });
+  const { available, total } = product.stock;
+  // The rates for every branch and variant: what most customers pay.
+  const general = (rates.data ?? []).filter((rate) => !rate.branch && !rate.variant);
+  const priced = rates.data ? rates.data.length > 0 : undefined;
+
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Fact
+        icon={Boxes}
+        label="Ready to rent"
+        tone={total > 0 && available === 0 ? 'warning' : 'primary'}
+      >
+        <span className="text-lg font-semibold tabular-nums">
+          {available.toLocaleString()}{' '}
+          <span className="text-sm font-normal text-muted-foreground">
+            of {total.toLocaleString()}
+          </span>
+        </span>
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+          <div
+            className="h-full rounded-full bg-success"
+            style={{ width: `${total === 0 ? 0 : (available / total) * 100}%` }}
+          />
+        </div>
+      </Fact>
+      {seesPrices && (
+        <Fact icon={Tag} label="Rates" tone={priced === false ? 'warning' : 'primary'}>
+          {rates.data ? (
+            priced ? (
+              <span className="flex flex-col text-sm">
+                {(general.length > 0 ? general : rates.data).slice(0, 3).map((rate) => (
+                  <span key={rate.id}>
+                    <span className="font-semibold tabular-nums">
+                      {formatMoney(rate.amount, currency)}
+                    </span>{' '}
+                    <span className="text-muted-foreground">per {RATE_UNIT_LABELS[rate.unit]}</span>
+                  </span>
+                ))}
+                {general.length === 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    For some branches or variants only
+                  </span>
+                )}
+              </span>
+            ) : (
+              <span className="text-sm">
+                <span className="font-semibold">No rate yet.</span>{' '}
+                <span className="text-muted-foreground">It cannot be booked until it has one.</span>
+              </span>
+            )
+          ) : (
+            <span className="text-lg font-semibold">…</span>
+          )}
+        </Fact>
+      )}
+      <Fact icon={ShieldCheck} label="Replacement value">
+        <span className="text-lg font-semibold tabular-nums">
+          {product.replacementValue ? formatMoney(product.replacementValue, currency) : 'Not set'}
+        </span>
+      </Fact>
+      <Fact icon={Layers} label="Variants and linked products">
+        <span className="text-lg font-semibold tabular-nums">
+          {product.variants.length.toLocaleString()}{' '}
+          <span className="text-sm font-normal text-muted-foreground">
+            {product.variants.length === 1 ? 'variant' : 'variants'} ·
+          </span>{' '}
+          {product.links.length.toLocaleString()}{' '}
+          <span className="text-sm font-normal text-muted-foreground">linked</span>
+        </span>
+      </Fact>
+    </div>
+  );
+}
 
 function ProductView({ product }: { product: ProductDetail }) {
   const { can } = useAuth();
@@ -114,32 +233,40 @@ function ProductView({ product }: { product: ProductDetail }) {
         }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Details</CardTitle>
-          {product.sku && (
-            <CardDescription>
-              SKU <code>{product.sku}</code>
-            </CardDescription>
-          )}
-        </CardHeader>
-        <CardContent>
-          <ProductForm product={product} readOnly={!canManage} />
-        </CardContent>
-      </Card>
+      <Facts product={product} />
 
-      <ProductPicturesCard product={product} canManage={canManage} />
-      <StockCard product={product} />
-      {product.inventoryModel !== 'RESOURCE' && (
-        <VariantsCard product={product} canManage={canManage} />
-      )}
-      <LinksCard product={product} canManage={canManage} />
-      {can('pricing.read') && (
-        <>
-          <RatesCard product={product} />
-          <RentalRulesCard product={product} />
-        </>
-      )}
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <IconCardHeader
+              icon={FileText}
+              title="Details"
+              description={
+                product.sku ? (
+                  <>
+                    SKU <code>{product.sku}</code>
+                  </>
+                ) : (
+                  'What the product is, and how it is tracked.'
+                )
+              }
+            />
+            <CardContent>
+              <ProductForm product={product} readOnly={!canManage} />
+            </CardContent>
+          </Card>
+          <StockCard product={product} />
+          {can('pricing.read') && <RatesCard product={product} />}
+          {product.inventoryModel !== 'RESOURCE' && (
+            <VariantsCard product={product} canManage={canManage} />
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <ProductPicturesCard product={product} canManage={canManage} />
+          <LinksCard product={product} canManage={canManage} />
+          {can('pricing.read') && <RentalRulesCard product={product} />}
+        </div>
+      </div>
 
       <ConfirmAction
         target={deleting}
