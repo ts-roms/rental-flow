@@ -19,6 +19,7 @@ import { PagedList } from '@/components/list/paged-list';
 import { useUrlView } from '@/components/list/use-url-view';
 import {
   AUDIENCE_LABELS,
+  CHANNEL_ICONS,
   CHANNEL_LABELS,
   CHANNEL_ORDER,
   DELIVERY_STATUS_LABELS,
@@ -27,7 +28,8 @@ import {
 } from '@/components/notifications/labels';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatDateTime } from '@/lib/format';
+import { formatTime } from '@/components/bookings/time';
+import { formatDate } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
 import { parseChoice, parseId, parsePage } from '@/lib/url-state';
 import { DeliveryDialog } from './delivery-dialog';
@@ -67,7 +69,12 @@ function DeliveriesTable({
             onClick={() => onOpen(delivery)}
           >
             <TableCell className="whitespace-nowrap">
-              {formatDateTime(delivery.createdAt, timezone)}
+              <span className="flex flex-col">
+                <span>{formatDate(delivery.createdAt, timezone)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {formatTime(delivery.createdAt, timezone)}
+                </span>
+              </span>
             </TableCell>
             <TableCell>
               <span className="flex flex-col">
@@ -87,7 +94,15 @@ function DeliveriesTable({
                 )}
               </span>
             </TableCell>
-            <TableCell className="whitespace-nowrap">{CHANNEL_LABELS[delivery.channel]}</TableCell>
+            <TableCell className="whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5">
+                {(() => {
+                  const Icon = CHANNEL_ICONS[delivery.channel];
+                  return <Icon aria-hidden="true" className="size-4 text-muted-foreground" />;
+                })()}
+                {CHANNEL_LABELS[delivery.channel]}
+              </span>
+            </TableCell>
             <TableCell>
               <DeliveryStatusBadge status={delivery.status} />
             </TableCell>

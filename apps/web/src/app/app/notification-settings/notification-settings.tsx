@@ -2,6 +2,7 @@
 
 import { Alert, Card } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
+import { History, PenLine, ToggleRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { useUrlView } from '@/components/list/use-url-view';
@@ -24,6 +25,7 @@ const TAB_LABELS: Record<Tab, string> = {
   wording: 'Wording',
   sent: 'Sent messages',
 };
+const TAB_ICONS = { events: ToggleRight, wording: PenLine, sent: History };
 
 function SettingsView() {
   const { can } = useAuth();
@@ -80,6 +82,7 @@ function SettingsView() {
         label="Notification settings"
         tabs={TABS}
         labels={TAB_LABELS}
+        icons={TAB_ICONS}
         current={tab}
         onChange={(value) => show({ tab: value === 'events' ? undefined : value })}
       />
