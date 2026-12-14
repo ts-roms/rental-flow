@@ -6,10 +6,14 @@ import type {
 } from 'react';
 import { cn } from '../lib/cn';
 
-/** A table that scrolls sideways inside its own box on narrow screens. */
+/**
+ * A table that scrolls sideways inside its own box on narrow screens. The box
+ * is positioned so text hidden for screen readers, which is placed absolutely,
+ * stays inside it instead of widening the page.
+ */
 export function Table({ className, ...props }: TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="relative w-full overflow-x-auto">
       <table className={cn('w-full caption-bottom text-left text-sm', className)} {...props} />
     </div>
   );

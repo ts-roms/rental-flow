@@ -17,6 +17,10 @@ export function formatDate(iso: string, timeZone: string | undefined): string {
   return format(iso, timeZone, { dateStyle: 'medium' });
 }
 
+export function formatTime(iso: string, timeZone: string | undefined): string {
+  return format(iso, timeZone, { timeStyle: 'short' });
+}
+
 export function formatDateTime(iso: string, timeZone: string | undefined): string {
   return format(iso, timeZone, { dateStyle: 'medium', timeStyle: 'short' });
 }
