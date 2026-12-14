@@ -1,7 +1,8 @@
 'use client';
 
-import { Alert, Card, tabClasses, tabListClasses } from '@rentflow/ui';
+import { Alert, Card, cn, tabClasses, tabListClasses } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
+import { Globe, Image, Power, Type, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { useUrlView } from '@/components/list/use-url-view';
@@ -24,6 +25,12 @@ const TAB_LABELS: Record<Tab, string> = {
   wording: 'Wording and booking',
   pictures: 'Logo and banner',
   domains: 'Domains',
+};
+const TAB_ICONS: Record<Tab, LucideIcon> = {
+  status: Power,
+  wording: Type,
+  pictures: Image,
+  domains: Globe,
 };
 
 function StorefrontView() {
@@ -77,8 +84,12 @@ function StorefrontView() {
             role="tab"
             aria-selected={tab === value}
             onClick={() => show({ tab: value === 'status' ? undefined : value })}
-            className={tabClasses(tab === value)}
+            className={cn(tabClasses(tab === value), 'inline-flex items-center gap-1.5')}
           >
+            {(() => {
+              const Icon = TAB_ICONS[value];
+              return <Icon aria-hidden="true" className="size-4 shrink-0" />;
+            })()}
             {TAB_LABELS[value]}
           </button>
         ))}

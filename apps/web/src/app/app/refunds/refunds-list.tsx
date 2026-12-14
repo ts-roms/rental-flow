@@ -21,7 +21,16 @@ import {
   cn,
 } from '@rentflow/ui';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
-import { Receipt, ShieldCheck, Undo2 } from 'lucide-react';
+import {
+  CircleCheck,
+  CircleX,
+  Clock,
+  ListChecks,
+  Receipt,
+  ShieldCheck,
+  Undo2,
+  type LucideIcon,
+} from 'lucide-react';
 import { useId } from 'react';
 import { initialsOf } from '@/components/avatar';
 import { useBranchFilterOptions } from '@/components/inventory/use-active-branches';
@@ -34,16 +43,31 @@ import { RequirePermission } from '@/components/require-permission';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth, useTimezone } from '@/lib/auth';
-import { formatDateTime, formatMoney } from '@/lib/format';
+import { formatTime } from '@/components/bookings/time';
+import { formatDate, formatMoney } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
 import { parseChoice, parseId, parsePage } from '@/lib/url-state';
 
 const PAGE_SIZE = 20;
 const STATUSES: readonly RefundStatus[] = ['PENDING', 'SUCCEEDED', 'FAILED'];
 
-const STATUS_TABS: readonly { value: RefundStatus | undefined; label: string }[] = [
-  { value: undefined, label: 'All' },
-  ...STATUSES.map((status) => ({ value: status, label: REFUND_STATUS_LABELS[status] })),
+const STATUS_ICONS: Record<RefundStatus, LucideIcon> = {
+  PENDING: Clock,
+  SUCCEEDED: CircleCheck,
+  FAILED: CircleX,
+};
+
+const STATUS_TABS: readonly {
+  value: RefundStatus | undefined;
+  label: string;
+  icon: LucideIcon;
+}[] = [
+  { value: undefined, label: 'All', icon: ListChecks },
+  ...STATUSES.map((status) => ({
+    value: status,
+    label: REFUND_STATUS_LABELS[status],
+    icon: STATUS_ICONS[status],
+  })),
 ];
 
 function RefundsTable({ refunds, stale }: { refunds: RefundInfo[]; stale: boolean }) {
@@ -68,10 +92,14 @@ function RefundsTable({ refunds, stale }: { refunds: RefundInfo[]; stale: boolea
         {refunds.map((refund) => {
           const deposit = refund.targetType === 'DEPOSIT';
           const by = personName(refund.createdBy);
+          const when = refund.processedAt ?? refund.createdAt;
           return (
             <TableRow key={refund.id}>
-              <TableCell className="whitespace-nowrap text-sm">
-                {formatDateTime(refund.processedAt ?? refund.createdAt, timezone)}
+              <TableCell className="whitespace-nowrap">
+                <span className="block font-medium">{formatDate(when, timezone)}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {formatTime(when, timezone)}
+                </span>
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 {linkBookings ? (
@@ -85,23 +113,24 @@ function RefundsTable({ refunds, stale }: { refunds: RefundInfo[]; stale: boolea
                   <span className="font-mono font-semibold">{refund.booking.reference}</span>
                 )}
               </TableCell>
-              <TableCell className="max-w-xs">
-                <span className="flex items-start gap-1.5 break-words">
-                  {deposit ? (
-                    <ShieldCheck
-                      aria-hidden="true"
-                      className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                    />
-                  ) : (
-                    <Receipt
-                      aria-hidden="true"
-                      className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                    />
+              <TableCell className="min-w-44 max-w-xs">
+                <span
+                  className={cn(
+                    'inline-flex max-w-full items-start gap-1.5 rounded-md px-2 py-1 text-sm font-medium',
+                    deposit ? 'bg-primary/10 text-primary' : 'bg-muted text-foreground',
                   )}
-                  {targetLabel(refund.targetType, refund.charge)}
+                >
+                  {deposit ? (
+                    <ShieldCheck aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  ) : (
+                    <Receipt aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  )}
+                  <span className="break-words">
+                    {targetLabel(refund.targetType, refund.charge)}
+                  </span>
                 </span>
               </TableCell>
-              <TableCell>
+              <TableCell className="min-w-48">
                 <span className="flex items-start gap-2.5">
                   <MethodTile method={refund.method} status={refund.status} />
                   <span className="flex min-w-0 flex-col">
@@ -109,15 +138,17 @@ function RefundsTable({ refunds, stale }: { refunds: RefundInfo[]; stale: boolea
                       {PAYMENT_METHOD_LABELS[refund.method]}
                     </span>
                     {refund.reference && (
-                      <span className="break-all text-xs text-muted-foreground">
-                        Ref. {refund.reference}
+                      <span className="break-words text-xs text-muted-foreground">
+                        Ref. <span className="whitespace-nowrap font-mono">{refund.reference}</span>
                       </span>
                     )}
                   </span>
                 </span>
               </TableCell>
               <TableCell>
-                <RefundStatusBadge status={refund.status} />
+                <span className="whitespace-nowrap">
+                  <RefundStatusBadge status={refund.status} />
+                </span>
                 {refund.failureReason && (
                   <span className="mt-1 block max-w-xs break-words text-xs text-muted-foreground">
                     {refund.failureReason}
@@ -132,7 +163,7 @@ function RefundsTable({ refunds, stale }: { refunds: RefundInfo[]; stale: boolea
               >
                 {formatMoney(refund.amount, refund.currency)}
               </TableCell>
-              <TableCell className="max-w-xs break-words text-sm">
+              <TableCell className="min-w-56 max-w-xs break-words text-sm">
                 {refund.reason || <span className="text-muted-foreground">—</span>}
               </TableCell>
               <TableCell className="whitespace-nowrap">
@@ -201,6 +232,7 @@ function RefundsView() {
             const selected = view.status === tab.value;
             const total = counts[index]?.data?.pagination.total;
             const waiting = tab.value === 'PENDING' && total !== undefined && total > 0;
+            const Icon = tab.icon;
             return (
               <button
                 key={tab.value ?? 'all'}
@@ -214,6 +246,7 @@ function RefundsView() {
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
+                <Icon aria-hidden="true" className="size-4" />
                 {tab.label}
                 {total !== undefined && (
                   <span
@@ -280,7 +313,15 @@ function RefundsView() {
           />
         }
       >
-        {(items, stale) => <RefundsTable refunds={items} stale={stale} />}
+        {(items, stale) => (
+          <>
+            <RefundsTable refunds={items} stale={stale} />
+            <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
+              Times are shown in the business&rsquo;s time. A refund is recorded from the booking
+              whose payment or deposit is paid back.
+            </p>
+          </>
+        )}
       </PagedList>
     </Card>
   );

@@ -8,9 +8,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   EmptyState,
   Field,
   Input,
@@ -19,12 +16,13 @@ import {
 } from '@rentflow/ui';
 import { tenantDomainSchema, type TenantDomainInput } from '@rentflow/validation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Globe } from 'lucide-react';
+import { Globe, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { CopyButton } from '@/components/storefront-admin/copy-button';
 import { SubmitButton } from '@/components/submit-button';
 import { TextLink } from '@/components/text-link';
@@ -86,7 +84,7 @@ function AddDomainForm() {
           )}
         </Field>
         {/* Lines the button up with the input, which sits under a label. */}
-        <SubmitButton pending={isSubmitting} className="sm:mt-[1.375rem]">
+        <SubmitButton pending={isSubmitting} className="w-fit sm:mt-[1.375rem]">
           Add domain
         </SubmitButton>
       </div>
@@ -242,12 +240,11 @@ export function DomainsTab({ canManage }: { canManage: boolean }) {
   return (
     <>
       <Card>
-        <CardHeader>
-          <CardTitle>Your own domain</CardTitle>
-          <CardDescription>
-            Show the public site at an address of your own instead of the one on the Status tab.
-          </CardDescription>
-        </CardHeader>
+        <IconCardHeader
+          icon={Globe}
+          title="Your own domain"
+          description="Show the public site at an address of your own instead of the one on the Status tab."
+        />
         <CardContent className="flex flex-col gap-4">
           <Alert variant="info" title="What a domain needs before it works">
             <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
@@ -286,13 +283,11 @@ export function DomainsTab({ canManage }: { canManage: boolean }) {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Domains</CardTitle>
-          <CardDescription>
-            A domain is used once its record has been found. DNS changes can take a few hours to
-            show.
-          </CardDescription>
-        </CardHeader>
+        <IconCardHeader
+          icon={ShieldCheck}
+          title="Domains"
+          description="A domain is used once its record has been found. DNS changes can take a few hours to show."
+        />
         {domains.isPending ? (
           <RowsSkeleton label="Loading the domains" rows={3} />
         ) : domains.isError ? (

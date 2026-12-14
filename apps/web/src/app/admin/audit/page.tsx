@@ -13,7 +13,7 @@ export default function PlatformAuditPage() {
       <PageHeader
         root={ADMIN_ROOT}
         title="Audit log"
-        description="A record of sign-ins and changes across every business and the platform."
+        description="A record of the changes made across every business and the platform."
       />
       {/* The log keeps its page and filter in the query string. */}
       <Suspense fallback={<PageSkeleton />}>

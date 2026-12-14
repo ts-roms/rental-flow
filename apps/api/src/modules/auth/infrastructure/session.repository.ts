@@ -44,7 +44,15 @@ export class SessionRepository {
         sessionId: true,
         usedAt: true,
         expiresAt: true,
-        session: { select: { userId: true, tenantId: true, revokedAt: true, expiresAt: true } },
+        session: {
+          select: {
+            userId: true,
+            tenantId: true,
+            revokedAt: true,
+            revokedReason: true,
+            expiresAt: true,
+          },
+        },
       },
     });
   }
@@ -95,6 +103,53 @@ export class SessionRepository {
       data: { revokedAt: new Date(), revokedReason: reason },
     });
     return result.count;
+  }
+
+  /**
+   * Ends every other session in which the user works in a business. Sessions
+   * acting in no business (a customer on a public site, a platform
+   * administrator) are left alone.
+   */
+  async revokeOtherStaffSessions(
+    userId: string,
+    keepSessionId: string,
+    reason: string,
+  ): Promise<number> {
+    const result = await this.db.session.updateMany({
+      where: { userId, revokedAt: null, tenantId: { not: null }, id: { not: keepSessionId } },
+      data: { revokedAt: new Date(), revokedReason: reason },
+    });
+    return result.count;
+  }
+
+  /** Why a session ended, or null when it has not (or does not exist). */
+  async endReason(sessionId: string): Promise<string | null> {
+    const row = await this.db.session.findUnique({
+      where: { id: sessionId },
+      select: { revokedReason: true },
+    });
+    return row?.revokedReason ?? null;
+  }
+
+  /**
+   * Records that the person is using the app. Writes at most every few seconds
+   * however often it is told, and never revives an ended session.
+   */
+  async markActive(sessionId: string): Promise<void> {
+    const now = Date.now();
+    await this.db.session.updateMany({
+      where: { id: sessionId, revokedAt: null, lastActiveAt: { lt: new Date(now - 2000) } },
+      data: { lastActiveAt: new Date(now) },
+    });
+  }
+
+  /** Whether a business keeps its staff to one session each. True when it has not said. */
+  async singleSessionFor(tenantId: string): Promise<boolean> {
+    const row = await this.db.businessSettings.findUnique({
+      where: { tenantId },
+      select: { singleSession: true },
+    });
+    return row?.singleSession ?? true;
   }
 
   listActive(userId: string) {

@@ -10,9 +10,6 @@ import {
   Badge,
   Button,
   Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Dialog,
   EmptyState,
   Field,
@@ -29,10 +26,11 @@ import {
 } from '@rentflow/ui';
 import { customerDocumentSchema } from '@rentflow/validation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileCheck2, Plus } from 'lucide-react';
+import { Download, FileCheck2, IdCard, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { OpenDocumentButton } from '@/components/documents/document-chip';
 import {
   acceptedTypes,
@@ -367,21 +365,19 @@ export function CustomerDocuments({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1.5">
-          <CardTitle>Documents</CardTitle>
-          <CardDescription>
-            IDs and other papers checked before a hand-over. Files are private: each one opens
-            through a short-lived link, and every opening is recorded.
-          </CardDescription>
-        </div>
-        {canManage && (
-          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-            <Plus aria-hidden="true" />
-            Add document
-          </Button>
-        )}
-      </CardHeader>
+      <IconCardHeader
+        icon={IdCard}
+        title="Documents"
+        description="IDs and other papers checked before a hand-over. Files are private: each one opens through a short-lived link, and every opening is recorded."
+        aside={
+          canManage && (
+            <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" />
+              Add document
+            </Button>
+          )
+        }
+      />
 
       {documents.data ? (
         documents.data.length === 0 ? (

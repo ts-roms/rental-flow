@@ -12,7 +12,7 @@ export default function AuditPage() {
     <>
       <PageHeader
         title="Audit log"
-        description="A record of sign-ins and changes made in this business."
+        description="A record of the changes made in this business: who made each one, when, and to what."
       />
       <RequirePermission permission="audit.read">
         {/* The log keeps its page and filter in the query string. */}

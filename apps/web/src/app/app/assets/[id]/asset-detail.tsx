@@ -1,31 +1,27 @@
 'use client';
 
 import type { AssetDetail } from '@rentflow/types';
-import {
-  Alert,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@rentflow/ui';
+import { Alert, Button, Card, CardContent, EmptyState, cn } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardList, History } from 'lucide-react';
-import { useState } from 'react';
-import { ASSET_STATUS, CONDITION_LABELS, StatusBadge } from '@/components/catalog/labels';
+import {
+  Activity,
+  ClipboardList,
+  FileText,
+  Gauge,
+  History,
+  MapPin,
+  QrCode,
+  Receipt,
+  type LucideIcon,
+} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ASSET_STATUS, StatusBadge } from '@/components/catalog/labels';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
-import { Detail, DetailList } from '@/components/detail-list';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { AssetActionDialog, type AssetAction } from '@/components/inventory/asset-actions';
 import { AssetForm } from '@/components/inventory/asset-form';
 import { AssetQr } from '@/components/inventory/asset-qr';
+import { Condition } from '@/components/inventory/assets-table';
 import { UnitMaintenanceCard } from '@/components/maintenance/unit-history-card';
 import { MovementsTable } from '@/components/inventory/movements-table';
 import { PageHeader } from '@/components/page-header';
@@ -33,10 +29,39 @@ import { RequirePermission } from '@/components/require-permission';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatCalendarDate, formatDateTime, formatMoney } from '@/lib/format';
+import { formatCalendarDate, formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
 
 const PARENTS = [{ href: '/app/assets', label: 'Assets' }];
+
+/** One fact about the asset at the top of its page. */
+function Fact({
+  icon: Icon,
+  label,
+  note,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  note: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
+      <span
+        aria-hidden="true"
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+      >
+        <Icon className="size-5" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <div>{children}</div>
+        <span className="text-xs text-muted-foreground">{note}</span>
+      </div>
+    </div>
+  );
+}
 
 function AssetView({ asset }: { asset: AssetDetail }) {
   const { can, session } = useAuth();
@@ -49,13 +74,20 @@ function AssetView({ asset }: { asset: AssetDetail }) {
   const productName = asset.variant
     ? `${asset.product.name} (${asset.variant.name})`
     : asset.product.name;
+  const lastCheck = asset.conditionHistory[0];
 
   return (
     <>
       <PageHeader
         parents={PARENTS}
         title={asset.assetTag}
-        description={productName}
+        description={
+          can('catalog.read') ? (
+            <TextLink href={`/app/products/${asset.product.id}`}>{productName}</TextLink>
+          ) : (
+            productName
+          )
+        }
         badge={<StatusBadge map={ASSET_STATUS} status={asset.operationalStatus} />}
         actions={
           canManage && (
@@ -89,138 +121,153 @@ function AssetView({ asset }: { asset: AssetDetail }) {
         </Alert>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_auto]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Overview</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {/* Two separate facts: whether it can work, and what shape it is in. */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5 rounded-md border border-border p-3">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Operational status
-                </span>
-                <span>
-                  <StatusBadge map={ASSET_STATUS} status={asset.operationalStatus} />
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Whether the item can be put to work.
-                </span>
-              </div>
-              <div className="flex flex-col gap-1.5 rounded-md border border-border p-3">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Physical condition
-                </span>
-                <span className="text-sm font-semibold">{CONDITION_LABELS[asset.condition]}</span>
-                <span className="text-xs text-muted-foreground">
-                  The state of the item when last inspected.
-                </span>
-              </div>
-            </div>
-            <DetailList>
-              <Detail label="Product">
-                {can('catalog.read') ? (
-                  <TextLink href={`/app/products/${asset.product.id}`}>{productName}</TextLink>
-                ) : (
-                  productName
-                )}
-              </Detail>
-              <Detail label="Branch">{asset.branch.name}</Detail>
-              <Detail label="Serial number">{asset.serialNumber ?? '—'}</Detail>
-              <Detail label="Barcode">{asset.barcode ?? '—'}</Detail>
-              <Detail label="Purchase date">
-                {asset.purchaseDate ? formatCalendarDate(asset.purchaseDate) : '—'}
-              </Detail>
-              <Detail label="Purchase cost">{money(asset.purchaseCost)}</Detail>
-              <Detail label="Replacement value">
-                {asset.replacementValue === null
-                  ? "Uses the product's"
-                  : money(asset.replacementValue)}
-              </Detail>
-              <Detail label="Last updated">{formatDateTime(asset.updatedAt, timezone)}</Detail>
-            </DetailList>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Label</CardTitle>
-            <CardDescription>Scan to look this item up by its tag.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <AssetQr assetTag={asset.assetTag} caption={productName} />
-          </CardContent>
-        </Card>
+      {/* Separate facts: whether it can work, what shape it is in, where it is, and what it cost. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Fact icon={Activity} label="Operational status" note="Whether it can be put to work.">
+          <StatusBadge map={ASSET_STATUS} status={asset.operationalStatus} />
+        </Fact>
+        <Fact
+          icon={Gauge}
+          label="Physical condition"
+          note={
+            lastCheck
+              ? `Recorded ${formatDate(lastCheck.recordedAt, timezone)}${lastCheck.recordedBy ? ` by ${lastCheck.recordedBy}` : ''}.`
+              : 'The state of the item when last inspected.'
+          }
+        >
+          <Condition condition={asset.condition} />
+        </Fact>
+        <Fact
+          icon={MapPin}
+          label="Branch"
+          note="Moved only with Transfer, so each move is recorded."
+        >
+          <span className="font-semibold">{asset.branch.name}</span>
+        </Fact>
+        <Fact
+          icon={Receipt}
+          label="Bought"
+          note={
+            asset.replacementValue === null
+              ? "Replacement value: the product's."
+              : `Replacement value: ${money(asset.replacementValue)}.`
+          }
+        >
+          <span className="font-semibold tabular-nums">
+            {asset.purchaseCost === null ? 'Cost not recorded' : money(asset.purchaseCost)}
+          </span>
+          {asset.purchaseDate && (
+            <span className="text-sm text-muted-foreground">
+              {' '}
+              on {formatCalendarDate(asset.purchaseDate)}
+            </span>
+          )}
+        </Fact>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Details</CardTitle>
-          <CardDescription>
-            Branch, condition, and status change through their own actions, so each leaves a record.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <AssetForm asset={asset} readOnly={!canManage} />
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <IconCardHeader
+              icon={FileText}
+              title="Details"
+              description="Branch, condition, and status change through their own actions, so each leaves a record."
+            />
+            <CardContent>
+              <AssetForm asset={asset} readOnly={!canManage} />
+            </CardContent>
+          </Card>
 
-      <UnitMaintenanceCard
-        unit={{
-          kind: 'ASSET',
-          id: asset.id,
-          label: asset.assetTag,
-          productName,
-          branchId: asset.branch.id,
-          branchName: asset.branch.name,
-        }}
-        actionable={!retired}
-      />
+          <UnitMaintenanceCard
+            unit={{
+              kind: 'ASSET',
+              id: asset.id,
+              label: asset.assetTag,
+              productName,
+              branchId: asset.branch.id,
+              branchName: asset.branch.name,
+            }}
+            actionable={!retired}
+          />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Condition history</CardTitle>
-        </CardHeader>
-        {asset.conditionHistory.length === 0 ? (
-          <EmptyState icon={<ClipboardList />} title="No condition records yet" />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Recorded</TableHead>
-                <TableHead>Condition</TableHead>
-                <TableHead>Notes</TableHead>
-                <TableHead>By</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {asset.conditionHistory.map((entry, index) => (
-                <TableRow key={`${entry.recordedAt}-${index}`}>
-                  <TableCell className="whitespace-nowrap">
-                    {formatDateTime(entry.recordedAt, timezone)}
-                  </TableCell>
-                  <TableCell className="font-medium">{CONDITION_LABELS[entry.condition]}</TableCell>
-                  <TableCell className="max-w-md">{entry.notes || '—'}</TableCell>
-                  <TableCell className="whitespace-nowrap">{entry.recordedBy ?? '—'}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
+          <Card>
+            <IconCardHeader
+              icon={History}
+              title="Recent movements"
+              description="The twenty most recent changes to this asset."
+            />
+            {asset.movements.length === 0 ? (
+              <EmptyState icon={<History />} title="No movements yet" />
+            ) : (
+              <MovementsTable movements={asset.movements} hideItem />
+            )}
+          </Card>
+        </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent movements</CardTitle>
-          <CardDescription>The twenty most recent changes to this asset.</CardDescription>
-        </CardHeader>
-        {asset.movements.length === 0 ? (
-          <EmptyState icon={<History />} title="No movements yet" />
-        ) : (
-          <MovementsTable movements={asset.movements} hideItem />
-        )}
-      </Card>
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <IconCardHeader
+              icon={QrCode}
+              title="Label"
+              description="Scan to look this item up by its tag."
+            />
+            <CardContent className="flex flex-col items-center gap-3">
+              <AssetQr assetTag={asset.assetTag} caption={productName} />
+              <p className="text-center text-xs text-muted-foreground">
+                Updated {formatDateTime(asset.updatedAt, timezone)}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <IconCardHeader
+              icon={ClipboardList}
+              title="Condition history"
+              description="Newest first."
+            />
+            {asset.conditionHistory.length === 0 ? (
+              <EmptyState icon={<ClipboardList />} title="No condition records yet" />
+            ) : (
+              <CardContent>
+                <ol className="flex flex-col">
+                  {asset.conditionHistory.map((entry, index) => (
+                    <li
+                      key={`${entry.recordedAt}-${index}`}
+                      className="relative flex gap-3 pb-5 last:pb-0"
+                    >
+                      {index < asset.conditionHistory.length - 1 && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-[0.4375rem] top-5 h-[calc(100%-1rem)] w-px bg-border"
+                        />
+                      )}
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'mt-1 size-3.5 shrink-0 rounded-full border-2 border-card ring-2',
+                          index === 0
+                            ? 'bg-primary ring-primary/30'
+                            : 'bg-muted-foreground/40 ring-border',
+                        )}
+                      />
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <Condition condition={entry.condition} />
+                        {entry.notes && (
+                          <p className="break-words text-sm text-muted-foreground">{entry.notes}</p>
+                        )}
+                        <span className="text-xs text-muted-foreground">
+                          {formatDateTime(entry.recordedAt, timezone)}
+                          {entry.recordedBy ? ` · ${entry.recordedBy}` : ''}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </CardContent>
+            )}
+          </Card>
+        </div>
+      </div>
 
       <AssetActionDialog asset={asset} action={action} onClose={() => setAction(null)} />
     </>

@@ -12,9 +12,6 @@ import {
   Badge,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Field,
   Input,
   Table,
@@ -23,18 +20,22 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  cn,
   useToast,
 } from '@rentflow/ui';
 import { reminderSettingsSchema, type ReminderSettingsInput } from '@rentflow/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AlarmClock, BellOff, Briefcase, UsersRound, type LucideIcon } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import {
   asEventKey,
   AUDIENCE_LABELS,
+  CHANNEL_ICONS,
   CHANNEL_LABELS,
   CHANNEL_ORDER,
 } from '@/components/notifications/labels';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { Switch } from '@/components/storefront-admin/switch';
 import { SubmitButton } from '@/components/submit-button';
 import { api } from '@/lib/api';
@@ -43,6 +44,11 @@ import { asNumber } from '@/lib/form';
 import { queryKeys } from '@/lib/query-keys';
 
 const AUDIENCES: readonly NotificationAudience[] = ['CUSTOMER', 'STAFF'];
+
+const AUDIENCE_ICONS: Record<NotificationAudience, LucideIcon> = {
+  CUSTOMER: UsersRound,
+  STAFF: Briefcase,
+};
 
 const AUDIENCE_DESCRIPTIONS: Record<NotificationAudience, string> = {
   CUSTOMER:
@@ -103,61 +109,127 @@ function EventsTable({
   );
   const pending = save.isPending ? save.variables : undefined;
 
+  const switchFor = (event: NotificationEventSetting, channel: NotificationChannel) => {
+    const setting = event.channels.find((item) => item.channel === channel);
+    if (!setting) return null;
+    const moving = pending?.event === event.key && pending.channel === channel;
+    return (
+      <Switch
+        label={`${event.label}: ${CHANNEL_LABELS[channel].toLowerCase()}`}
+        checked={moving ? pending.enabled : setting.enabled}
+        disabled={!canManage || save.isPending}
+        onChange={(enabled) => save.mutate({ event: event.key, channel, enabled })}
+      />
+    );
+  };
+
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Notification</TableHead>
-          {channels.map((channel) => (
-            <TableHead key={channel} className="w-36">
-              <span className="flex flex-col">
-                {CHANNEL_LABELS[channel]}
-                {channel === 'SMS' && !smsAvailable && (
-                  <span className="text-xs font-normal text-muted-foreground">Not set up</span>
-                )}
-              </span>
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
+    <>
+      {/* On a phone each notification lists its switches under it; the table needs more room. */}
+      <ul className="flex flex-col divide-y divide-border border-t border-border sm:hidden">
         {events.map((event) => (
-          <TableRow key={event.key}>
-            <TableCell>
-              <span className="flex flex-col items-start gap-0.5">
-                <span className="font-medium">{event.label}</span>
-                <span className="text-muted-foreground">{event.description}</span>
-                {event.optional && (
-                  <Badge className="mt-1">A reminder: customers can switch it off</Badge>
-                )}
-              </span>
-            </TableCell>
-            {channels.map((channel) => {
-              const setting = event.channels.find((item) => item.channel === channel);
-              if (!setting) {
+          <li key={event.key} className="flex flex-col gap-3 px-5 py-4">
+            <span className="flex flex-col items-start gap-0.5 text-sm">
+              <span className="font-medium">{event.label}</span>
+              <span className="text-muted-foreground">{event.description}</span>
+              {event.optional && (
+                <Badge className="mt-1">
+                  <BellOff aria-hidden="true" className="size-3" />A reminder: customers can switch
+                  it off
+                </Badge>
+              )}
+            </span>
+            <span className="flex flex-col gap-2">
+              {channels.map((channel) => {
+                const control = switchFor(event, channel);
+                if (!control) return null;
+                const Icon = CHANNEL_ICONS[channel];
                 return (
-                  <TableCell key={channel} className="text-muted-foreground">
-                    <span aria-hidden="true">—</span>
-                    <span className="sr-only">Not available</span>
-                  </TableCell>
+                  <span
+                    key={channel}
+                    className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-sm"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
+                      {CHANNEL_LABELS[channel]}
+                      {channel === 'SMS' && !smsAvailable && (
+                        <span className="text-xs text-warning">Not set up</span>
+                      )}
+                    </span>
+                    {control}
+                  </span>
                 );
-              }
-              const moving = pending?.event === event.key && pending.channel === channel;
-              return (
-                <TableCell key={channel}>
-                  <Switch
-                    label={`${event.label}: ${CHANNEL_LABELS[channel].toLowerCase()}`}
-                    checked={moving ? pending.enabled : setting.enabled}
-                    disabled={!canManage || save.isPending}
-                    onChange={(enabled) => save.mutate({ event: event.key, channel, enabled })}
-                  />
-                </TableCell>
-              );
-            })}
-          </TableRow>
+              })}
+            </span>
+          </li>
         ))}
-      </TableBody>
-    </Table>
+      </ul>
+      <div className="hidden sm:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Notification</TableHead>
+              {channels.map((channel) => (
+                <TableHead key={channel} className="w-32 text-center">
+                  <span className="inline-flex flex-col items-center gap-0.5">
+                    <span className="inline-flex items-center gap-1.5">
+                      {(() => {
+                        const Icon = CHANNEL_ICONS[channel];
+                        return <Icon aria-hidden="true" className="size-4" />;
+                      })()}
+                      {CHANNEL_LABELS[channel]}
+                    </span>
+                    {channel === 'SMS' && !smsAvailable && (
+                      <span className="text-xs font-normal text-warning">Not set up</span>
+                    )}
+                  </span>
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {events.map((event) => (
+              <TableRow key={event.key}>
+                <TableCell className="min-w-56">
+                  <span className="flex flex-col items-start gap-0.5">
+                    <span className="font-medium">{event.label}</span>
+                    <span className="text-muted-foreground">{event.description}</span>
+                    {event.optional && (
+                      <Badge className="mt-1">
+                        <BellOff aria-hidden="true" className="size-3" />A reminder: customers can
+                        switch it off
+                      </Badge>
+                    )}
+                  </span>
+                </TableCell>
+                {channels.map((channel) => {
+                  const setting = event.channels.find((item) => item.channel === channel);
+                  if (!setting) {
+                    return (
+                      <TableCell key={channel} className="text-center text-muted-foreground">
+                        <span aria-hidden="true">—</span>
+                        <span className="sr-only">Not available</span>
+                      </TableCell>
+                    );
+                  }
+                  return (
+                    <TableCell
+                      key={channel}
+                      className={cn(
+                        'text-center [&>*]:inline-flex',
+                        channel === 'SMS' && !smsAvailable && 'bg-muted/40',
+                      )}
+                    >
+                      {switchFor(event, channel)}
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   );
 }
 
@@ -196,44 +268,46 @@ function ReminderCard({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Reminders</CardTitle>
-        <CardDescription>
-          How long before a rental starts, and before it is due back, customers are reminded. The
-          same time is used for both reminders.
-        </CardDescription>
-      </CardHeader>
+      <IconCardHeader
+        icon={AlarmClock}
+        title="Reminders"
+        description="How long before a rental starts, and before it is due back, customers are reminded. The same time is used for both reminders."
+      />
       <CardContent>
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
           {errors.root?.message && <Alert variant="danger">{errors.root.message}</Alert>}
-          <fieldset disabled={!canManage || isSubmitting} className="min-w-0">
-            <legend className="sr-only">Reminder time</legend>
-            <Field
-              label="Hours before"
-              hint="Between 1 and 168 hours (7 days). For example, 24 reminds customers a day ahead."
-              error={numberFieldMessage(errors.reminderHoursBefore)}
-              className="sm:max-w-xs"
-            >
-              {(props) => (
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={168}
-                  step={1}
-                  {...props}
-                  {...register('reminderHoursBefore', { setValueAs: asNumber })}
-                />
-              )}
-            </Field>
-          </fieldset>
-          {canManage && (
-            <div>
-              <SubmitButton pending={isSubmitting} disabled={!isDirty}>
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+            <fieldset disabled={!canManage || isSubmitting} className="min-w-0">
+              <legend className="sr-only">Reminder time</legend>
+              <Field
+                label="Hours before"
+                hint="Between 1 and 168 hours (7 days). For example, 24 reminds customers a day ahead."
+                error={numberFieldMessage(errors.reminderHoursBefore)}
+                className="sm:max-w-xs"
+              >
+                {(props) => (
+                  <span className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={168}
+                      step={1}
+                      {...props}
+                      className="w-28"
+                      {...register('reminderHoursBefore', { setValueAs: asNumber })}
+                    />
+                    <span className="text-sm text-muted-foreground">hours ahead</span>
+                  </span>
+                )}
+              </Field>
+            </fieldset>
+            {canManage && (
+              <SubmitButton pending={isSubmitting} disabled={!isDirty} className="sm:mt-[1.375rem]">
                 Save reminder time
               </SubmitButton>
-            </div>
-          )}
+            )}
+          </div>
         </form>
       </CardContent>
     </Card>
@@ -248,8 +322,51 @@ export function EventsTab({
   settings: NotificationSettings;
   canManage: boolean;
 }) {
+  const switches = settings.events.flatMap((event) => event.channels);
+  const channels = CHANNEL_ORDER.filter((channel) =>
+    switches.some((item) => item.channel === channel),
+  );
+
   return (
     <>
+      <div className={cn('grid gap-3', channels.length > 2 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+        {channels.map((channel) => {
+          const all = switches.filter((item) => item.channel === channel);
+          const on = all.filter((item) => item.enabled).length;
+          const Icon = CHANNEL_ICONS[channel];
+          const unavailable = channel === 'SMS' && !settings.smsAvailable;
+          return (
+            <div
+              key={channel}
+              className={cn(
+                'flex items-center gap-3 rounded-xl border bg-card p-4',
+                unavailable ? 'border-warning/40 bg-warning/5' : 'border-border',
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'inline-flex size-10 shrink-0 items-center justify-center rounded-lg',
+                  unavailable
+                    ? 'bg-warning/15 text-warning'
+                    : on > 0
+                      ? 'bg-primary/10 text-primary'
+                      : 'bg-muted text-muted-foreground',
+                )}
+              >
+                <Icon className="size-5" />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-xs text-muted-foreground">{CHANNEL_LABELS[channel]}</span>
+                <span className="font-semibold tabular-nums">
+                  {unavailable ? 'Not set up' : `${on} of ${all.length} switched on`}
+                </span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
       {!settings.smsAvailable && (
         <Alert variant="warning" title="Text messages are not set up">
           No text-message provider is connected to this installation, so no text messages are sent.
@@ -263,10 +380,16 @@ export function EventsTab({
         if (events.length === 0) return null;
         return (
           <Card key={audience}>
-            <CardHeader>
-              <CardTitle>{AUDIENCE_LABELS[audience]}</CardTitle>
-              <CardDescription>{AUDIENCE_DESCRIPTIONS[audience]}</CardDescription>
-            </CardHeader>
+            <IconCardHeader
+              icon={AUDIENCE_ICONS[audience]}
+              title={AUDIENCE_LABELS[audience]}
+              description={AUDIENCE_DESCRIPTIONS[audience]}
+              aside={
+                <Badge>
+                  {events.length} {events.length === 1 ? 'notification' : 'notifications'}
+                </Badge>
+              }
+            />
             <EventsTable
               events={events}
               smsAvailable={settings.smsAvailable}

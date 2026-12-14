@@ -7,9 +7,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Dialog,
   Field,
   Input,
@@ -20,12 +17,15 @@ import {
   TableHeader,
   TableRow,
   Textarea,
+  cn,
   useToast,
 } from '@rentflow/ui';
 import { contractTemplateSchema, type ContractTemplateBody } from '@rentflow/validation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent } from 'react';
+import { Braces, Eye, FileSignature, History as HistoryIcon, PenLine } from 'lucide-react';
+import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { PageHeader } from '@/components/page-header';
 import { apiFieldErrors, issueErrors, type FieldErrors } from '@/components/pricing/form-issues';
 import { RequirePermission } from '@/components/require-permission';
@@ -33,50 +33,165 @@ import { SubmitButton } from '@/components/submit-button';
 import { api } from '@/lib/api';
 import { useAuth, useTimezone } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
-import { formatDateTime } from '@/lib/format';
+import { formatTime } from '@/components/bookings/time';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
 
 const BODY_MAX = 20_000;
 
-function Placeholders({ onInsert }: { onInsert?: (key: string) => void }) {
-  const fields = useQuery({
+/** Placeholders sorted under a heading by what they describe. */
+const GROUPS: readonly { title: string; test: (key: string) => boolean }[] = [
+  { title: 'Business', test: (key) => key.startsWith('business.') || key.startsWith('branch.') },
+  {
+    title: 'Agreement and booking',
+    test: (key) => key.startsWith('contract.') || key.startsWith('booking.'),
+  },
+  { title: 'Customer', test: (key) => key.startsWith('customer.') },
+  { title: 'Rental', test: (key) => key.startsWith('rental.') || key === 'items' },
+];
+const OTHER_GROUP = 'Money';
+
+function useTemplateFields() {
+  return useQuery({
     queryKey: queryKeys.rentals.templateFields,
     queryFn: ({ signal }) => api.contracts.templates.fields({ signal }),
     staleTime: 10 * 60_000,
   });
+}
+
+/** A line of the wording with each placeholder shown as a labelled chip. */
+function withChips(line: string, labels: ReadonlyMap<string, string>): ReactNode[] {
+  return line.split(/(\{\{[^{}]+\}\})/g).map((part, index) => {
+    const match = /^\{\{([^{}]+)\}\}$/.exec(part);
+    if (!match) return <Fragment key={index}>{part}</Fragment>;
+    const key = match[1]!.trim();
+    const label = labels.get(key);
+    return (
+      <span
+        key={index}
+        title={`{{${key}}}`}
+        className={cn(
+          'mx-0.5 inline-flex items-center rounded px-1.5 py-px align-baseline text-[0.8em] font-medium',
+          label ? 'bg-primary/10 text-primary' : 'bg-destructive/10 text-destructive',
+        )}
+      >
+        {label ?? `Unknown: ${key}`}
+      </span>
+    );
+  });
+}
+
+/**
+ * The wording as the customer reads it: a line starting with "# " is a heading,
+ * and an empty line ends a paragraph. Placeholders show what fills them.
+ */
+function WordingPreview({ body }: { body: string }) {
+  const fields = useTemplateFields();
+  const labels = new Map((fields.data ?? []).map((field) => [field.key, field.label]));
+  const blocks: ReactNode[] = [];
+  let paragraph: string[] = [];
+  const flush = () => {
+    if (paragraph.length === 0) return;
+    const lines = paragraph;
+    blocks.push(
+      <p key={blocks.length} className="text-sm leading-relaxed">
+        {lines.map((line, index) => (
+          <Fragment key={index}>
+            {index > 0 && <br />}
+            {withChips(line, labels)}
+          </Fragment>
+        ))}
+      </p>,
+    );
+    paragraph = [];
+  };
+  for (const line of body.split(/\r?\n/)) {
+    if (line.startsWith('# ')) {
+      flush();
+      blocks.push(
+        <h3 key={blocks.length} className="pt-2 text-base font-semibold first:pt-0">
+          {withChips(line.slice(2), labels)}
+        </h3>,
+      );
+    } else if (line.trim() === '') {
+      flush();
+    } else {
+      paragraph.push(line);
+    }
+  }
+  flush();
+
+  return blocks.length === 0 ? (
+    <p className="text-sm text-muted-foreground">There is no wording yet.</p>
+  ) : (
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card px-6 py-5 shadow-sm">
+      {blocks}
+    </div>
+  );
+}
+
+function Placeholders({ onInsert }: { onInsert?: (key: string) => void }) {
+  const fields = useTemplateFields();
+  const groups = fields.data
+    ? [
+        ...GROUPS.map((group) => ({
+          title: group.title,
+          fields: fields.data.filter((field) => group.test(field.key)),
+        })),
+        {
+          title: OTHER_GROUP,
+          fields: fields.data.filter((field) => !GROUPS.some((group) => group.test(field.key))),
+        },
+      ].filter((group) => group.fields.length > 0)
+    : [];
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Placeholders</CardTitle>
-        <CardDescription>
-          Each is replaced with the booking&rsquo;s own details when an agreement is generated.
-          {onInsert && ' Choose one to put it where the cursor is.'}
-        </CardDescription>
-      </CardHeader>
+      <IconCardHeader
+        icon={Braces}
+        title="Placeholders"
+        description={
+          <>
+            Each is replaced with the booking&rsquo;s own details when an agreement is generated.
+            {onInsert && ' Choose one to put it where the cursor is.'}
+          </>
+        }
+      />
       {fields.data ? (
-        <CardContent>
-          <ul className="flex flex-col gap-2">
-            {fields.data.map((field) => (
-              <li key={field.key} className="flex flex-col items-start gap-0.5 text-sm">
-                {onInsert ? (
-                  <button
-                    type="button"
-                    onClick={() => onInsert(field.key)}
-                    aria-label={`Insert the placeholder for ${field.label}`}
-                    className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {`{{${field.key}}}`}
-                  </button>
-                ) : (
-                  <code className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">
-                    {`{{${field.key}}}`}
-                  </code>
-                )}
-                <span className="text-xs text-muted-foreground">{field.label}</span>
-              </li>
-            ))}
-          </ul>
+        <CardContent className="flex flex-col gap-4">
+          {groups.map((group) => (
+            <section key={group.title} className="flex flex-col gap-1.5">
+              <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {group.title}
+              </h3>
+              <ul className="flex flex-col gap-1">
+                {group.fields.map((field) => (
+                  <li key={field.key}>
+                    {onInsert ? (
+                      <button
+                        type="button"
+                        onClick={() => onInsert(field.key)}
+                        aria-label={`Insert the placeholder for ${field.label}`}
+                        className="flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span className="break-words">{field.label}</span>
+                        <code className="break-all font-mono text-[0.7rem] text-muted-foreground">
+                          {`{{${field.key}}}`}
+                        </code>
+                      </button>
+                    ) : (
+                      <span className="flex flex-col items-start gap-0.5 px-2 py-1 text-sm">
+                        <span className="break-words">{field.label}</span>
+                        <code className="break-all font-mono text-[0.7rem] text-muted-foreground">
+                          {`{{${field.key}}}`}
+                        </code>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </CardContent>
       ) : fields.isPending ? (
         <RowsSkeleton label="Loading the placeholders" rows={6} />
@@ -105,6 +220,7 @@ function Editor({
   const [name, setName] = useState(active?.name ?? '');
   const [body, setBody] = useState(active?.body ?? '');
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [mode, setMode] = useState<'write' | 'preview'>('write');
   const changed = name !== (active?.name ?? '') || body !== (active?.body ?? '');
 
   const save = useMutation({
@@ -120,6 +236,7 @@ function Editor({
     errors.body ?? (save.isError && !errors.name ? errorMessage(save.error) : undefined);
 
   function insert(key: string) {
+    setMode('write');
     const element = textarea.current;
     const token = `{{${key}}}`;
     const start = element?.selectionStart ?? body.length;
@@ -149,17 +266,48 @@ function Editor({
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <Card>
-        <CardHeader>
-          <CardTitle className="flex flex-wrap items-center gap-2">
-            Wording in use
-            {active && <Badge variant="success">Version {active.version}</Badge>}
-            {active?.isDefault && <Badge variant="neutral">Built-in wording</Badge>}
-          </CardTitle>
-          <CardDescription>
-            Saving makes a new version. Agreements already generated keep the wording they were
-            written with.
-          </CardDescription>
-        </CardHeader>
+        <IconCardHeader
+          icon={FileSignature}
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              Wording in use
+              {active && <Badge variant="success">Version {active.version}</Badge>}
+              {active?.isDefault && <Badge variant="neutral">Built-in wording</Badge>}
+              {changed && <Badge variant="warning">Unsaved changes</Badge>}
+            </span>
+          }
+          description="Saving makes a new version. Agreements already generated keep the wording they were written with."
+          aside={
+            <div
+              role="group"
+              aria-label="Show the wording"
+              className="flex w-fit gap-1 rounded-xl bg-muted p-1"
+            >
+              {(
+                [
+                  ['write', canManage ? 'Write' : 'Text', PenLine],
+                  ['preview', 'Preview', Eye],
+                ] as const
+              ).map(([value, label, Icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={mode === value}
+                  onClick={() => setMode(value)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    mode === value
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <Icon aria-hidden="true" className="size-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          }
+        />
         <CardContent>
           <form onSubmit={submit} noValidate className="flex flex-col gap-4">
             {!canManage && (
@@ -182,34 +330,47 @@ function Editor({
                 />
               )}
             </Field>
-            <Field
-              label="Agreement text"
-              hint={
-                <>
-                  A line that starts with <code className="font-mono">#</code> and a space is a
-                  heading. Leave an empty line between paragraphs. {body.length.toLocaleString()} of{' '}
-                  {BODY_MAX.toLocaleString()} characters.
-                </>
-              }
-              error={bodyError}
-            >
-              {(props) => (
-                <Textarea
-                  ref={textarea}
-                  rows={24}
-                  spellCheck
-                  readOnly={!canManage}
-                  className="h-auto font-mono text-xs leading-relaxed"
-                  {...props}
-                  value={body}
-                  onChange={(event) => {
-                    setBody(event.target.value);
-                    setErrors({});
-                    save.reset();
-                  }}
-                />
-              )}
-            </Field>
+            <div className={cn(mode === 'preview' && 'hidden')}>
+              <Field
+                label="Agreement text"
+                hint={
+                  <>
+                    A line that starts with <code className="font-mono">#</code> and a space is a
+                    heading. Leave an empty line between paragraphs. {body.length.toLocaleString()}{' '}
+                    of {BODY_MAX.toLocaleString()} characters.
+                  </>
+                }
+                error={bodyError}
+              >
+                {(props) => (
+                  <Textarea
+                    ref={textarea}
+                    rows={24}
+                    spellCheck
+                    readOnly={!canManage}
+                    className="h-auto font-mono text-xs leading-relaxed"
+                    {...props}
+                    value={body}
+                    onChange={(event) => {
+                      setBody(event.target.value);
+                      setErrors({});
+                      save.reset();
+                    }}
+                  />
+                )}
+              </Field>
+            </div>
+            {mode === 'preview' && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium">How the customer reads it</span>
+                <WordingPreview body={body} />
+                <span className="text-xs text-muted-foreground">
+                  Each highlighted part is filled in from the booking. Anything in red is not a
+                  placeholder the agreement knows, and saving will be refused.
+                </span>
+                {bodyError && <p className="text-sm text-destructive">{bodyError}</p>}
+              </div>
+            )}
             {canManage && (
               <div className="flex flex-wrap items-center justify-end gap-3">
                 {changed && (
@@ -246,10 +407,16 @@ function History({ templates }: { templates: ContractTemplateInfo[] }) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Version history</CardTitle>
-        <CardDescription>Newest first. Older versions can be read but not changed.</CardDescription>
-      </CardHeader>
+      <IconCardHeader
+        icon={HistoryIcon}
+        title="Version history"
+        description="Newest first. Older versions can be read but not changed."
+        aside={
+          <Badge>
+            {versions.length} {versions.length === 1 ? 'version' : 'versions'}
+          </Badge>
+        }
+      />
       <Table>
         <TableHeader>
           <TableRow>
@@ -271,7 +438,12 @@ function History({ templates }: { templates: ContractTemplateInfo[] }) {
               </TableCell>
               <TableCell className="break-words">{template.name}</TableCell>
               <TableCell className="whitespace-nowrap">
-                {formatDateTime(template.createdAt, timezone)}
+                <span className="flex flex-col">
+                  <span>{formatDate(template.createdAt, timezone)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatTime(template.createdAt, timezone)}
+                  </span>
+                </span>
               </TableCell>
               <TableCell>
                 {template.createdBy?.name ?? (template.isDefault ? 'Built in' : '—')}
@@ -301,14 +473,7 @@ function History({ templates }: { templates: ContractTemplateInfo[] }) {
             : undefined
         }
       >
-        {viewing && (
-          <pre
-            tabIndex={0}
-            className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-3 font-mono text-xs leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {viewing.body}
-          </pre>
-        )}
+        {viewing && <WordingPreview body={viewing.body} />}
       </Dialog>
     </Card>
   );

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { entitledFeatures, entitledStatus } from '@rentflow/database';
 import {
+  DEFAULT_IDLE_TIMEOUT_SECONDS,
+  idleReportSeconds,
   isPermissionKey,
   type AuthContext,
   type FeatureKey,
@@ -11,6 +13,18 @@ import { LicenceService } from '../../modules/licence/application/licence.servic
 import { PlatformPrismaService } from '../database/platform-prisma.service.js';
 import type { Principal } from '../http/request-context.js';
 import { TokenService } from './token.service.js';
+
+/** Why a session was ended, as stored in sessions.revoked_reason. */
+export const SESSION_END_REASONS = {
+  idle: 'idle',
+  signedInElsewhere: 'signed_in_elsewhere',
+} as const;
+
+/** Whether nobody has used the app for longer than the time-out, allowing for reports in flight. */
+export function isIdle(lastActiveAt: Date, idleTimeoutSeconds: number, now = Date.now()): boolean {
+  const allowed = idleTimeoutSeconds + idleReportSeconds(idleTimeoutSeconds) + 5;
+  return now - lastActiveAt.getTime() > allowed * 1000;
+}
 
 export interface ResolvedSession {
   principal: Principal;
@@ -40,6 +54,7 @@ export class PrincipalService {
         tenantId: true,
         revokedAt: true,
         expiresAt: true,
+        lastActiveAt: true,
         user: {
           select: {
             id: true,
@@ -70,6 +85,7 @@ export class PrincipalService {
             timezone: true,
             status: true,
             subscription: { select: { status: true, plan: { select: { features: true } } } },
+            businessSettings: { select: { idleTimeoutSeconds: true } },
           },
         },
         branches: { select: { branchId: true } },
@@ -84,6 +100,22 @@ export class PrincipalService {
       (membership) =>
         membership.tenant.id === session.tenantId && membership.tenant.status === 'ACTIVE',
     );
+    // Staff working in a business are signed out once they stop using the app
+    // for its idle time-out. Customers and platform administrators act in no
+    // business here, so the rule never reaches them.
+    const idleTimeoutSeconds = active
+      ? active.tenant.businessSettings
+        ? active.tenant.businessSettings.idleTimeoutSeconds
+        : DEFAULT_IDLE_TIMEOUT_SECONDS
+      : null;
+    if (idleTimeoutSeconds !== null && isIdle(session.lastActiveAt, idleTimeoutSeconds)) {
+      await db.session.updateMany({
+        where: { id: session.id, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: SESSION_END_REASONS.idle },
+      });
+      return undefined;
+    }
+
     // The plan decides, or on-premises the licence: see entitlements.ts.
     const features: FeatureKey[] = active?.tenant.subscription
       ? entitledFeatures(active.tenant.subscription.plan)
@@ -162,6 +194,7 @@ export class PrincipalService {
       subscriptionStatus,
       features,
       branchIds,
+      idleTimeoutSeconds,
       deployment: this.licence.deployment(),
       csrfToken: this.tokens.csrfTokenFor(session.id),
     };

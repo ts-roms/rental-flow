@@ -58,8 +58,9 @@ export function MonthView({ state, timezone, go, filter, today, onAdd }: ViewPro
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Scrolls sideways inside its own box on narrow screens. */}
-      <div className="overflow-x-auto">
+      {/* Scrolls sideways inside its own box on narrow screens. Relative, so the
+          screen-reader text inside stays in the box instead of widening the page. */}
+      <div className="relative overflow-x-auto">
         <div
           role="grid"
           aria-label={formatMonth(`${month}-01`)}

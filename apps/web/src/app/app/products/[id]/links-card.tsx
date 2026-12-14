@@ -18,6 +18,8 @@ import {
   Dialog,
 } from '@rentflow/ui';
 import { useState } from 'react';
+import { Link2 } from 'lucide-react';
+import { CardIconTile } from '@/components/icon-card-header';
 import { LINK_TYPE_LABELS, PRODUCT_STATUS, StatusBadge } from '@/components/catalog/labels';
 import { TextLink } from '@/components/text-link';
 import { LinksEditor } from './links-editor';
@@ -60,9 +62,12 @@ export function LinksCard({ product, canManage }: { product: ProductDetail; canM
 
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Bundle, accessories, and add-ons</CardTitle>
+      <CardHeader className="flex-row flex-wrap items-start gap-3 space-y-0">
+        <CardIconTile icon={Link2} />
+        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+          <CardTitle className="text-base leading-tight">
+            Bundle, accessories, and add-ons
+          </CardTitle>
           <CardDescription>Other products that go with this one.</CardDescription>
         </div>
         {canManage && (

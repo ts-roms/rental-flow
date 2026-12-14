@@ -15,9 +15,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   ConfirmDialog,
   Dialog,
   EmptyState,
@@ -31,13 +28,15 @@ import {
 } from '@rentflow/ui';
 import { notificationTemplateSchema, type NotificationTemplateInput } from '@rentflow/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BellOff, Eye } from 'lucide-react';
+import { BellOff, Eye, ListFilter } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { useUrlView } from '@/components/list/use-url-view';
 import {
   asEventKey,
   AUDIENCE_LABELS,
+  CHANNEL_ICONS,
   CHANNEL_LABELS,
   CHANNEL_ORDER,
 } from '@/components/notifications/labels';
@@ -407,13 +406,11 @@ export function WordingTab({
   return (
     <>
       <Card>
-        <CardHeader>
-          <CardTitle>Choose a notification</CardTitle>
-          <CardDescription>
-            Every notification has built-in wording. Write your own where you want it to sound like
-            your business.
-          </CardDescription>
-        </CardHeader>
+        <IconCardHeader
+          icon={ListFilter}
+          title="Choose a notification"
+          description="Every notification has built-in wording. Write your own where you want it to sound like your business."
+        />
         <CardContent className="flex flex-wrap items-end gap-x-6 gap-y-4">
           <Field label="Notification" className="w-full sm:w-80">
             {(props) => (
@@ -455,22 +452,21 @@ export function WordingTab({
 
       {setting && channel && (
         <Card>
-          <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <CardTitle>
-                {event.label}: {CHANNEL_LABELS[channel].toLowerCase()}
-              </CardTitle>
-              <CardDescription>{event.description}</CardDescription>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {setting.customised ? (
-                <Badge variant="info">Your own wording</Badge>
-              ) : (
-                <Badge>Built-in wording</Badge>
-              )}
-              {!setting.enabled && <Badge variant="warning">Switched off</Badge>}
-            </div>
-          </CardHeader>
+          <IconCardHeader
+            icon={CHANNEL_ICONS[channel]}
+            title={`${event.label}: ${CHANNEL_LABELS[channel].toLowerCase()}`}
+            description={event.description}
+            aside={
+              <div className="flex flex-wrap gap-2">
+                {setting.customised ? (
+                  <Badge variant="info">Your own wording</Badge>
+                ) : (
+                  <Badge>Built-in wording</Badge>
+                )}
+                {!setting.enabled && <Badge variant="warning">Switched off</Badge>}
+              </div>
+            }
+          />
           <CardContent className="flex flex-col gap-4">
             {channel === 'SMS' && !settings.smsAvailable && (
               <Alert variant="warning">

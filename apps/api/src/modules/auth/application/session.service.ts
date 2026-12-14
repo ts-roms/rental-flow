@@ -3,7 +3,10 @@ import { AuthErrorCodes, ErrorCodes, type AuthContext, type SessionInfo } from '
 import { ENV, type ApiEnv } from '../../../common/config/config.module.js';
 import { AppException } from '../../../common/http/app.exception.js';
 import { currentRequestContext } from '../../../common/http/request-context.js';
-import { PrincipalService } from '../../../common/security/principal.service.js';
+import {
+  PrincipalService,
+  SESSION_END_REASONS,
+} from '../../../common/security/principal.service.js';
 import { TokenService } from '../../../common/security/token.service.js';
 import { AuditService } from '../../audit/application/audit.service.js';
 import { SessionRepository } from '../infrastructure/session.repository.js';
@@ -22,6 +25,25 @@ export interface IssuedSession {
 
 const sessionExpired = () =>
   new AppException(401, AuthErrorCodes.SESSION_EXPIRED, 'Your session has ended. Sign in again.');
+
+/** The error for a session that has ended, saying why when the person can do something about it. */
+function sessionEnded(reason: string | null): AppException {
+  if (reason === SESSION_END_REASONS.signedInElsewhere) {
+    return new AppException(
+      401,
+      AuthErrorCodes.SIGNED_IN_ELSEWHERE,
+      'You signed in on another device, so you were signed out here.',
+    );
+  }
+  if (reason === SESSION_END_REASONS.idle) {
+    return new AppException(
+      401,
+      AuthErrorCodes.IDLE_TIMEOUT,
+      'You were signed out because the app was not used for a while.',
+    );
+  }
+  return sessionExpired();
+}
 
 @Injectable()
 export class SessionService {
@@ -49,7 +71,35 @@ export class SessionService {
       expiresAt: this.refreshExpiry(),
       refreshTokenHash: this.tokens.hashOpaqueToken(refreshToken),
     });
+    if (tenantId) await this.keepToOneSession(userId, sessionId, tenantId);
     return this.issue(userId, sessionId, refreshToken);
+  }
+
+  /**
+   * A business that keeps its staff to one session each: the session just
+   * started (or just moved into the business) is the one kept, and the person's
+   * other staff sessions end. Those devices are told why on their next request.
+   */
+  private async keepToOneSession(userId: string, sessionId: string, tenantId: string) {
+    if (!(await this.sessions.singleSessionFor(tenantId))) return;
+    const ended = await this.sessions.revokeOtherStaffSessions(
+      userId,
+      sessionId,
+      SESSION_END_REASONS.signedInElsewhere,
+    );
+    if (ended > 0) {
+      await this.audit.securityEvent({
+        type: 'SESSIONS_REPLACED',
+        userId,
+        tenantId,
+        metadata: { sessionId, ended },
+      });
+    }
+  }
+
+  /** The person did something in the app: their idle time-out starts again. */
+  markActive(sessionId: string): Promise<void> {
+    return this.sessions.markActive(sessionId);
   }
 
   /**
@@ -63,7 +113,8 @@ export class SessionService {
 
     const now = Date.now();
     const { session } = record;
-    if (session.revokedAt || session.expiresAt.getTime() <= now) throw sessionExpired();
+    if (session.revokedAt) throw sessionEnded(session.revokedReason);
+    if (session.expiresAt.getTime() <= now) throw sessionExpired();
     if (record.expiresAt.getTime() <= now) throw sessionExpired();
 
     const won = record.usedAt === null && (await this.sessions.consumeRefreshToken(record.id));
@@ -108,6 +159,7 @@ export class SessionService {
     tenantId: string,
   ): Promise<{ context: AuthContext; accessToken: string }> {
     await this.sessions.setTenant(sessionId, tenantId);
+    await this.keepToOneSession(userId, sessionId, tenantId);
     const resolved = await this.principals.resolve(sessionId);
     if (!resolved) throw sessionExpired();
     return {
@@ -118,7 +170,7 @@ export class SessionService {
 
   async context(sessionId: string): Promise<AuthContext> {
     const resolved = await this.principals.resolve(sessionId);
-    if (!resolved) throw sessionExpired();
+    if (!resolved) throw sessionEnded(await this.sessions.endReason(sessionId));
     return resolved.context;
   }
 
@@ -161,7 +213,7 @@ export class SessionService {
     refreshToken: string,
   ): Promise<IssuedSession> {
     const resolved = await this.principals.resolve(sessionId);
-    if (!resolved) throw sessionExpired();
+    if (!resolved) throw sessionEnded(await this.sessions.endReason(sessionId));
     return {
       context: resolved.context,
       accessToken: await this.tokens.signAccessToken({ userId, sessionId }),

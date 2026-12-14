@@ -103,6 +103,18 @@ export const updateBusinessProfileSchema = z.object({
 });
 export type UpdateBusinessProfileInput = z.infer<typeof updateBusinessProfileSchema>;
 
+export const signInRulesSchema = z.object({
+  singleSession: z.boolean(),
+  /** Null turns the idle time-out off. */
+  idleTimeoutSeconds: z
+    .number()
+    .int()
+    .min(30, 'Use at least 30 seconds')
+    .max(86_400, 'Use at most 24 hours')
+    .nullable(),
+});
+export type SignInRulesInput = z.infer<typeof signInRulesSchema>;
+
 export const createHolidaySchema = z.object({
   date: z.iso.date('Choose a date'),
   name: z.string().trim().min(1, 'Enter a name').max(80),

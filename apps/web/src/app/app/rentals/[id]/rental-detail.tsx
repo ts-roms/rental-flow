@@ -7,6 +7,7 @@ import {
   type InspectionInfo,
   type RentalAction,
   type RentalChargeInfo,
+  type RentalChargeType,
   type RentalDetail,
   type RentalItemInfo,
 } from '@rentflow/types';
@@ -25,14 +26,32 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  cn,
 } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowRightLeft,
+  CalendarClock,
+  CalendarPlus,
+  ClipboardCheck,
+  FileSignature,
+  Hammer,
+  Mail,
+  MapPin,
+  PackageCheck,
+  PackageX,
+  Phone,
+  Receipt,
+  Timer,
+  Undo2,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { TimezoneNote } from '@/components/bookings/labels';
 import { CONDITION_LABELS } from '@/components/catalog/labels';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
-import { Detail, DetailList } from '@/components/detail-list';
 import { DocumentChip } from '@/components/documents/document-chip';
 import { RaiseMaintenanceRequest } from '@/components/maintenance/raise-from-damage';
 import { PageHeader } from '@/components/page-header';
@@ -44,6 +63,7 @@ import {
   readingParts,
   RentalStatusBadge,
 } from '@/components/rentals/labels';
+import { isZeroMoney } from '@/components/rentals/money';
 import { RequirePermission } from '@/components/require-permission';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
@@ -54,13 +74,292 @@ import { ChargeDialog, ExtendDialog, WaiveDialog } from './rental-actions';
 
 const PARENTS = [{ href: '/app/rentals', label: 'Rentals' }];
 
+/** The picture for each kind of charge. */
+const CHARGE_ICONS: Record<RentalChargeType, LucideIcon> = {
+  EXTENSION: CalendarPlus,
+  LATE_FEE: Timer,
+  DAMAGE: Hammer,
+  MISSING_ITEM: PackageX,
+  SERVICE: Wrench,
+};
+
+/** A section's title with its icon tile, and what it holds. */
+function SectionTitle({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description?: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <span
+        aria-hidden="true"
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+      >
+        <Icon className="size-[1.125rem]" />
+      </span>
+      <div className="flex min-w-0 flex-col gap-1">
+        <CardTitle>{title}</CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+      </div>
+    </div>
+  );
+}
+
+/** A span of time in words, to the two largest units: "3 days 4 hours", "45 minutes". */
+function spanWords(ms: number): string {
+  const minutes = Math.max(0, Math.round(Math.abs(ms) / 60_000));
+  const unit = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  if (minutes < 60) return minutes < 1 ? 'under a minute' : unit(minutes, 'minute');
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest ? `${unit(hours, 'hour')} ${unit(rest, 'minute')}` : unit(hours, 'hour');
+  }
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  return rest ? `${unit(days, 'day')} ${unit(rest, 'hour')}` : unit(days, 'day');
+}
+
+/** Where the rental stands against its due time, in words and a tone. */
+function standing(rental: RentalDetail, now: number): { text: string; tone: string } {
+  const due = Date.parse(rental.dueAt);
+  if (rental.returnedAt) {
+    const late = Date.parse(rental.returnedAt) - due;
+    return late > 60_000
+      ? { text: `Came back ${spanWords(late)} late`, tone: 'text-destructive' }
+      : { text: 'Came back on time', tone: 'text-success' };
+  }
+  const left = due - now;
+  if (left < 0) return { text: `${spanWords(left)} late`, tone: 'text-destructive' };
+  return {
+    text: `Due back in ${spanWords(left)}`,
+    tone: left < 86_400_000 ? 'text-warning' : 'text-foreground',
+  };
+}
+
+/** One point in the rental's period: handed over, due back, or returned. */
+function Milestone({
+  icon: Icon,
+  label,
+  when,
+  done,
+  danger,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  when: string;
+  done: boolean;
+  danger?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <li className="flex min-w-0 gap-3">
+      <span
+        aria-hidden="true"
+        className={cn(
+          'inline-flex size-9 shrink-0 items-center justify-center rounded-full border-2',
+          danger
+            ? 'border-destructive bg-destructive/10 text-destructive'
+            : done
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-border bg-card text-muted-foreground',
+        )}
+      >
+        <Icon className="size-4" />
+      </span>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {label}
+        </span>
+        <span className="font-semibold">{when}</span>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** The period at a glance: when it went out, when it is due, when it came back. */
+function PeriodCard({ rental }: { rental: RentalDetail }) {
+  const { can } = useAuth();
+  const [now] = useState(() => Date.now());
+  const tz = rental.timezone;
+  const money = (amount: string) => formatMoney(amount, rental.currency);
+  const from = Date.parse(rental.checkedOutAt);
+  const to = Date.parse(rental.dueAt);
+  const end = rental.returnedAt ? Date.parse(rental.returnedAt) : now;
+  const share = to > from ? Math.min(1, Math.max(0, (end - from) / (to - from))) : 1;
+  const late = rental.overdue || (rental.returnedAt !== null && end > to + 60_000);
+  const where = standing(rental, now);
+  const nobody = 'someone no longer on the team';
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-5 pt-5">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm text-muted-foreground">
+              {rental.returnedAt ? 'This rental is closed' : 'This rental is out'}
+            </span>
+            <span className={cn('text-2xl font-semibold tracking-tight', where.tone)}>
+              {where.text}
+            </span>
+          </div>
+          <span className="text-sm text-muted-foreground">
+            {spanWords(to - from)} in all
+            {rental.extensions.length > 0 &&
+              `, extended ${rental.extensions.length === 1 ? 'once' : `${rental.extensions.length} times`}`}
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-muted">
+            <span
+              className={cn(
+                'block h-full rounded-full',
+                late ? 'bg-destructive' : rental.returnedAt ? 'bg-success' : 'bg-primary',
+              )}
+              style={{ width: `${Math.round(share * 100)}%` }}
+            />
+          </span>
+        </div>
+
+        <ol aria-label="The rental period" className="grid gap-5 md:grid-cols-3">
+          <Milestone
+            icon={ArrowRightLeft}
+            label="Handed over"
+            when={formatDateTime(rental.checkedOutAt, tz)}
+            done
+          >
+            <span className="text-xs text-muted-foreground">
+              by {rental.checkedOutBy?.name ?? nobody}
+            </span>
+            {rental.checkOutNotes && (
+              <p className="mt-1 whitespace-pre-wrap break-words rounded-md bg-muted px-2.5 py-1.5 text-sm">
+                {rental.checkOutNotes}
+              </p>
+            )}
+          </Milestone>
+          <Milestone
+            icon={CalendarClock}
+            label="Due back"
+            when={formatDateTime(rental.dueAt, tz)}
+            done={rental.returnedAt !== null}
+            danger={rental.overdue}
+          >
+            {rental.overdue && (
+              <span className="text-xs font-medium text-destructive">Overdue</span>
+            )}
+          </Milestone>
+          <Milestone
+            icon={Undo2}
+            label="Returned"
+            when={rental.returnedAt ? formatDateTime(rental.returnedAt, tz) : 'Not yet'}
+            done={rental.returnedAt !== null}
+          >
+            {rental.returnedAt && (
+              <span className="text-xs text-muted-foreground">
+                taken back by {rental.checkedInBy?.name ?? nobody}
+              </span>
+            )}
+            {rental.checkInNotes && (
+              <p className="mt-1 whitespace-pre-wrap break-words rounded-md bg-muted px-2.5 py-1.5 text-sm">
+                {rental.checkInNotes}
+              </p>
+            )}
+          </Milestone>
+        </ol>
+        <TimezoneNote timezone={tz} />
+      </CardContent>
+
+      <dl className="grid gap-px overflow-hidden rounded-b-xl border-t border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+        <div className="flex flex-col gap-1 bg-card px-5 py-4">
+          <dt className="text-xs text-muted-foreground">Customer</dt>
+          <dd className="flex min-w-0 flex-col gap-1">
+            <span className="font-medium">
+              {can('customers.read') ? (
+                <TextLink href={`/app/customers/${rental.customer.id}`}>
+                  {rental.customer.displayName}
+                </TextLink>
+              ) : (
+                rental.customer.displayName
+              )}
+            </span>
+            {rental.customerContact.email && (
+              <a
+                href={`mailto:${rental.customerContact.email}`}
+                className="inline-flex min-w-0 items-center gap-1.5 break-all text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Mail aria-hidden="true" className="size-3.5 shrink-0" />
+                {rental.customerContact.email}
+              </a>
+            )}
+            {rental.customerContact.phone && (
+              <a
+                href={`tel:${rental.customerContact.phone}`}
+                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Phone aria-hidden="true" className="size-3.5" />
+                {rental.customerContact.phone}
+              </a>
+            )}
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1 bg-card px-5 py-4">
+          <dt className="text-xs text-muted-foreground">Booking</dt>
+          <dd className="flex flex-col gap-1">
+            <span className="font-mono font-medium">
+              {can('bookings.read') ? (
+                <TextLink href={`/app/bookings/${rental.booking.id}`}>
+                  {rental.booking.reference}
+                </TextLink>
+              ) : (
+                rental.booking.reference
+              )}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <MapPin aria-hidden="true" className="size-3.5" />
+              {rental.branch.name}
+            </span>
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1 bg-card px-5 py-4">
+          <dt className="text-xs text-muted-foreground">Booking total</dt>
+          <dd className="text-lg font-semibold tabular-nums">{money(rental.bookingTotal)}</dd>
+        </div>
+        <div className="flex flex-col gap-1 bg-card px-5 py-4">
+          <dt className="text-xs text-muted-foreground">Charges added during the rental</dt>
+          <dd
+            className={cn(
+              'text-lg font-semibold tabular-nums',
+              !isZeroMoney(rental.chargesOutstanding) && 'text-destructive',
+            )}
+          >
+            {money(rental.chargesOutstanding)}
+          </dd>
+        </div>
+      </dl>
+    </Card>
+  );
+}
+
 function ItemRow({ item, returned }: { item: RentalItemInfo; returned: boolean }) {
   const product = item.variant ? `${item.product.name} (${item.variant.name})` : item.product.name;
   const out = readingParts(item.outReadings);
   const back = readingParts(item.inReadings);
   return (
-    <li className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
+    <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+        >
+          <PackageCheck className="size-4" />
+        </span>
         <span className="font-medium">
           {item.quantity > 1 && `${item.quantity.toLocaleString()} × `}
           {item.label}
@@ -73,8 +372,8 @@ function ItemRow({ item, returned }: { item: RentalItemInfo; returned: boolean }
           <Badge variant="danger">{item.quantityMissing.toLocaleString()} missing</Badge>
         )}
       </div>
-      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-        <div>
+      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <div className="rounded-lg border border-border px-3 py-2">
           <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             At hand-over
           </dt>
@@ -85,7 +384,12 @@ function ItemRow({ item, returned }: { item: RentalItemInfo; returned: boolean }
               : !item.outCondition && <span className="text-muted-foreground">Nothing noted.</span>}
           </dd>
         </div>
-        <div>
+        <div
+          className={cn(
+            'rounded-lg border px-3 py-2',
+            returned ? 'border-border' : 'border-dashed border-border',
+          )}
+        >
           <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             At return
           </dt>
@@ -203,32 +507,54 @@ function InspectionBlock({
   );
 }
 
-function InspectionsCard({ rental, type }: { rental: RentalDetail; type: InspectionInfo['type'] }) {
+function InspectionColumn({
+  rental,
+  type,
+}: {
+  rental: RentalDetail;
+  type: InspectionInfo['type'];
+}) {
   const inspections = rental.inspections.filter((inspection) => inspection.type === type);
+  return (
+    <section
+      aria-label={type === 'CHECK_OUT' ? 'Hand-over inspection' : 'Return inspection'}
+      className="flex min-w-0 flex-col gap-3"
+    >
+      <h3 className="text-sm font-semibold">
+        {type === 'CHECK_OUT' ? 'Hand-over inspection' : 'Return inspection'}
+      </h3>
+      {inspections.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
+          {type === 'CHECK_OUT'
+            ? 'Nothing was recorded at the hand-over.'
+            : rental.status === 'RETURNED'
+              ? 'Nothing was recorded at the return.'
+              : 'Recorded when the units are taken back.'}
+        </p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-border">
+          {inspections.map((inspection) => (
+            <InspectionBlock key={inspection.id} inspection={inspection} rental={rental} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function InspectionsCard({ rental }: { rental: RentalDetail }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{type === 'CHECK_OUT' ? 'Hand-over inspection' : 'Return inspection'}</CardTitle>
-        <CardDescription>
-          Photographs open one at a time when you choose them. Each opening is recorded.
-        </CardDescription>
+        <SectionTitle
+          icon={ClipboardCheck}
+          title="Inspections"
+          description="Photographs open one at a time when you choose them. Each opening is recorded."
+        />
       </CardHeader>
-      <CardContent>
-        {inspections.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {type === 'CHECK_OUT'
-              ? 'Nothing was recorded at the hand-over.'
-              : rental.status === 'RETURNED'
-                ? 'Nothing was recorded at the return.'
-                : 'Recorded when the units are taken back.'}
-          </p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-border">
-            {inspections.map((inspection) => (
-              <InspectionBlock key={inspection.id} inspection={inspection} rental={rental} />
-            ))}
-          </ul>
-        )}
+      <CardContent className="grid gap-6 md:grid-cols-2 md:divide-x md:divide-border [&>*:last-child]:md:pl-6">
+        <InspectionColumn rental={rental} type="CHECK_OUT" />
+        <InspectionColumn rental={rental} type="CHECK_IN" />
       </CardContent>
     </Card>
   );
@@ -251,13 +577,16 @@ function ChargesCard({
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1.5">
-          <CardTitle>Charges during the rental</CardTitle>
-          <CardDescription>
-            On top of the booking&rsquo;s own price of {money(rental.bookingTotal)}, which includes
-            a refundable deposit of {money(rental.bookingDeposit)}.
-          </CardDescription>
-        </div>
+        <SectionTitle
+          icon={Receipt}
+          title="Charges during the rental"
+          description={
+            <>
+              On top of the booking&rsquo;s own price of {money(rental.bookingTotal)}, which
+              includes a refundable deposit of {money(rental.bookingDeposit)}.
+            </>
+          }
+        />
         {canAdd && (
           <Button variant="outline" size="sm" onClick={onAdd}>
             Add charge
@@ -280,60 +609,80 @@ function ChargesCard({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rental.charges.map((charge) => (
-              <TableRow key={charge.id}>
-                <TableCell>
-                  <span className="font-medium">{RENTAL_CHARGE_TYPE_LABELS[charge.type]}</span>
-                  <span className="block break-words text-sm text-muted-foreground">
-                    {charge.description}
-                  </span>
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-sm">
-                  {formatDateTime(charge.createdAt, rental.timezone)}
-                  <span className="block text-xs text-muted-foreground">
-                    {charge.createdBy?.name ?? 'Automatically'}
-                  </span>
-                </TableCell>
-                <TableCell
-                  className={`whitespace-nowrap text-right tabular-nums ${charge.status === 'WAIVED' ? 'text-muted-foreground line-through' : ''}`}
-                >
-                  {money(charge.amount)}
-                </TableCell>
-                <TableCell>
-                  {charge.status === 'WAIVED' ? (
-                    <>
-                      <Badge variant="neutral">Waived</Badge>
-                      {charge.waivedReason && (
-                        <span className="mt-1 block max-w-xs break-words text-xs text-muted-foreground">
-                          {charge.waivedReason}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <Badge variant="warning">Owed</Badge>
-                  )}
-                </TableCell>
-                {canWaive && (
-                  <TableCell className="text-right">
-                    {charge.status === 'PENDING' && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-destructive"
-                        aria-label={`Waive ${RENTAL_CHARGE_TYPE_LABELS[charge.type]}: ${charge.description}`}
-                        onClick={() => onWaive(charge)}
+            {rental.charges.map((charge) => {
+              const Icon = CHARGE_ICONS[charge.type];
+              return (
+                <TableRow key={charge.id}>
+                  <TableCell className="min-w-64">
+                    <span className="flex items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
+                          charge.status === 'WAIVED'
+                            ? 'bg-muted text-muted-foreground'
+                            : 'bg-warning/15 text-warning',
+                        )}
                       >
-                        Waive
-                      </Button>
+                        <Icon className="size-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="font-medium">
+                          {RENTAL_CHARGE_TYPE_LABELS[charge.type]}
+                        </span>
+                        <span className="block break-words text-sm text-muted-foreground">
+                          {charge.description}
+                        </span>
+                      </span>
+                    </span>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">
+                    {formatDateTime(charge.createdAt, rental.timezone)}
+                    <span className="block text-xs text-muted-foreground">
+                      {charge.createdBy?.name ?? 'Automatically'}
+                    </span>
+                  </TableCell>
+                  <TableCell
+                    className={`whitespace-nowrap text-right tabular-nums ${charge.status === 'WAIVED' ? 'text-muted-foreground line-through' : ''}`}
+                  >
+                    {money(charge.amount)}
+                  </TableCell>
+                  <TableCell>
+                    {charge.status === 'WAIVED' ? (
+                      <>
+                        <Badge variant="neutral">Waived</Badge>
+                        {charge.waivedReason && (
+                          <span className="mt-1 block max-w-xs break-words text-xs text-muted-foreground">
+                            {charge.waivedReason}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <Badge variant="warning">Owed</Badge>
                     )}
                   </TableCell>
-                )}
-              </TableRow>
-            ))}
+                  {canWaive && (
+                    <TableCell className="text-right">
+                      {charge.status === 'PENDING' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive"
+                          aria-label={`Waive ${RENTAL_CHARGE_TYPE_LABELS[charge.type]}: ${charge.description}`}
+                          onClick={() => onWaive(charge)}
+                        >
+                          Waive
+                        </Button>
+                      )}
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       )}
-      <div className="flex flex-col gap-2 border-t border-border px-5 py-4">
+      <div className="flex flex-col gap-2 border-t border-border bg-muted/30 px-5 py-4">
         <div className="flex items-baseline justify-between gap-4 text-sm">
           <span className="font-medium">Total of these charges</span>
           <span className="text-base font-semibold tabular-nums">
@@ -350,7 +699,6 @@ function ChargesCard({
 }
 
 function RentalView({ rental }: { rental: RentalDetail }) {
-  const { can } = useAuth();
   const [extending, setExtending] = useState(false);
   const [charging, setCharging] = useState(false);
   const [waiving, setWaiving] = useState<RentalChargeInfo | null>(null);
@@ -395,104 +743,19 @@ function RentalView({ rental }: { rental: RentalDetail }) {
         </Alert>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Rental</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <DetailList>
-              <Detail label="Booking">
-                {can('bookings.read') ? (
-                  <TextLink href={`/app/bookings/${rental.booking.id}`}>
-                    {rental.booking.reference}
-                  </TextLink>
-                ) : (
-                  rental.booking.reference
-                )}
-              </Detail>
-              <Detail label="Branch">{rental.branch.name}</Detail>
-              <Detail label="Handed over">
-                {formatDateTime(rental.checkedOutAt, tz)}
-                <span className="block text-xs font-normal text-muted-foreground">
-                  by {rental.checkedOutBy?.name ?? 'someone no longer on the team'}
-                </span>
-              </Detail>
-              <Detail label="Due back">{formatDateTime(rental.dueAt, tz)}</Detail>
-              <Detail label="Returned">
-                {rental.returnedAt ? (
-                  <>
-                    {formatDateTime(rental.returnedAt, tz)}
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      taken back by {rental.checkedInBy?.name ?? 'someone no longer on the team'}
-                    </span>
-                  </>
-                ) : (
-                  'Not yet'
-                )}
-              </Detail>
-            </DetailList>
-            <TimezoneNote timezone={tz} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Customer</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <DetailList>
-              <Detail label="Name">
-                {can('customers.read') ? (
-                  <TextLink href={`/app/customers/${rental.customer.id}`}>
-                    {rental.customer.displayName}
-                  </TextLink>
-                ) : (
-                  rental.customer.displayName
-                )}
-              </Detail>
-              <Detail label="Email">{rental.customerContact.email ?? '—'}</Detail>
-              <Detail label="Phone">{rental.customerContact.phone || '—'}</Detail>
-              <Detail label="Booking total">
-                <span className="tabular-nums">{money(rental.bookingTotal)}</span>
-              </Detail>
-              <Detail label="Charges added during the rental">
-                <span className="tabular-nums">{money(rental.chargesOutstanding)}</span>
-              </Detail>
-            </DetailList>
-          </CardContent>
-        </Card>
-      </div>
-
-      {(rental.checkOutNotes || rental.checkInNotes) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Notes</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
-            {rental.checkOutNotes && (
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  At hand-over
-                </p>
-                <p className="whitespace-pre-wrap break-words">{rental.checkOutNotes}</p>
-              </div>
-            )}
-            {rental.checkInNotes && (
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  At return
-                </p>
-                <p className="whitespace-pre-wrap break-words">{rental.checkInNotes}</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <PeriodCard rental={rental} />
 
       <Card>
         <CardHeader>
-          <CardTitle>Items</CardTitle>
+          <SectionTitle
+            icon={PackageCheck}
+            title="Items"
+            description={
+              returned
+                ? 'What went out, and how it came back.'
+                : 'What went out. The return side fills in when the units are taken back.'
+            }
+          />
         </CardHeader>
         <CardContent>
           <ul className="flex flex-col divide-y divide-border">
@@ -503,10 +766,7 @@ function RentalView({ rental }: { rental: RentalDetail }) {
         </CardContent>
       </Card>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <InspectionsCard rental={rental} type="CHECK_OUT" />
-        <InspectionsCard rental={rental} type="CHECK_IN" />
-      </div>
+      <InspectionsCard rental={rental} />
 
       <ChargesCard
         rental={rental}
@@ -521,8 +781,11 @@ function RentalView({ rental }: { rental: RentalDetail }) {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Extensions</CardTitle>
-            <CardDescription>Each time the due time was moved later.</CardDescription>
+            <SectionTitle
+              icon={CalendarPlus}
+              title="Extensions"
+              description="Each time the due time was moved later."
+            />
           </CardHeader>
           <CardContent>
             {rental.extensions.length === 0 ? (
@@ -558,7 +821,7 @@ function RentalView({ rental }: { rental: RentalDetail }) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Rental agreement</CardTitle>
+            <SectionTitle icon={FileSignature} title="Rental agreement" />
           </CardHeader>
           <CardContent>
             {rental.contract ? (

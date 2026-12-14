@@ -163,6 +163,20 @@ export class Browser {
   login(email: string, password = PASSWORD) {
     return this.post('/auth/login', { email, password });
   }
+
+  /**
+   * Lets the business's staff be signed in on several devices at once, for
+   * tests about having more than one session. A new business allows only one.
+   */
+  async allowSeveralSessions() {
+    const response = await this.put('/business/sign-in-rules', {
+      singleSession: false,
+      idleTimeoutSeconds: 900,
+    });
+    if (response.status !== 200) {
+      throw new Error(`sign-in rules failed: ${response.status} ${JSON.stringify(response.body)}`);
+    }
+  }
 }
 
 /** The raw value of a cookie set by a response. */

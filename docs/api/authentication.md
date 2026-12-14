@@ -27,9 +27,24 @@ Each refresh token works once. Using it returns a new one. If a used token is pr
 
 Rotation does not extend the session beyond its original 30 days.
 
+### Staff sign-in rules
+
+Each business sets two rules for its staff in **Settings → Sign-in** (`GET`/`PUT /business/sign-in-rules`, `settings.read`/`settings.manage`). They apply to sessions acting in a business. Customers on a public booking site and platform administrators act in no business, so the rules never reach them.
+
+| Rule                   | Default    | Effect                                                                                                                                                                                                                            |
+| ---------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One session per person | On         | Signing in (or switching into the business) ends the person's other staff sessions, with reason `signed_in_elsewhere` and a `SESSIONS_REPLACED` security event. The other device's next refresh answers `401 SIGNED_IN_ELSEWHERE` |
+| Idle time-out          | 15 minutes | 30 seconds to 24 hours, or never. A session nobody has used for that long is ended on its next request (reason `idle`); its refresh answers `401 IDLE_TIMEOUT`                                                                    |
+
+**What counts as use.** `sessions.last_active_at` moves only when the app calls `POST /auth/activity`, which it does when the person types, clicks, scrolls or touches the page: at most every third of the time-out, between 5 and 60 seconds. Background requests (polling, data loading, refresh) do not move it. The server allows that reporting interval plus 5 seconds on top of the time-out, so a report still in flight does not sign anyone out. An ended session cannot be brought back by reporting use.
+
+**In the app.** All tabs share the last use through `localStorage`. Before the time-out (a minute, or half the time-out when shorter) the app asks "Are you still there?" with a countdown; only its button keeps the session. At the time-out the app signs out and opens `/login?reason=idle`. A session ended by a sign-in elsewhere opens `/login?reason=elsewhere`. The sign-in page says which happened.
+
+**Changing the rules** ends no session that is already open: a new time-out applies from each session's next request, and one session per person from the next sign-in.
+
 ## Endpoints
 
-Session-returning endpoints answer with `AuthContext`: `sessionId`, `user`, `tenant`, `roles`, `permissions`, `memberships`, `csrfToken`.
+Session-returning endpoints answer with `AuthContext`: `sessionId`, `user`, `tenant`, `roles`, `permissions`, `memberships`, `idleTimeoutSeconds` (null when no time-out applies), `csrfToken`.
 
 | Method and path                  | Auth    | Purpose                                                 |
 | -------------------------------- | ------- | ------------------------------------------------------- |
@@ -38,6 +53,7 @@ Session-returning endpoints answer with `AuthContext`: `sessionId`, `user`, `ten
 | `POST /auth/refresh`             | Cookie  | Rotate the refresh token                                |
 | `POST /auth/logout`              | Public  | End the session (works with an expired access token)    |
 | `GET /auth/me`                   | Session | Current session                                         |
+| `POST /auth/activity`            | Session | The person is using the app: restarts the idle time-out |
 | `POST /auth/switch-tenant`       | Session | Act in another business the user belongs to             |
 | `POST /auth/verify-email`        | Public  | Confirm an address with the emailed token               |
 | `POST /auth/resend-verification` | Session | Send the verification email again                       |
@@ -80,6 +96,7 @@ Fixed windows in Redis. If Redis is unavailable these endpoints answer `503` rat
 | Refresh                    | 120 per minute per IP                           |
 | Resend verification        | 3 per 15 min per user                           |
 | Change password            | 10 per 15 min per user                          |
+| Activity                   | 60 per minute per user                          |
 | Invitation preview, accept | 30 and 20 per 15 min per IP                     |
 
 Set `TRUST_PROXY` to the number of reverse proxies in front of the API, or every client shares the proxy's IP.
@@ -94,7 +111,7 @@ Set `TRUST_PROXY` to the number of reverse proxies in front of the API, or every
 
 ## Error codes
 
-`INVALID_CREDENTIALS`, `SESSION_EXPIRED`, `REFRESH_TOKEN_REUSED`, `REFRESH_IN_PROGRESS`, `CSRF_FAILED`, `ORIGIN_NOT_ALLOWED`, `EMAIL_TAKEN`, `TOKEN_INVALID`, `TENANT_UNAVAILABLE`, `NO_TENANT_CONTEXT`, `PERMISSION_DENIED`, `CANNOT_GRANT`, `LAST_OWNER`, `ROLE_IN_USE`, `SYSTEM_ROLE`, plus the general codes in `@rentflow/types`.
+`INVALID_CREDENTIALS`, `SESSION_EXPIRED`, `SIGNED_IN_ELSEWHERE`, `IDLE_TIMEOUT`, `REFRESH_TOKEN_REUSED`, `REFRESH_IN_PROGRESS`, `CSRF_FAILED`, `ORIGIN_NOT_ALLOWED`, `EMAIL_TAKEN`, `TOKEN_INVALID`, `TENANT_UNAVAILABLE`, `NO_TENANT_CONTEXT`, `PERMISSION_DENIED`, `CANNOT_GRANT`, `LAST_OWNER`, `ROLE_IN_USE`, `SYSTEM_ROLE`, plus the general codes in `@rentflow/types`.
 
 ## Not implemented yet
 

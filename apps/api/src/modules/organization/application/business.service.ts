@@ -1,15 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { DEFAULT_BUSINESS_HOURS, Prisma } from '@rentflow/database';
 import {
+  DEFAULT_IDLE_TIMEOUT_SECONDS,
   ErrorCodes,
   WEEKDAYS,
   type BusinessHours,
   type BusinessProfile,
   type HolidayInfo,
+  type SignInRules,
 } from '@rentflow/types';
 import {
   businessHoursSchema,
   type CreateHolidayInput,
+  type SignInRulesInput,
   type UpdateBusinessProfileInput,
 } from '@rentflow/validation';
 import { TenantDb, type TenantTx } from '../../../common/database/tenant-db.service.js';
@@ -93,6 +96,51 @@ export class BusinessService {
       }
       return after;
     });
+  }
+
+  /** How the business's staff stay signed in. */
+  signInRules(): Promise<SignInRules> {
+    return this.tenantDb.run((tx, tenantId) => this.loadSignInRules(tx, tenantId));
+  }
+
+  /**
+   * Changes how staff stay signed in. Sessions already open are not ended:
+   * a new idle time-out applies to them from their next request, and one
+   * session per person from the next time someone signs in.
+   */
+  updateSignInRules(input: SignInRulesInput): Promise<SignInRules> {
+    return this.tenantDb.run(async (tx, tenantId) => {
+      const before = await this.loadSignInRules(tx, tenantId);
+      const data = {
+        singleSession: input.singleSession,
+        idleTimeoutSeconds: input.idleTimeoutSeconds,
+      };
+      await tx.businessSettings.upsert({
+        where: { tenantId },
+        create: { tenantId, ...data },
+        update: data,
+      });
+      if (
+        before.singleSession !== input.singleSession ||
+        before.idleTimeoutSeconds !== input.idleTimeoutSeconds
+      ) {
+        await this.audit.record(tx, {
+          action: 'business.sign_in_rules_changed',
+          entityType: 'tenant',
+          entityId: tenantId,
+          metadata: { before: { ...before }, after: { ...data } },
+        });
+      }
+      return data;
+    });
+  }
+
+  private async loadSignInRules(tx: TenantTx, tenantId: string): Promise<SignInRules> {
+    const row = await tx.businessSettings.findUnique({
+      where: { tenantId },
+      select: { singleSession: true, idleTimeoutSeconds: true },
+    });
+    return row ?? { singleSession: true, idleTimeoutSeconds: DEFAULT_IDLE_TIMEOUT_SECONDS };
   }
 
   listHolidays(): Promise<HolidayInfo[]> {

@@ -188,6 +188,32 @@ export interface BusinessProfile {
   handoverPayment: 'NONE' | 'DEPOSIT' | 'FULL';
 }
 
+/** How the business's staff stay signed in. Customers on the public site are not affected. */
+export interface SignInRules {
+  /** A new sign-in ends the person's other sessions. */
+  singleSession: boolean;
+  /** Seconds without using the app before staff are signed out. Null: never. */
+  idleTimeoutSeconds: number | null;
+}
+
+/** A business that has not chosen keeps staff signed in for this long without use. */
+export const DEFAULT_IDLE_TIMEOUT_SECONDS = 900;
+
+/**
+ * How often, at most, the app tells the server that someone is using it: a
+ * third of the time-out, between 5 and 60 seconds. The server allows this much
+ * (and a little more for the request itself) on top of the time-out, because
+ * what it last heard can be that far behind.
+ */
+export function idleReportSeconds(idleTimeoutSeconds: number): number {
+  return Math.min(60, Math.max(5, Math.floor(idleTimeoutSeconds / 3)));
+}
+
+/** The idle time-outs offered, in seconds. */
+export const IDLE_TIMEOUT_CHOICES = [
+  30, 60, 300, 600, 900, 1800, 3600, 7200, 14400, 28800,
+] as const;
+
 export interface HolidayInfo {
   id: string;
   /** Calendar date, "YYYY-MM-DD". */

@@ -1,4 +1,5 @@
 import { createApiClient, type ApiClient } from '@rentflow/sdk';
+import { loginPath, signOutReasonFor } from './navigation';
 
 /** Inlined at build time. */
 const BUILT_API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -30,15 +31,15 @@ export function apiRequestUrl(): string {
 
 const SIGNED_IN_AREAS = ['/app', '/admin'];
 
-/** Sends a signed-in area back to sign-in, remembering where the user was. */
-function onSessionExpired(): void {
+/** Sends a signed-in area back to sign-in, remembering where the user was and why. */
+function onSessionExpired(code?: string): void {
   if (typeof window === 'undefined') return;
   const { pathname, search } = window.location;
   const signedIn = SIGNED_IN_AREAS.some(
     (area) => pathname === area || pathname.startsWith(`${area}/`),
   );
   if (!signedIn) return;
-  window.location.assign(`/login?next=${encodeURIComponent(pathname + search)}`);
+  window.location.assign(loginPath(pathname + search, signOutReasonFor(code)));
 }
 
 export const api: ApiClient = createApiClient({

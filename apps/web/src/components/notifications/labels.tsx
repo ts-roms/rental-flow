@@ -5,6 +5,7 @@ import type {
   NotificationStatus,
 } from '@rentflow/types';
 import { Badge, type BadgeProps } from '@rentflow/ui';
+import { Bell, Mail, MessageSquareText, type LucideIcon } from 'lucide-react';
 
 /** The order channels are shown in, wherever several appear side by side. */
 export const CHANNEL_ORDER: readonly NotificationChannel[] = ['EMAIL', 'SMS', 'IN_APP'];
@@ -13,6 +14,12 @@ export const CHANNEL_LABELS: Record<NotificationChannel, string> = {
   EMAIL: 'Email',
   SMS: 'Text message',
   IN_APP: 'In the app',
+};
+
+export const CHANNEL_ICONS: Record<NotificationChannel, LucideIcon> = {
+  EMAIL: Mail,
+  SMS: MessageSquareText,
+  IN_APP: Bell,
 };
 
 export const AUDIENCE_LABELS: Record<NotificationAudience, string> = {

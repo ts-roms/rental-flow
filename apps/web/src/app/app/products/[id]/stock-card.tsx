@@ -12,9 +12,10 @@ import {
   EmptyState,
 } from '@rentflow/ui';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { Boxes, CalendarClock, PackagePlus, Plus, ScanBarcode } from 'lucide-react';
+import { Boxes, CalendarClock, LayoutGrid, PackagePlus, Plus, ScanBarcode } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
+import { CardIconTile } from '@/components/icon-card-header';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { AssetsTable } from '@/components/inventory/assets-table';
 import { BalancesTable } from '@/components/inventory/balances-table';
@@ -85,9 +86,10 @@ function AssetsSection({ product, canManage }: SectionProps) {
 
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Assets</CardTitle>
+      <CardHeader className="flex-row flex-wrap items-start gap-3 space-y-0">
+        <CardIconTile icon={ScanBarcode} />
+        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+          <CardTitle className="text-base leading-tight">Assets</CardTitle>
           <CardDescription>
             The individual items of this product.{' '}
             <TextLink href={listHref}>Open in the assets list</TextLink>
@@ -130,9 +132,10 @@ function BalancesSection({ product, canManage }: SectionProps) {
 
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Stock</CardTitle>
+      <CardHeader className="flex-row flex-wrap items-start gap-3 space-y-0">
+        <CardIconTile icon={Boxes} />
+        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+          <CardTitle className="text-base leading-tight">Stock</CardTitle>
           <CardDescription>Units held at each branch.</CardDescription>
         </div>
         {canManage && product.status !== 'ARCHIVED' && (
@@ -178,9 +181,10 @@ function ResourcesSection({ product, canManage }: SectionProps) {
 
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Resources</CardTitle>
+      <CardHeader className="flex-row flex-wrap items-start gap-3 space-y-0">
+        <CardIconTile icon={LayoutGrid} />
+        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+          <CardTitle className="text-base leading-tight">Resources</CardTitle>
           <CardDescription>The courts, rooms, or other units booked by time.</CardDescription>
         </div>
         {canManage && product.status !== 'ARCHIVED' && (

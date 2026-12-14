@@ -7,9 +7,11 @@ import {
   Clock,
   Globe,
   HandCoins,
+  LockKeyhole,
   Palette,
   Percent,
   ScrollText,
+  Volume2,
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -28,6 +30,12 @@ export const SECTIONS = {
     title: 'Appearance',
     icon: Palette,
     tone: 'bg-chart-violet/15 text-chart-violet',
+  },
+  voice: {
+    id: 'voice',
+    title: 'Voice',
+    icon: Volume2,
+    tone: 'bg-chart-blue/15 text-chart-blue',
   },
   profile: {
     id: 'business-profile',
@@ -59,6 +67,12 @@ export const SECTIONS = {
     title: 'Payments',
     icon: HandCoins,
     tone: 'bg-success/15 text-success',
+  },
+  signIn: {
+    id: 'sign-in',
+    title: 'Sign-in',
+    icon: LockKeyhole,
+    tone: 'bg-chart-violet/15 text-chart-violet',
   },
   holidays: {
     id: 'holidays',

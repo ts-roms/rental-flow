@@ -27,6 +27,7 @@ const context = (csrfToken: string): AuthContext => ({
   subscriptionStatus: null,
   features: [],
   branchIds: null,
+  idleTimeoutSeconds: null,
   deployment: { mode: 'cloud', licence: null },
   csrfToken,
 });
@@ -238,6 +239,27 @@ describe('session refresh', () => {
     await expect(client.members.list()).rejects.toMatchObject({ status: 401 });
     expect(onSessionExpired).toHaveBeenCalledTimes(1);
     expect(calls).toHaveLength(2);
+  });
+
+  it('passes on why the session ended, so the app can tell the person', async () => {
+    const onSessionExpired = vi.fn();
+    const { fetchMock } = router({
+      'GET /api/v1/members': [unauthenticated],
+      'POST /api/v1/auth/refresh': [
+        () =>
+          jsonResponse(401, {
+            error: { code: 'SIGNED_IN_ELSEWHERE', message: 'You signed in on another device.' },
+          }),
+      ],
+    });
+    const client = createApiClient({
+      baseUrl: 'http://api.test',
+      fetch: fetchMock,
+      onSessionExpired,
+    });
+
+    await expect(client.members.list()).rejects.toMatchObject({ status: 401 });
+    expect(onSessionExpired).toHaveBeenCalledWith('SIGNED_IN_ELSEWHERE');
   });
 
   it('does not try to refresh when signing in fails', async () => {

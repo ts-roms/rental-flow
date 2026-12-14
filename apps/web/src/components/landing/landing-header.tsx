@@ -14,6 +14,7 @@ const NAV = [
   { href: '#rentals', label: 'Who it’s for' },
   { href: '#features', label: 'Features' },
   { href: '#assistant', label: 'AI Assistant' },
+  { href: '#voice', label: 'Voice' },
   { href: '#how', label: 'How it works' },
   { href: '#pricing', label: 'Pricing', cloudOnly: true },
 ] as const;
