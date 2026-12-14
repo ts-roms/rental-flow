@@ -4,6 +4,10 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed - Landing page shows voice commands (2026-12-14)
+
+- **New "Voice commands" section** between the assistant and "How it works", with a matching link in the header: asking by microphone, hearing the answer, and that voice follows the same permissions and only reads. It says voice comes with the plans that include the assistant, and that plans with recorded voice questions also understand Filipino and mixed English. No plan names or prices are written into the page; the pricing cards still read them from the plan records.
+
 ### Changed - Landing, sign-in, sign-up and public site redesigned (2026-12-13)
 
 - **Landing page.** A dark hero in the app's own colours, cards that match the staff screens, the assistant's example questions shown as chat bubbles, and a footer with the product's own links. The header gained a menu for small screens, which it lacked before. Sign-up links and the pricing section are left out of a self-hosted installation (`DEPLOYMENT_MODE=onprem`), which has neither.
