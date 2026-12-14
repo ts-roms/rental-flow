@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Field, Input } from '@rentflow/ui';
 import { loginSchema } from '@rentflow/validation';
 import { LogIn } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { AuthCard } from '@/components/auth-card';
 import { SubmitButton } from '@/components/submit-button';
@@ -14,8 +15,21 @@ import { useDeploymentMode } from '@/lib/deployment';
 import { reportFormError } from '@/lib/errors';
 import { PasswordInput } from '@/components/password-input';
 
+/** Why the person is signing in again, when they were signed out without asking. */
+const REASONS: Record<string, { title: string; text: string }> = {
+  idle: {
+    title: 'You were signed out',
+    text: 'RentFlow was not used for a while, so you were signed out to keep the business safe. Sign in to carry on.',
+  },
+  elsewhere: {
+    title: 'You signed in on another device',
+    text: 'Your business allows one session at a time, so this one was signed out. Signing in here signs you out there.',
+  },
+};
+
 export function LoginForm() {
   const { setSession } = useAuth();
+  const reason = REASONS[useSearchParams().get('reason') ?? ''];
   const mode = useDeploymentMode();
   const {
     register,
@@ -48,6 +62,11 @@ export function LoginForm() {
       }
     >
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        {reason && !errors.root?.message && (
+          <Alert variant="info" title={reason.title}>
+            {reason.text}
+          </Alert>
+        )}
         {errors.root?.message && <Alert variant="danger">{errors.root.message}</Alert>}
         <Field label="Email" error={errors.email?.message}>
           {(control) => (

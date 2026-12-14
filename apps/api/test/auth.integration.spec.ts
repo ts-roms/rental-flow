@@ -414,6 +414,7 @@ describe('authentication', () => {
     it('lists devices and signs out another device immediately', async () => {
       const first = new Browser(t);
       const { email } = await first.register();
+      await first.allowSeveralSessions();
       const second = new Browser(t);
       await second.login(email);
 
@@ -440,6 +441,7 @@ describe('authentication', () => {
     it('signs out every other device at once', async () => {
       const first = new Browser(t);
       const { email } = await first.register();
+      await first.allowSeveralSessions();
       const second = new Browser(t);
       await second.login(email);
       const third = new Browser(t);
@@ -451,6 +453,174 @@ describe('authentication', () => {
       expect((await second.me()).status).toBe(401);
       expect((await third.me()).status).toBe(401);
       expect((await first.me()).status).toBe(200);
+    });
+  });
+
+  describe('staff sign-in rules', () => {
+    /** Moves a session's last use back, as if nobody had touched the app since. */
+    const idleFor = (sessionId: string, seconds: number) =>
+      t.platform.session.update({
+        where: { id: sessionId },
+        data: { lastActiveAt: new Date(Date.now() - seconds * 1000) },
+      });
+
+    it('starts a business with one session per person and a 15-minute idle time-out', async () => {
+      const browser = new Browser(t);
+      const { context } = await browser.register();
+      expect(context.idleTimeoutSeconds).toBe(900);
+      const rules = await browser.get('/business/sign-in-rules').expect(200);
+      expect(rules.body.data).toEqual({ singleSession: true, idleTimeoutSeconds: 900 });
+    });
+
+    it('a new sign-in ends the other device, which is told why', async () => {
+      const first = new Browser(t);
+      const { email } = await first.register();
+      const second = new Browser(t);
+      expect((await second.login(email)).status).toBe(200);
+
+      expect((await second.me()).status).toBe(200);
+      expect((await first.me()).status).toBe(401);
+      const refused = await first.post('/auth/refresh');
+      expect(refused.status).toBe(401);
+      expect(refused.body.error.code).toBe('SIGNED_IN_ELSEWHERE');
+
+      const list = await second.get('/auth/sessions').expect(200);
+      expect(list.body.data).toHaveLength(1);
+      const event = await t.platform.securityEvent.findFirst({
+        where: { type: 'SESSIONS_REPLACED', userId: second.context!.user.id },
+      });
+      expect(event?.metadata).toMatchObject({ ended: 1 });
+    });
+
+    it('leaves a session that acts in no business alone, such as on a public booking site', async () => {
+      const first = new Browser(t);
+      const { email, context } = await first.register();
+      const elsewhere = await t.platform.session.create({
+        data: {
+          userId: context.user.id,
+          tenantId: null,
+          expiresAt: new Date(Date.now() + 86_400_000),
+        },
+      });
+      await new Browser(t).login(email);
+
+      const row = await t.platform.session.findUniqueOrThrow({ where: { id: elsewhere.id } });
+      expect(row.revokedAt).toBeNull();
+    });
+
+    it('keeps every session when the business allows several', async () => {
+      const first = new Browser(t);
+      const { email } = await first.register();
+      await first.allowSeveralSessions();
+      await new Browser(t).login(email);
+      expect((await first.me()).status).toBe(200);
+    });
+
+    it('signs out a session left idle past the time-out, and says why', async () => {
+      const browser = new Browser(t);
+      const { context } = await browser.register();
+      await browser.put('/business/sign-in-rules', {
+        singleSession: true,
+        idleTimeoutSeconds: 30,
+      });
+      // 30 seconds, plus the 10 the app may take to report use, plus 5 for the request.
+      await idleFor(context.sessionId, 46);
+
+      expect((await browser.me()).status).toBe(401);
+      const row = await t.platform.session.findUniqueOrThrow({ where: { id: context.sessionId } });
+      expect(row.revokedReason).toBe('idle');
+      const refused = await browser.post('/auth/refresh');
+      expect(refused.status).toBe(401);
+      expect(refused.body.error.code).toBe('IDLE_TIMEOUT');
+    });
+
+    it('allows for use the app has not reported yet', async () => {
+      const browser = new Browser(t);
+      const { context } = await browser.register();
+      await browser.put('/business/sign-in-rules', {
+        singleSession: true,
+        idleTimeoutSeconds: 30,
+      });
+      await idleFor(context.sessionId, 40);
+      expect((await browser.me()).status).toBe(200);
+    });
+
+    it('reported use restarts the time-out; background requests do not', async () => {
+      const browser = new Browser(t);
+      const { context } = await browser.register();
+      await browser.put('/business/sign-in-rules', {
+        singleSession: true,
+        idleTimeoutSeconds: 60,
+      });
+      await idleFor(context.sessionId, 50);
+
+      // Reading data is not use.
+      await browser.get('/auth/sessions').expect(200);
+      let row = await t.platform.session.findUniqueOrThrow({ where: { id: context.sessionId } });
+      expect(Date.now() - row.lastActiveAt.getTime()).toBeGreaterThan(45_000);
+
+      expect((await browser.post('/auth/activity')).status).toBe(204);
+      row = await t.platform.session.findUniqueOrThrow({ where: { id: context.sessionId } });
+      expect(Date.now() - row.lastActiveAt.getTime()).toBeLessThan(5_000);
+    });
+
+    it('a reported use cannot bring back a session that has already timed out', async () => {
+      const browser = new Browser(t);
+      const { context } = await browser.register();
+      await browser.put('/business/sign-in-rules', {
+        singleSession: true,
+        idleTimeoutSeconds: 30,
+      });
+      await idleFor(context.sessionId, 120);
+      expect((await browser.post('/auth/activity')).status).toBe(401);
+      expect((await browser.me()).status).toBe(401);
+    });
+
+    it('never signs out for inactivity when the business turns the time-out off', async () => {
+      const browser = new Browser(t);
+      const { context } = await browser.register();
+      const saved = await browser.put('/business/sign-in-rules', {
+        singleSession: true,
+        idleTimeoutSeconds: null,
+      });
+      expect(saved.status).toBe(200);
+      await idleFor(context.sessionId, 7 * 86_400);
+      const me = await browser.me();
+      expect(me.status).toBe(200);
+      expect(me.body.data.idleTimeoutSeconds).toBeNull();
+    });
+
+    it('refuses a time-out under 30 seconds or over a day, and records a change once', async () => {
+      const browser = new Browser(t);
+      const { context } = await browser.register();
+      expect(
+        (
+          await browser.put('/business/sign-in-rules', {
+            singleSession: true,
+            idleTimeoutSeconds: 10,
+          })
+        ).status,
+      ).toBe(422);
+      expect(
+        (
+          await browser.put('/business/sign-in-rules', {
+            singleSession: true,
+            idleTimeoutSeconds: 90_000,
+          })
+        ).status,
+      ).toBe(422);
+      await browser.put('/business/sign-in-rules', {
+        singleSession: false,
+        idleTimeoutSeconds: 300,
+      });
+      await browser.put('/business/sign-in-rules', {
+        singleSession: false,
+        idleTimeoutSeconds: 300,
+      });
+      const entries = await t.platform.auditLog.count({
+        where: { tenantId: context.tenant!.id, action: 'business.sign_in_rules_changed' },
+      });
+      expect(entries).toBe(1);
     });
   });
 
@@ -590,6 +760,7 @@ describe('authentication', () => {
     it('changes the password, keeps this device, and signs out the others', async () => {
       const first = new Browser(t);
       const { email } = await first.register();
+      await first.allowSeveralSessions();
       const second = new Browser(t);
       await second.login(email);
 

@@ -66,6 +66,7 @@ export const queryKeys = {
   permissions: [SESSION_SCOPE, 'permissions'],
   audit: (query: Partial<AuditQuery>) => [SESSION_SCOPE, 'audit', query],
   business: [SESSION_SCOPE, 'business'],
+  signInRules: [SESSION_SCOPE, 'business', 'sign-in-rules'],
   holidays: [SESSION_SCOPE, 'holidays'],
   branches: [SESSION_SCOPE, 'branches'],
   /** The plans on the public pricing page; the same for everyone, signed in or not. */

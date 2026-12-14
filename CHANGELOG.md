@@ -4,6 +4,12 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added - One session per person and sign-out after inactivity for staff (2026-12-14)
+
+- **One session per person.** When a member of staff signs in, they are signed out on any other device or browser. The other device's next step takes it to sign-in with "You signed in on another device", and a `SESSIONS_REPLACED` security event is recorded. Customers on a public booking site and platform administrators are not affected.
+- **Sign out after inactivity.** Staff who stop using RentFlow are asked "Are you still there?" with a countdown (a minute before, or half the time-out when that is shorter), then signed out and told why on the sign-in page. Every tab counts: using one keeps the others signed in. The server enforces the same rule on every request, so a tab left open cannot be used once the time is up; only typing, clicking, scrolling and touching count, not data loading in the background.
+- Both are set per business in **Settings → Sign-in**: one session per person on or off, and a time-out from 30 seconds to 8 hours, or never. New and existing businesses start with one session per person and 15 minutes. Changing the rules ends no open session. API: `GET`/`PUT /business/sign-in-rules`, `POST /auth/activity`; refused refreshes now say `SIGNED_IN_ELSEWHERE` or `IDLE_TIMEOUT`. Migration `20261214090000_staff_sign_in_rules`.
+
 ### Added - Choose a female or male voice for spoken answers (2026-12-14)
 
 - **Voice: Female | Male** is a card in Settings (for everyone whose plan includes the assistant, not only those who manage the business), with a "Play a sample" button; changing it also plays one. The choice is remembered in the browser, defaults to female, and is used for the morning brief and for answers to spoken questions on the assistant page and the floating assistant. A browser that cannot read aloud is told so.

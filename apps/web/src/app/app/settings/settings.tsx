@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
 import { BusinessForm } from './business-form';
 import { HolidaysCard } from './holidays-card';
+import { SignInRulesCard } from './sign-in-rules-card';
 import { SECTIONS, type SettingsSection } from './sections';
 
 /**
@@ -77,6 +78,7 @@ const businessSections = (withVoice: boolean) => [
   SECTIONS.hours,
   SECTIONS.policies,
   SECTIONS.payments,
+  SECTIONS.signIn,
   SECTIONS.holidays,
 ];
 
@@ -121,7 +123,7 @@ export function Settings() {
         title="Settings"
         description={
           canRead
-            ? 'How RentFlow looks for you, and your business profile, regional and tax settings, opening hours, and policies.'
+            ? 'How RentFlow looks for you, and your business profile, regional and tax settings, opening hours, policies, and how your team stays signed in.'
             : 'How RentFlow looks for you on this device.'
         }
       />
@@ -139,6 +141,7 @@ export function Settings() {
             )}
             {/* The business's own settings are for the roles that may see them. */}
             <BusinessSettings canManage={canManage} />
+            <SignInRulesCard canManage={canManage} />
             <HolidaysCard canManage={canManage} />
           </div>
         </div>

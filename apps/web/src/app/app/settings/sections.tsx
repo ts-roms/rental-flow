@@ -7,6 +7,7 @@ import {
   Clock,
   Globe,
   HandCoins,
+  LockKeyhole,
   Palette,
   Percent,
   ScrollText,
@@ -66,6 +67,12 @@ export const SECTIONS = {
     title: 'Payments',
     icon: HandCoins,
     tone: 'bg-success/15 text-success',
+  },
+  signIn: {
+    id: 'sign-in',
+    title: 'Sign-in',
+    icon: LockKeyhole,
+    tone: 'bg-chart-violet/15 text-chart-violet',
   },
   holidays: {
     id: 'holidays',

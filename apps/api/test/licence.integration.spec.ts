@@ -118,6 +118,13 @@ describe('on-premises mode: the licence decides', () => {
       where: { id: created.user.id },
       data: { emailVerifiedAt: new Date() },
     });
+    // A later test signs the owner in on a second browser to show sign-in still
+    // works; the first must stay signed in for the tests after it.
+    await t.platform.businessSettings.upsert({
+      where: { tenantId },
+      create: { tenantId, singleSession: false },
+      update: { singleSession: false },
+    });
     owner = new Browser(t);
     expect((await owner.login(email)).status).toBe(200);
   });

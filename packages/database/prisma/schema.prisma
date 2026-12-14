@@ -271,6 +271,9 @@ model Session {
   ip            String?
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   lastUsedAt    DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  /// When the person last did something in the app (not background requests).
+  /// The business's idle time-out counts from here.
+  lastActiveAt  DateTime  @default(now()) @map("last_active_at") @db.Timestamptz(6)
   expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
   revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
   revokedReason String?   @map("revoked_reason")
@@ -659,6 +662,10 @@ model BusinessSettings {
   paymentInstructions  String          @default("") @map("payment_instructions")
   /// Hours before a rental starts, and before it is due back, that the customer is reminded.
   reminderHoursBefore  Int             @default(24) @map("reminder_hours_before")
+  /// Staff may be signed in on one device at a time: a new sign-in ends the others.
+  singleSession        Boolean         @default(true) @map("single_session")
+  /// Staff are signed out after this many seconds without using the app. NULL: never.
+  idleTimeoutSeconds   Int?            @default(900) @map("idle_timeout_seconds")
   createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
