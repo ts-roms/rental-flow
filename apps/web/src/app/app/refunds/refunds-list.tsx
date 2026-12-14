@@ -43,7 +43,8 @@ import { RequirePermission } from '@/components/require-permission';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth, useTimezone } from '@/lib/auth';
-import { formatDate, formatMoney, formatTime } from '@/lib/format';
+import { formatTime } from '@/components/bookings/time';
+import { formatDate, formatMoney } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
 import { parseChoice, parseId, parsePage } from '@/lib/url-state';
 
