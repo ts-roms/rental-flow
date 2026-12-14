@@ -121,7 +121,11 @@ export function ChatThread({
     wasSending.current = chat.isPending;
   }, [chat.isPending]);
 
-  const gender = useSyncExternalStore(subscribeToVoicePreference, voicePreference, (): VoiceGender => 'female');
+  const gender = useSyncExternalStore(
+    subscribeToVoicePreference,
+    voicePreference,
+    (): VoiceGender => 'female',
+  );
   const synthesis = useSpeechSynthesis('en-PH', gender);
   const recognition = useSpeechRecognition({ onFinal: (heard) => ask(heard, 'voice') });
   // When the server is set up to transcribe recordings, it hears better than the browser does.

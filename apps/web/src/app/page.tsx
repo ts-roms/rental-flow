@@ -490,11 +490,7 @@ export default function LandingPage() {
           </div>
         </Section>
 
-        <Section
-          id="how"
-          eyebrow="How it works"
-          title="Up and running in three steps"
-        >
+        <Section id="how" eyebrow="How it works" title="Up and running in three steps">
           <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
             <ol className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1">
               {STEPS.map((step, index) => (
