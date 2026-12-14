@@ -29,9 +29,10 @@ import {
 } from '@rentflow/ui';
 import { productRatesSchema } from '@rentflow/validation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calculator, Plus, Trash2 } from 'lucide-react';
+import { Calculator, Plus, Tag, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { Fragment, useState } from 'react';
+import { CardIconTile } from '@/components/icon-card-header';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { useActiveBranches } from '@/components/inventory/use-active-branches';
 import {
@@ -477,9 +478,10 @@ export function RatesCard({ product }: { product: ProductDetail }) {
 
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Rates</CardTitle>
+      <CardHeader className="flex-row flex-wrap items-start gap-3 space-y-0">
+        <CardIconTile icon={Tag} />
+        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+          <CardTitle className="text-base leading-tight">Rates</CardTitle>
           <CardDescription>
             What this product costs to rent. Peak times, discounts, and extras are set under
             Pricing.

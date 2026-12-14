@@ -2,21 +2,10 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { StorefrontSettings } from '@rentflow/types';
-import {
-  Alert,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Checkbox,
-  Field,
-  Input,
-  Textarea,
-  useToast,
-} from '@rentflow/ui';
+import { Alert, Card, CardContent, Checkbox, Field, Input, Textarea, useToast } from '@rentflow/ui';
 import { storefrontSettingsSchema, type StorefrontSettingsInput } from '@rentflow/validation';
 import { useQueryClient } from '@tanstack/react-query';
+import { CalendarCheck, Type } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useForm, type Path } from 'react-hook-form';
 import type { z } from 'zod';
@@ -26,6 +15,7 @@ import {
   toDurationDraft,
   type DurationDraft,
 } from '@/components/pricing/duration-input';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { PlanNotice, useFeature } from '@/components/plan-feature';
 import { SubmitButton } from '@/components/submit-button';
 import { api } from '@/lib/api';
@@ -112,13 +102,11 @@ export function WordingForm({
         <legend className="sr-only">Public site wording and booking</legend>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Wording</CardTitle>
-            <CardDescription>
-              How the business introduces itself. Its name, contact details, opening hours, and
-              policies come from Settings.
-            </CardDescription>
-          </CardHeader>
+          <IconCardHeader
+            icon={Type}
+            title="Wording"
+            description="How the business introduces itself. Its name, contact details, opening hours, and policies come from Settings."
+          />
           <CardContent className="flex flex-col gap-4">
             <Field
               label="Tagline"
@@ -140,13 +128,11 @@ export function WordingForm({
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Booking online</CardTitle>
-            <CardDescription>
-              An online booking waits for your team to confirm it. Until then it holds its units, so
-              nobody else can take them.
-            </CardDescription>
-          </CardHeader>
+          <IconCardHeader
+            icon={CalendarCheck}
+            title="Booking online"
+            description="An online booking waits for your team to confirm it. Until then it holds its units, so nobody else can take them."
+          />
           <CardContent className="flex flex-col gap-4">
             {!bookingInPlan && (
               <PlanNotice feature="online_booking">

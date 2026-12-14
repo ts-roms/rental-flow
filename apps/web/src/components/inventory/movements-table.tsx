@@ -138,7 +138,7 @@ export function MovementsTable({
                   </span>
                 </TableCell>
               )}
-              <TableCell>{movement.branch.name}</TableCell>
+              <TableCell className="whitespace-nowrap">{movement.branch.name}</TableCell>
               <TableCell className="text-right">
                 <Delta value={movement.quantityDelta} />
               </TableCell>
@@ -146,7 +146,7 @@ export function MovementsTable({
                 {/* More held back means fewer to rent, so a rise reads as a loss. */}
                 <Delta value={movement.unavailableDelta} inverse />
               </TableCell>
-              <TableCell className="max-w-xs text-sm text-muted-foreground">
+              <TableCell className="min-w-48 max-w-xs text-sm text-muted-foreground">
                 {movement.reason || '—'}
               </TableCell>
               <TableCell className="whitespace-nowrap">

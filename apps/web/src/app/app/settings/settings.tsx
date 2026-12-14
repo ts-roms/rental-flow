@@ -6,11 +6,13 @@ import { useEffect, useState } from 'react';
 import { AppearanceCard } from '@/components/appearance-card';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { PageHeader } from '@/components/page-header';
+import { VoiceCard } from '@/components/voice-card';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
 import { BusinessForm } from './business-form';
 import { HolidaysCard } from './holidays-card';
+import { SignInRulesCard } from './sign-in-rules-card';
 import { SECTIONS, type SettingsSection } from './sections';
 
 /**
@@ -66,14 +68,17 @@ function SectionMenu({ sections }: { sections: readonly SettingsSection[] }) {
   );
 }
 
-const BUSINESS_SECTIONS = [
+/** The sections a business owner sees; Voice is there only on a plan with the assistant. */
+const businessSections = (withVoice: boolean) => [
   SECTIONS.appearance,
+  ...(withVoice ? [SECTIONS.voice] : []),
   SECTIONS.profile,
   SECTIONS.regional,
   SECTIONS.tax,
   SECTIONS.hours,
   SECTIONS.policies,
   SECTIONS.payments,
+  SECTIONS.signIn,
   SECTIONS.holidays,
 ];
 
@@ -110,30 +115,41 @@ export function Settings() {
   // Business settings are for whoever runs the business; everyone else sees only their own.
   const canRead = Boolean(session?.tenant) && can('settings.manage');
   const canManage = can('settings.manage');
+  // Reading answers aloud belongs to the assistant, so it is offered with it.
+  const withVoice = Boolean(session?.features.includes('ai_assistant'));
   return (
     <>
       <PageHeader
         title="Settings"
         description={
           canRead
-            ? 'How RentFlow looks for you, and your business profile, regional and tax settings, opening hours, and policies.'
+            ? 'How RentFlow looks for you, and your business profile, regional and tax settings, opening hours, policies, and how your team stays signed in.'
             : 'How RentFlow looks for you on this device.'
         }
       />
       {canRead ? (
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[13rem_minmax(0,1fr)]">
-          <SectionMenu sections={BUSINESS_SECTIONS} />
+          <SectionMenu sections={businessSections(withVoice)} />
           <div className="flex min-w-0 flex-col gap-6">
             <div id={SECTIONS.appearance.id} className="scroll-mt-24">
               <AppearanceCard />
             </div>
+            {withVoice && (
+              <div id={SECTIONS.voice.id} className="scroll-mt-24">
+                <VoiceCard />
+              </div>
+            )}
             {/* The business's own settings are for the roles that may see them. */}
             <BusinessSettings canManage={canManage} />
+            <SignInRulesCard canManage={canManage} />
             <HolidaysCard canManage={canManage} />
           </div>
         </div>
       ) : (
-        <AppearanceCard />
+        <div className="flex flex-col gap-6">
+          <AppearanceCard />
+          {withVoice && <VoiceCard />}
+        </div>
       )}
     </>
   );

@@ -23,6 +23,7 @@ import type {
   BookingsReport,
   BranchInfo,
   BusinessProfile,
+  SignInRules,
   CustomerInfo,
   CustomersReport,
   DashboardMetrics,
@@ -91,6 +92,7 @@ import {
   type SuspendTenantInput,
   type UpdateBranchStatusInput,
   type UpdateBusinessProfileInput,
+  type SignInRulesInput,
   type UpdateMemberBranchesInput,
   type UpdateMemberRolesInput,
   type UpdateMemberStatusInput,
@@ -269,8 +271,12 @@ export interface ApiClientOptions {
   /** API origin, for example http://localhost:4100 */
   baseUrl: string;
   fetch?: typeof globalThis.fetch;
-  /** Called when the session can no longer be refreshed, so the app can send the user to sign in. */
-  onSessionExpired?: () => void;
+  /**
+   * Called when the session can no longer be refreshed, so the app can send the
+   * user to sign in. `code` says why when the API said, for example
+   * SIGNED_IN_ELSEWHERE or IDLE_TIMEOUT.
+   */
+  onSessionExpired?: (code?: string) => void;
 }
 
 export interface RequestOptions {
@@ -339,7 +345,8 @@ export function createApiClient(options: ApiClientOptions) {
   // Held in memory only. It is useless without the session cookie, and the
   // cookie is unreadable by scripts.
   let csrfToken: string | undefined;
-  let refreshInFlight: Promise<boolean> | undefined;
+  /** Resolves to true, or to the error code the refresh was refused with (undefined if none). */
+  let refreshInFlight: Promise<true | string | undefined> | undefined;
 
   async function send<T>(
     method: HttpMethod,
@@ -398,13 +405,13 @@ export function createApiClient(options: ApiClientOptions) {
   }
 
   /** Exchanges the refresh cookie for a new session. Concurrent callers share one attempt. */
-  function refreshSession(): Promise<boolean> {
+  function refreshSession(): Promise<true | string | undefined> {
     refreshInFlight ??= send<AuthContext>('POST', `${V1}/auth/refresh`, { skipRefresh: true })
-      .then((result) => {
+      .then((result): true => {
         csrfToken = result.data.csrfToken;
         return true;
       })
-      .catch(() => false)
+      .catch((error: unknown) => (error instanceof ApiError ? error.code : undefined))
       .finally(() => {
         refreshInFlight = undefined;
       });
@@ -421,9 +428,10 @@ export function createApiClient(options: ApiClientOptions) {
     } catch (error) {
       const expired = error instanceof ApiError && error.status === 401 && !init.skipRefresh;
       if (!expired) throw error;
-      if (await refreshSession()) return send<T>(method, path, init);
+      const refreshed = await refreshSession();
+      if (refreshed === true) return send<T>(method, path, init);
       csrfToken = undefined;
-      options.onSessionExpired?.();
+      options.onSessionExpired?.(refreshed);
       throw error;
     }
   }
@@ -470,6 +478,11 @@ export function createApiClient(options: ApiClientOptions) {
       me: (init?: Signal) => session('GET', `${auth}/me`, init),
       /** Changes the signed-in person's own name. Resolves to the updated session. */
       updateProfile: (body: UpdateProfileInput) => session('PATCH', `${auth}/me`, { body }),
+      /**
+       * Tells the API the person is using the app, which restarts the business's
+       * idle time-out. Call it for real use only (typing, clicking), never on a timer.
+       */
+      activity: () => data<void>('POST', `${auth}/activity`),
       logout: async () => {
         await data<void>('POST', `${auth}/logout`, { skipRefresh: true });
         csrfToken = undefined;
@@ -544,6 +557,11 @@ export function createApiClient(options: ApiClientOptions) {
       get: (init?: Signal) => data<BusinessProfile>('GET', `${V1}/business`, init),
       update: (body: UpdateBusinessProfileInput) =>
         data<BusinessProfile>('PUT', `${V1}/business`, { body }),
+      signInRules: {
+        get: (init?: Signal) => data<SignInRules>('GET', `${V1}/business/sign-in-rules`, init),
+        update: (body: SignInRulesInput) =>
+          data<SignInRules>('PUT', `${V1}/business/sign-in-rules`, { body }),
+      },
       holidays: {
         list: (init?: Signal) => data<HolidayInfo[]>('GET', `${V1}/business/holidays`, init),
         create: (body: CreateHolidayInput) =>

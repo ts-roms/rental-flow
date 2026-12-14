@@ -19,6 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { TriangleAlert, Wrench } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { CardIconTile } from '@/components/icon-card-header';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
@@ -68,9 +69,10 @@ export function UnitMaintenanceCard({
 
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Maintenance</CardTitle>
+      <CardHeader className="flex-row flex-wrap items-start gap-3 space-y-0">
+        <CardIconTile icon={Wrench} />
+        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+          <CardTitle className="text-base leading-tight">Maintenance</CardTitle>
           <CardDescription>
             {data
               ? `${formatMoney(data.totalCost, data.currency)} spent in all · out of service for ${formatDowntime(data.totalDowntimeMinutes)} in all`

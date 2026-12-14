@@ -11,10 +11,12 @@ import {
   TableRow,
   cn,
 } from '@rentflow/ui';
+import { MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { TextLink } from '@/components/text-link';
 import { useAuth } from '@/lib/auth';
-import { formatDateTime, formatMoney } from '@/lib/format';
+import { formatTime } from '@/components/bookings/time';
+import { formatDate, formatMoney } from '@/lib/format';
 import { PaymentStatusBadge, personName, targetLabel } from './labels';
 import { MethodTile } from './method-icon';
 import { isPositive } from './money';
@@ -69,26 +71,35 @@ export function PaymentsTable({
             // Online payments are settled by the gateway; staff only look at them.
             const actions = payment.method === 'ONLINE' ? [] : payment.actions;
             const name = `the payment of ${money(payment.amount)}`;
+            const when = payment.receivedAt ?? payment.createdAt;
             return (
               <TableRow key={payment.id}>
                 <TableCell className="whitespace-nowrap">
-                  {formatDateTime(payment.receivedAt ?? payment.createdAt, payment.timezone)}
+                  <span className="block font-medium">{formatDate(when, payment.timezone)}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {formatTime(when, payment.timezone)}
+                  </span>
                 </TableCell>
                 {showBooking && (
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     {linkBookings ? (
-                      <TextLink href={`/app/bookings/${payment.booking.id}`}>
+                      <TextLink
+                        href={`/app/bookings/${payment.booking.id}`}
+                        className="font-mono font-semibold"
+                      >
                         {payment.booking.reference}
                       </TextLink>
                     ) : (
-                      <span className="font-medium">{payment.booking.reference}</span>
+                      <span className="font-mono font-semibold">{payment.booking.reference}</span>
                     )}
-                    <span className="block text-xs text-muted-foreground">
-                      {payment.customer.displayName} · {payment.branch.name}
+                    <span className="block text-sm">{payment.customer.displayName}</span>
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin aria-hidden="true" className="size-3" />
+                      {payment.branch.name}
                     </span>
                   </TableCell>
                 )}
-                <TableCell>
+                <TableCell className="min-w-48">
                   <span className="flex items-start gap-2.5">
                     <MethodTile method={payment.method} status={payment.status} />
                     <span className="flex min-w-0 flex-col">
@@ -96,8 +107,8 @@ export function PaymentsTable({
                         {PAYMENT_METHOD_LABELS[payment.method]}
                       </span>
                       {payment.reference && (
-                        <span className="break-all text-xs text-muted-foreground">
-                          Ref. {payment.reference}
+                        <span className="break-words text-xs text-muted-foreground">
+                          Ref. <span className="font-mono">{payment.reference}</span>
                         </span>
                       )}
                       {payment.receipt && (
@@ -109,7 +120,9 @@ export function PaymentsTable({
                   </span>
                 </TableCell>
                 <TableCell>
-                  <PaymentStatusBadge status={payment.status} />
+                  <span className="whitespace-nowrap">
+                    <PaymentStatusBadge status={payment.status} />
+                  </span>
                   {payment.failureReason && (
                     <span className="mt-1 block max-w-xs break-words text-xs text-muted-foreground">
                       {payment.failureReason}
@@ -129,7 +142,7 @@ export function PaymentsTable({
                     </span>
                   )}
                 </TableCell>
-                <TableCell className="max-w-xs text-sm">
+                <TableCell className="min-w-40 max-w-xs text-sm">
                   {payment.allocations.length === 0 ? (
                     '—'
                   ) : (
@@ -153,16 +166,17 @@ export function PaymentsTable({
                     </span>
                   )}
                 </TableCell>
-                <TableCell className="text-sm">
+                <TableCell className="whitespace-nowrap text-sm">
                   {payment.provider === 'manual' ? personName(payment.recordedBy) : 'Paid online'}
                   {payment.verifiedBy && (
                     <span className="block text-xs text-muted-foreground">
-                      Verified by {payment.verifiedBy.name}
+                      {payment.status === 'FAILED' ? 'Rejected' : 'Verified'} by{' '}
+                      {payment.verifiedBy.name}
                     </span>
                   )}
                 </TableCell>
                 <TableCell>
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <div className="flex justify-end gap-2">
                     {actions.includes('verify') && (
                       <Button
                         size="sm"

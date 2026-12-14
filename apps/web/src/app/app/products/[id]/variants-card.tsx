@@ -29,6 +29,7 @@ import { Layers, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
+import { CardIconTile } from '@/components/icon-card-header';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import { FormFooter } from '@/components/inventory/form-footer';
 import { api } from '@/lib/api';
@@ -150,9 +151,10 @@ export function VariantsCard({
 
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Variants</CardTitle>
+      <CardHeader className="flex-row flex-wrap items-start gap-3 space-y-0">
+        <CardIconTile icon={Layers} />
+        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+          <CardTitle className="text-base leading-tight">Variants</CardTitle>
           <CardDescription>
             Versions of this product that are stocked separately. Once a product has variants, its
             stock and assets must name one.

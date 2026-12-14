@@ -2,19 +2,13 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AuthErrorCodes } from '@rentflow/types';
-import {
-  Alert,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Field,
-} from '@rentflow/ui';
+import { Alert, Card, CardContent, Field } from '@rentflow/ui';
 import { changePasswordSchema } from '@rentflow/validation';
 import { useQueryClient } from '@tanstack/react-query';
+import { KeyRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { PasswordRules } from '@/components/password-rules';
 import { SubmitButton } from '@/components/submit-button';
 import { api } from '@/lib/api';
@@ -60,12 +54,11 @@ export function ChangePasswordForm() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Change password</CardTitle>
-        <CardDescription>
-          Changing your password signs out every other device you are signed in on.
-        </CardDescription>
-      </CardHeader>
+      <IconCardHeader
+        icon={KeyRound}
+        title="Change password"
+        description="Changing your password signs out every other device you are signed in on."
+      />
       <CardContent>
         <form onSubmit={onSubmit} noValidate className="flex max-w-md flex-col gap-4">
           {isSubmitSuccessful && (

@@ -10,7 +10,17 @@ import {
 import { Alert, Button, Field, Input, Select, useToast } from '@rentflow/ui';
 import { rentalRuleSetSchema } from '@rentflow/validation';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import {
+  AlarmClock,
+  CalendarClock,
+  Hourglass,
+  Plus,
+  Ruler,
+  Trash2,
+  Undo2,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { FormFooter } from '@/components/inventory/form-footer';
 import { SubmitButton } from '@/components/submit-button';
@@ -132,6 +142,15 @@ function toValues(draft: Draft) {
   };
 }
 
+const SECTION_ICONS: Record<string, LucideIcon> = {
+  'Rental length': Ruler,
+  'When a rental can be booked': CalendarClock,
+  'Time kept free around a rental': Hourglass,
+  Deposit: Wallet,
+  'Late returns': AlarmClock,
+  'Cancelling and extending': Undo2,
+};
+
 function Section({
   title,
   wide,
@@ -142,9 +161,19 @@ function Section({
   wide: boolean;
   children: ReactNode;
 }) {
+  const Icon = SECTION_ICONS[title];
   return (
-    <fieldset className="min-w-0">
-      <legend className="mb-3 text-sm font-semibold">{title}</legend>
+    <fieldset className="min-w-0 rounded-xl border border-border bg-muted/20 p-4">
+      <legend className="sr-only">{title}</legend>
+      {/* The legend names the group; this visible heading repeats it with an icon. */}
+      <div aria-hidden="true" className="mb-4 flex items-center gap-2.5 text-sm font-semibold">
+        {Icon && (
+          <span className="inline-flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Icon className="size-4" />
+          </span>
+        )}
+        {title}
+      </div>
       <div className={`grid items-start gap-4 sm:grid-cols-2 ${wide ? 'lg:grid-cols-3' : ''}`}>
         {children}
       </div>

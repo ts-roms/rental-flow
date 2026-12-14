@@ -143,6 +143,17 @@ export class AuthController {
     return this.sessions.context(principal.sessionId);
   }
 
+  @Post('activity')
+  @HttpCode(204)
+  @RateLimit({ name: 'activity', by: 'user', limit: 60, windowSeconds: MINUTE })
+  @ApiOperation({
+    summary:
+      'Report that the person is using the app, which restarts the business’s idle time-out. Background requests do not count as use.',
+  })
+  async activity(@CurrentPrincipal() principal: Principal): Promise<void> {
+    await this.sessions.markActive(principal.sessionId);
+  }
+
   @Patch('me')
   @RateLimit({ name: 'update-profile', by: 'user', limit: 20, windowSeconds: 15 * MINUTE })
   @ApiOperation({ summary: 'Change the name on your own account. Returns the updated session.' })

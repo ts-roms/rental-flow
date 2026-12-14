@@ -1,8 +1,10 @@
 'use client';
 
 import type { ProductDetail } from '@rentflow/types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@rentflow/ui';
+import { Card, CardContent } from '@rentflow/ui';
+import { ScrollText } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { Detail, DetailList } from '@/components/detail-list';
 import { describeRules } from '@/components/pricing/labels';
@@ -21,14 +23,17 @@ export function RentalRulesCard({ product }: { product: ProductDetail }) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Rental rules</CardTitle>
-        <CardDescription>
-          The rules in effect for this product, from its own rules, its category&apos;s, and the
-          business default. Change them under{' '}
-          <TextLink href="/app/rental-rules">Rental rules</TextLink>.
-        </CardDescription>
-      </CardHeader>
+      <IconCardHeader
+        icon={ScrollText}
+        title="Rental rules"
+        description={
+          <>
+            The rules in effect for this product, from its own rules, its category&apos;s, and the
+            business default. Change them under{' '}
+            <TextLink href="/app/rental-rules">Rental rules</TextLink>.
+          </>
+        }
+      />
       {rules.data ? (
         <CardContent>
           <DetailList>

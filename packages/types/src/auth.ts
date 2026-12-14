@@ -52,6 +52,11 @@ export interface AuthContext {
   features: FeatureKey[];
   /** Branches this member is restricted to. Null means every branch. */
   branchIds: string[] | null;
+  /**
+   * Seconds without using the app before the business signs this person out.
+   * Null when the session acts in no business, or the business has no time-out.
+   */
+  idleTimeoutSeconds: number | null;
   /** Hosted service or a customer's own server, and there the state of its licence. */
   deployment: DeploymentInfo;
   /** Send as `X-CSRF-Token` on every state-changing request. */
@@ -139,6 +144,10 @@ export interface AuditLogEntry {
 export const AuthErrorCodes = {
   INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
   SESSION_EXPIRED: 'SESSION_EXPIRED',
+  /** The session ended because the same person signed in on another device. */
+  SIGNED_IN_ELSEWHERE: 'SIGNED_IN_ELSEWHERE',
+  /** The session ended because nobody used the app for the business's idle time-out. */
+  IDLE_TIMEOUT: 'IDLE_TIMEOUT',
   REFRESH_TOKEN_REUSED: 'REFRESH_TOKEN_REUSED',
   REFRESH_IN_PROGRESS: 'REFRESH_IN_PROGRESS',
   CSRF_FAILED: 'CSRF_FAILED',

@@ -32,6 +32,17 @@ export function safeNextPath(next: string | null | undefined, fallback: string =
   return url.pathname + url.search + url.hash;
 }
 
-export function loginPath(next: string): string {
-  return `/login?next=${encodeURIComponent(next)}`;
+/** Why someone was sent back to sign in, as the sign-in page's `reason`. */
+export type SignOutReason = 'idle' | 'elsewhere';
+
+/** The reason for an error code the API gave when it ended a session. */
+export function signOutReasonFor(code: string | undefined): SignOutReason | undefined {
+  if (code === 'IDLE_TIMEOUT') return 'idle';
+  if (code === 'SIGNED_IN_ELSEWHERE') return 'elsewhere';
+  return undefined;
+}
+
+export function loginPath(next: string, reason?: SignOutReason): string {
+  const path = `/login?next=${encodeURIComponent(next)}`;
+  return reason ? `${path}&reason=${reason}` : path;
 }

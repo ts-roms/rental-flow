@@ -1,25 +1,25 @@
 'use client';
 
 import type { StorefrontChecklistItem, StorefrontSettings } from '@rentflow/types';
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  ConfirmDialog,
-  useToast,
-} from '@rentflow/ui';
+import { Alert, Badge, Button, Card, CardContent, ConfirmDialog, cn, useToast } from '@rentflow/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Circle, ExternalLink } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarCheck,
+  Check,
+  Circle,
+  ExternalLink,
+  Globe,
+  Link2,
+  ListChecks,
+  Package,
+} from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { useFeature } from '@/components/plan-feature';
 import { CopyButton } from '@/components/storefront-admin/copy-button';
 import { Switch } from '@/components/storefront-admin/switch';
-import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { queryKeys } from '@/lib/query-keys';
@@ -92,43 +92,60 @@ export function StatusTab({
     else setAsking(enabled);
   }
 
+  const done = settings.checklist.filter((item) => item.done).length;
+  const total = settings.checklist.length;
+  const bookingState = !bookingInPlan
+    ? { value: 'Not in your plan', note: 'The site is for browsing only.', on: false }
+    : settings.onlineBookingEnabled
+      ? { value: 'On', note: 'Customers can book; your team confirms.', on: true }
+      : { value: 'Off', note: 'The site is for browsing only.', on: false };
+
   return (
     <>
       <Card>
-        <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <CardTitle className="flex flex-wrap items-center gap-2">
+        <IconCardHeader
+          icon={Globe}
+          tone={settings.enabled ? 'success' : 'muted'}
+          title={
+            <span className="flex flex-wrap items-center gap-2">
               Public site
               {settings.enabled ? <Badge variant="success">On</Badge> : <Badge>Off</Badge>}
-            </CardTitle>
-            <CardDescription>
-              {settings.enabled
-                ? 'Anyone with the address can see your products and prices.'
-                : 'Nobody can see the site. Its address answers as if there were nothing there.'}
-            </CardDescription>
-          </div>
-          <Switch
-            label="Public site"
-            checked={settings.enabled}
-            disabled={!canManage || change.isPending}
-            onChange={request}
-          />
-        </CardHeader>
+            </span>
+          }
+          description={
+            settings.enabled
+              ? 'Anyone with the address can see your products and prices.'
+              : 'Nobody can see the site. Its address answers as if there were nothing there.'
+          }
+          aside={
+            <Switch
+              label="Public site"
+              checked={settings.enabled}
+              disabled={!canManage || change.isPending}
+              onChange={request}
+            />
+          }
+        />
         <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Address</span>
+          <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/40 p-3">
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Address
+            </span>
             <div className="flex flex-wrap items-center gap-2">
-              <code className="min-w-0 break-all rounded-md border border-border bg-muted px-2.5 py-1.5 text-sm">
-                {address}
-              </code>
-              <CopyButton value={address} subject="the address" />
-              <Button asChild variant="outline" size="sm">
-                <a href={address} target="_blank" rel="noreferrer">
-                  <ExternalLink aria-hidden="true" />
-                  Open
-                  <span className="sr-only"> the public site in a new tab</span>
-                </a>
-              </Button>
+              <span className="inline-flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
+                <Link2 aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                <code className="min-w-0 break-all text-sm font-medium">{address}</code>
+              </span>
+              <span className="flex flex-wrap gap-2">
+                <CopyButton value={address} subject="the address" />
+                <Button asChild variant="outline" size="sm">
+                  <a href={address} target="_blank" rel="noreferrer">
+                    <ExternalLink aria-hidden="true" />
+                    Open
+                    <span className="sr-only"> the public site in a new tab</span>
+                  </a>
+                </Button>
+              </span>
             </div>
             {!settings.enabled && (
               <p className="text-xs text-muted-foreground">
@@ -136,59 +153,108 @@ export function StatusTab({
               </p>
             )}
           </div>
-          <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-            <span>
-              <span className="font-semibold tabular-nums">
-                {settings.visibleProducts.toLocaleString()}
-              </span>{' '}
-              <span className="text-muted-foreground">
-                {settings.visibleProducts === 1 ? 'product' : 'products'} customers can see
-                (published, with a rate)
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex items-center gap-3 rounded-xl border border-border p-3">
+              <span
+                aria-hidden="true"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+              >
+                <Package className="size-4" />
               </span>
-            </span>
-            <span className="text-muted-foreground">
-              Online booking is{' '}
-              <span className="font-medium text-foreground">
-                {!bookingInPlan
-                  ? 'not included in your plan: the site is for browsing only'
-                  : settings.onlineBookingEnabled
-                    ? 'on'
-                    : 'off: the site is for browsing only'}
+              <span className="flex min-w-0 flex-col">
+                <span className="text-xs text-muted-foreground">Products customers can see</span>
+                <span className="text-lg font-semibold tabular-nums">
+                  {settings.visibleProducts.toLocaleString()}
+                </span>
+                <span className="text-xs text-muted-foreground">Published, with a rate</span>
               </span>
-            </span>
+            </div>
+            <div className="flex items-center gap-3 rounded-xl border border-border p-3">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'inline-flex size-9 shrink-0 items-center justify-center rounded-lg',
+                  bookingState.on ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground',
+                )}
+              >
+                <CalendarCheck className="size-4" />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-xs text-muted-foreground">Online booking</span>
+                <span className="text-lg font-semibold">{bookingState.value}</span>
+                <span className="text-xs text-muted-foreground">{bookingState.note}</span>
+              </span>
+            </div>
           </div>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Before you open</CardTitle>
-          <CardDescription>
-            What the site needs to work well. Items marked required are needed to take bookings.
-          </CardDescription>
-        </CardHeader>
+        <IconCardHeader
+          icon={ListChecks}
+          title="Before you open"
+          description="What the site needs to work well. Items marked required are needed to take bookings."
+          aside={
+            <div className="flex w-full flex-col gap-1.5 sm:w-48">
+              <span className="text-sm font-medium tabular-nums sm:text-right">
+                {done} of {total} done
+              </span>
+              <div
+                role="progressbar"
+                aria-label="Checklist done"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={done}
+                className="h-2 overflow-hidden rounded-full bg-muted"
+              >
+                <div
+                  className={cn(
+                    'h-full rounded-full',
+                    missing.length > 0 ? 'bg-warning' : 'bg-success',
+                  )}
+                  style={{ width: `${total === 0 ? 0 : (done / total) * 100}%` }}
+                />
+              </div>
+            </div>
+          }
+        />
         <CardContent>
-          <ul className="flex flex-col divide-y divide-border">
+          <ul className="flex flex-col gap-2">
             {settings.checklist.map((item) => (
               <li
                 key={item.key}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm first:pt-0 last:pb-0"
-              >
-                {item.done ? (
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-success" />
-                ) : (
-                  <Circle aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                className={cn(
+                  'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm',
+                  item.done
+                    ? 'border-border'
+                    : item.required
+                      ? 'border-warning/40 bg-warning/5'
+                      : 'border-dashed border-border',
                 )}
-                <span className="min-w-0 flex-1">
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'inline-flex size-7 shrink-0 items-center justify-center rounded-full',
+                    item.done ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground',
+                  )}
+                >
+                  {item.done ? <Check className="size-4" /> : <Circle className="size-3.5" />}
+                </span>
+                <span className={cn('min-w-40 flex-1', item.done && 'text-muted-foreground')}>
                   <span className="sr-only">{item.done ? 'Done: ' : 'Not done: '}</span>
                   {item.label}
                 </span>
-                {item.required && !item.done && <Badge variant="warning">Required</Badge>}
-                {item.required && item.done && <Badge>Required</Badge>}
+                {item.required && (
+                  <Badge variant={item.done ? 'neutral' : 'warning'}>Required</Badge>
+                )}
                 {!item.done && (
-                  <TextLink href={FIX_LINKS[item.key].href}>
-                    Go to {FIX_LINKS[item.key].label}
-                  </TextLink>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={FIX_LINKS[item.key].href}>
+                      Go to {FIX_LINKS[item.key].label}
+                      <ArrowRight aria-hidden="true" />
+                    </Link>
+                  </Button>
                 )}
               </li>
             ))}

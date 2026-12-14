@@ -7,6 +7,7 @@ import { Building2, LifeBuoy, Settings, UserRound } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { FloatingAssistant } from '@/components/assistant/floating-assistant';
+import { IdleWatcher } from '@/components/app-shell/idle-watcher';
 import { TextLink } from '@/components/text-link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -137,6 +138,10 @@ function BusinessApp({ session, children }: { session: AuthContext; children: Re
       </ShellFrame>
       {/* Outside the page, so it stays open, with its conversation, from page to page. */}
       {session.tenant && <FloatingAssistant />}
+      {/* The business's idle time-out: warns, then signs out. Changing it starts the watch again. */}
+      {session.tenant && session.idleTimeoutSeconds !== null && (
+        <IdleWatcher key={session.idleTimeoutSeconds} timeoutSeconds={session.idleTimeoutSeconds} />
+      )}
     </>
   );
 }

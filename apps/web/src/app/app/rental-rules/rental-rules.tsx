@@ -18,13 +18,13 @@ import {
   TableRow,
 } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Layers, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowRight, Building2, FolderTree, Layers, Package, Plus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { PageHeader } from '@/components/page-header';
 import { describeRules, scopeLabel } from '@/components/pricing/labels';
-import { RowActions } from '@/components/pricing/list-section';
+import { RowActions, RowTile } from '@/components/pricing/list-section';
 import { RentalRulesForm } from '@/components/pricing/rental-rules-form';
 import { RequirePermission } from '@/components/require-permission';
 import { api } from '@/lib/api';
@@ -35,6 +35,59 @@ import { BlackoutsCard } from './blackouts-card';
 type Panel = { mode: 'create' } | { mode: 'edit'; ruleSet: RentalRuleSetInfo };
 
 const isDefault = (set: RentalRuleSetInfo) => set.category === null && set.product === null;
+
+/** A section's header: an icon tile beside the title and description. */
+function SectionTitle({
+  icon,
+  title,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <span
+        aria-hidden="true"
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary [&_svg]:size-5"
+      >
+        {icon}
+      </span>
+      <div className="flex flex-col gap-1">
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{children}</CardDescription>
+      </div>
+    </div>
+  );
+}
+
+/** Which rules win: the product's, then its category's, then the business default. */
+function Precedence() {
+  const steps = [
+    { icon: Package, label: 'Product' },
+    { icon: FolderTree, label: 'Category' },
+    { icon: Building2, label: 'Business default' },
+  ];
+  return (
+    <ol
+      aria-label="Which rules apply first"
+      className="flex flex-wrap items-center gap-2 px-5 pb-4"
+    >
+      {steps.map((step, index) => (
+        <li key={step.label} className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium">
+            <step.icon aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            {step.label}
+          </span>
+          {index < steps.length - 1 && (
+            <ArrowRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function Overrides({
   ruleSets,
@@ -51,20 +104,18 @@ function Overrides({
   return (
     <Card>
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Rules for one category or product</CardTitle>
-          <CardDescription>
-            Where a category or product needs something different. A product&apos;s rules come
-            first, then its category&apos;s, then the business default.
-          </CardDescription>
-        </div>
+        <SectionTitle icon={<Layers />} title="Rules for one category or product">
+          Where a category or product needs something different. A product&apos;s rules come first,
+          then its category&apos;s, then the business default.
+        </SectionTitle>
         {canManage && (
-          <Button variant="outline" size="sm" onClick={() => setPanel({ mode: 'create' })}>
+          <Button size="sm" onClick={() => setPanel({ mode: 'create' })}>
             <Plus aria-hidden="true" />
             Add rules
           </Button>
         )}
       </CardHeader>
+      <Precedence />
       {overrides.length === 0 ? (
         <EmptyState
           icon={<Layers />}
@@ -85,11 +136,38 @@ function Overrides({
               const facts = describeRules(set.values, currency);
               return (
                 <TableRow key={set.id}>
-                  <TableCell className="whitespace-nowrap font-medium">{scopeLabel(set)}</TableCell>
-                  <TableCell className="min-w-64 text-muted-foreground">
-                    {facts.length === 0
-                      ? 'Nothing: it follows the general rules.'
-                      : facts.map((fact) => `${fact.label}: ${fact.value}`).join(' · ')}
+                  <TableCell className="whitespace-nowrap">
+                    <span className="flex items-center gap-3">
+                      {set.product ? (
+                        <RowTile tone="bg-chart-violet/15 text-chart-violet">
+                          <Package />
+                        </RowTile>
+                      ) : (
+                        <RowTile tone="bg-chart-blue/15 text-chart-blue">
+                          <FolderTree />
+                        </RowTile>
+                      )}
+                      <span className="font-medium">{scopeLabel(set)}</span>
+                    </span>
+                  </TableCell>
+                  <TableCell className="min-w-64">
+                    {facts.length === 0 ? (
+                      <span className="text-muted-foreground">
+                        Nothing: it follows the general rules.
+                      </span>
+                    ) : (
+                      <ul className="flex flex-wrap gap-1.5">
+                        {facts.map((fact) => (
+                          <li
+                            key={fact.label}
+                            className="rounded-md border border-border bg-muted/40 px-2 py-0.5 text-xs"
+                          >
+                            <span className="text-muted-foreground">{fact.label}: </span>
+                            <span className="font-medium">{fact.value}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </TableCell>
                   {canManage && (
                     <TableCell>
@@ -171,10 +249,9 @@ function RuleSets({ canManage }: { canManage: boolean }) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Business default</CardTitle>
-          <CardDescription>
+          <SectionTitle icon={<Building2 />} title="Business default">
             The rules for everything you rent out, unless a category or product has its own.
-          </CardDescription>
+          </SectionTitle>
         </CardHeader>
         <CardContent>
           <RentalRulesForm

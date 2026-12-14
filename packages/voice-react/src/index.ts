@@ -12,3 +12,10 @@ export {
   type UseSpeechRecognitionOptions,
 } from './use-speech-recognition';
 export { useSpeechSynthesis, type SpeechSynthesisState } from './use-speech-synthesis';
+export {
+  chooseVoice,
+  voiceGender,
+  type ChosenVoice,
+  type VoiceGender,
+  type VoiceLike,
+} from './voice-choice';

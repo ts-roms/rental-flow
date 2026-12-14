@@ -14,12 +14,13 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { useSession } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
+import { subscribeToVoicePreference, voicePreference } from '@/lib/voice-preference';
 import { AssistantAvatar } from './assistant-avatar';
 import { Composer } from './composer';
 import { assistantErrorMessage } from './errors';
@@ -30,6 +31,7 @@ import {
   useSpeechRecognition,
   useSpeechSynthesis,
   type Recording,
+  type VoiceGender,
 } from '@rentflow/voice-react';
 
 export const CHAT_LIMIT = 'You can ask up to 30 questions a minute.';
@@ -119,7 +121,12 @@ export function ChatThread({
     wasSending.current = chat.isPending;
   }, [chat.isPending]);
 
-  const synthesis = useSpeechSynthesis();
+  const gender = useSyncExternalStore(
+    subscribeToVoicePreference,
+    voicePreference,
+    (): VoiceGender => 'female',
+  );
+  const synthesis = useSpeechSynthesis('en-PH', gender);
   const recognition = useSpeechRecognition({ onFinal: (heard) => ask(heard, 'voice') });
   // When the server is set up to transcribe recordings, it hears better than the browser does.
   const transcribe = useMutation({

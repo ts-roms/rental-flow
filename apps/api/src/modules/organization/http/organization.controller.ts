@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { BranchInfo, BusinessProfile, HolidayInfo } from '@rentflow/types';
+import type { BranchInfo, BusinessProfile, HolidayInfo, SignInRules } from '@rentflow/types';
 import {
   branchSchema,
   createHolidaySchema,
@@ -11,6 +11,8 @@ import {
   type CreateHolidayInput,
   type UpdateBranchStatusInput,
   type UpdateBusinessProfileInput,
+  signInRulesSchema,
+  type SignInRulesInput,
 } from '@rentflow/validation';
 import type { Principal } from '../../../common/http/request-context.js';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe.js';
@@ -39,6 +41,25 @@ export class BusinessController {
     @Body(new ZodValidationPipe(updateBusinessProfileSchema)) body: UpdateBusinessProfileInput,
   ): Promise<BusinessProfile> {
     return this.business.update(body);
+  }
+
+  @Get('sign-in-rules')
+  @RequirePermissions('settings.read')
+  @ApiOperation({ summary: 'How staff stay signed in: one session each, and the idle time-out.' })
+  signInRules(): Promise<SignInRules> {
+    return this.business.signInRules();
+  }
+
+  @Put('sign-in-rules')
+  @RequirePermissions('settings.manage')
+  @ApiOperation({
+    summary:
+      'Change how staff stay signed in. Customers on the public site are not affected. Open sessions are not ended.',
+  })
+  updateSignInRules(
+    @Body(new ZodValidationPipe(signInRulesSchema)) body: SignInRulesInput,
+  ): Promise<SignInRules> {
+    return this.business.updateSignInRules(body);
   }
 
   @Get('holidays')

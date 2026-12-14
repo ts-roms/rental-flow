@@ -1,21 +1,12 @@
 'use client';
 
 import type { StoreImageInfo, StorefrontSettings } from '@rentflow/types';
-import {
-  Alert,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Spinner,
-  useToast,
-} from '@rentflow/ui';
+import { Alert, Button, Card, CardContent, Spinner, useToast } from '@rentflow/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { ImageOff, Upload } from 'lucide-react';
+import { ImageOff, GalleryHorizontal, Sparkles, Upload, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { formatBytes, UploadError } from '@/components/documents/use-upload';
 import {
   STORE_IMAGE_ACCEPT,
@@ -30,13 +21,22 @@ interface SiteImageCardProps {
   kind: 'LOGO' | 'BANNER';
   /** "logo" or "banner", as it reads inside a sentence. */
   noun: string;
+  icon: LucideIcon;
   title: string;
   description: string;
   image: StoreImageInfo | null;
   canManage: boolean;
 }
 
-function SiteImageCard({ kind, noun, title, description, image, canManage }: SiteImageCardProps) {
+function SiteImageCard({
+  kind,
+  noun,
+  icon,
+  title,
+  description,
+  image,
+  canManage,
+}: SiteImageCardProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -62,12 +62,12 @@ function SiteImageCard({ kind, noun, title, description, image, canManage }: Sit
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>
-          {description} {STORE_IMAGE_RULE}
-        </CardDescription>
-      </CardHeader>
+      <IconCardHeader
+        icon={icon}
+        tone={image ? 'success' : 'primary'}
+        title={title}
+        description={`${description} ${STORE_IMAGE_RULE}`}
+      />
       <CardContent className="flex flex-col gap-4">
         {image ? (
           <div className="flex flex-col gap-2">
@@ -156,6 +156,7 @@ export function PicturesTab({
       <SiteImageCard
         kind="LOGO"
         noun="logo"
+        icon={Sparkles}
         title="Logo"
         description="Shown at the top of every page of the site."
         image={settings.logo}
@@ -164,6 +165,7 @@ export function PicturesTab({
       <SiteImageCard
         kind="BANNER"
         noun="banner"
+        icon={GalleryHorizontal}
         title="Banner"
         description="The wide picture across the site's front page."
         image={settings.banner}

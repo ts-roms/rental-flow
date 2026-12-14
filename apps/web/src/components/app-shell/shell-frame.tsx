@@ -220,7 +220,7 @@ export function ShellFrame({
           menuId={menuId}
           onOpenMenu={() => setMenuOpenOn(pathname)}
         />
-        <main className="flex w-full min-w-0 flex-1 flex-col px-4 py-6 sm:px-6 lg:px-7">
+        <main className="flex w-full min-w-0 flex-1 flex-col px-4 py-6 sm:px-6 lg:px-7 max-sm:[[data-floating-assistant]_&]:pb-24">
           <PageTransition className="flex min-w-0 flex-1 flex-col gap-6">{children}</PageTransition>
         </main>
       </div>

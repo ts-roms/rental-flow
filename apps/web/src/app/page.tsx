@@ -13,12 +13,14 @@ import {
   House,
   type LucideIcon,
   MessageCircleQuestion,
+  Mic,
   PartyPopper,
   Shirt,
   ShieldCheck,
   Sparkles,
   Tags,
   TrendingUp,
+  Volume2,
   Trophy,
   Wallet,
   Wrench,
@@ -185,6 +187,25 @@ const ASSISTANT_PROMISES = [
   'It reads and suggests; it never changes a booking, price or payment',
   'Works out of the box, with no outside AI account to set up',
 ] as const;
+
+/** What speaking to the assistant does today. Recordings are a separate plan feature. */
+const VOICE: readonly { icon: LucideIcon; title: string; body: string }[] = [
+  {
+    icon: Mic,
+    title: 'Tap the microphone and ask',
+    body: 'Say it the way you would to a colleague. Spoken numbers and booking references are turned into digits for you.',
+  },
+  {
+    icon: Volume2,
+    title: 'Hear the answer',
+    body: 'Answers to spoken questions are read aloud, so you can check the day’s bookings with your hands full at the counter.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Same rules as typing',
+    body: 'A spoken question goes through the same permissions as a typed one, and voice only reads: it never changes a booking, price or payment.',
+  },
+];
 
 const STEPS: readonly { title: string; body: string }[] = [
   {
@@ -430,11 +451,46 @@ export default function LandingPage() {
         </Section>
 
         <Section
-          id="how"
-          eyebrow="How it works"
-          title="Up and running in three steps"
+          id="voice"
+          eyebrow="Voice commands"
+          title="Ask out loud, hear the answer"
+          lead="The assistant listens as well as reads. Speak a question from the counter or the stockroom and it answers from your records."
           className="border-y border-border bg-muted/50"
         >
+          <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+            <ul className="grid gap-5 sm:grid-cols-3">
+              {VOICE.map(({ icon, title, body }) => (
+                <li key={title} className={`${CARD} flex flex-col gap-3 p-5`}>
+                  <IconBadge icon={icon} className="size-10" />
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="text-sm text-muted-foreground">{body}</p>
+                </li>
+              ))}
+            </ul>
+            <div className={`${CARD} flex h-fit flex-col gap-4 p-6`}>
+              <h3 className="flex items-center gap-2 font-semibold">
+                <Mic aria-hidden="true" className="size-5 text-primary" />
+                Good to know
+              </h3>
+              <ul className="flex flex-col gap-3 text-sm">
+                <li className="flex items-start gap-2">
+                  <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                  Part of the AI assistant, so it comes with the plans that include it
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                  Plans with recorded voice questions also understand Filipino and mixed English
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                  Needs a browser that supports speech, such as Chrome or Edge
+                </li>
+              </ul>
+            </div>
+          </div>
+        </Section>
+
+        <Section id="how" eyebrow="How it works" title="Up and running in three steps">
           <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
             <ol className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1">
               {STEPS.map((step, index) => (
