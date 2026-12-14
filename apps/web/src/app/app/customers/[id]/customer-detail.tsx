@@ -1,16 +1,7 @@
 'use client';
 
 import type { BookingSummary, CustomerInfo, RentalSummary } from '@rentflow/types';
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Dialog,
-  cn,
-} from '@rentflow/ui';
+import { Button, Card, CardContent, Dialog, cn } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
@@ -28,7 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { initialsOf } from '@/components/avatar';
 import { CustomerForm } from '@/components/bookings/customer-form';
 import {
@@ -37,6 +28,7 @@ import {
   formatPeriod,
 } from '@/components/bookings/labels';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
 import { TextLink } from '@/components/text-link';
@@ -51,35 +43,6 @@ const PARENTS = [{ href: '/app/customers', label: 'Customers' }];
 
 /** How many of the customer's latest bookings the page lists. */
 const RECENT = 5;
-
-/** A card heading with its icon tile, a line on what it holds, and room for an action. */
-function SectionHeader({
-  icon: Icon,
-  title,
-  description,
-  aside,
-}: {
-  icon: LucideIcon;
-  title: string;
-  description?: string;
-  aside?: ReactNode;
-}) {
-  return (
-    <CardHeader className="flex flex-row flex-wrap items-start gap-3 space-y-0">
-      <span
-        aria-hidden="true"
-        className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary [&_svg]:size-5"
-      >
-        <Icon />
-      </span>
-      <div className="flex min-w-48 flex-1 flex-col gap-0.5">
-        <CardTitle className="text-base leading-tight">{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </div>
-      {aside}
-    </CardHeader>
-  );
-}
 
 /** One figure about the customer, read from the records. Unknown while loading or on error. */
 function Figure({
@@ -227,7 +190,7 @@ function OutNowCard({ rentals }: { rentals: RentalSummary[] }) {
   if (rentals.length === 0) return null;
   return (
     <Card>
-      <SectionHeader
+      <IconCardHeader
         icon={ArrowLeftRight}
         title="Out now"
         description="Rentals this customer has not brought back yet."
@@ -288,7 +251,7 @@ function RecentBookingsCard({
   const allHref = `/app/bookings?customerId=${customer.id}`;
   return (
     <Card>
-      <SectionHeader
+      <IconCardHeader
         icon={ClipboardList}
         title="Latest bookings"
         description="The newest first."

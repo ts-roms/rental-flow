@@ -10,9 +10,6 @@ import {
   Badge,
   Button,
   Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Dialog,
   EmptyState,
   Field,
@@ -33,6 +30,7 @@ import { Download, FileCheck2, IdCard, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
+import { IconCardHeader } from '@/components/icon-card-header';
 import { OpenDocumentButton } from '@/components/documents/document-chip';
 import {
   acceptedTypes,
@@ -367,27 +365,19 @@ export function CustomerDocuments({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start gap-3 space-y-0">
-        <span
-          aria-hidden="true"
-          className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-        >
-          <IdCard className="size-5" />
-        </span>
-        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
-          <CardTitle className="text-base leading-tight">Documents</CardTitle>
-          <CardDescription>
-            IDs and other papers checked before a hand-over. Files are private: each one opens
-            through a short-lived link, and every opening is recorded.
-          </CardDescription>
-        </div>
-        {canManage && (
-          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-            <Plus aria-hidden="true" />
-            Add document
-          </Button>
-        )}
-      </CardHeader>
+      <IconCardHeader
+        icon={IdCard}
+        title="Documents"
+        description="IDs and other papers checked before a hand-over. Files are private: each one opens through a short-lived link, and every opening is recorded."
+        aside={
+          canManage && (
+            <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" />
+              Add document
+            </Button>
+          )
+        }
+      />
 
       {documents.data ? (
         documents.data.length === 0 ? (
