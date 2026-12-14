@@ -20,11 +20,7 @@ import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { useSession } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
-import {
-  setVoicePreference,
-  subscribeToVoicePreference,
-  voicePreference,
-} from '@/lib/voice-preference';
+import { subscribeToVoicePreference, voicePreference } from '@/lib/voice-preference';
 import { AssistantAvatar } from './assistant-avatar';
 import { Composer } from './composer';
 import { assistantErrorMessage } from './errors';
@@ -309,18 +305,6 @@ export function ChatThread({
         sending={chat.isPending}
         inputRef={inputRef}
         compact={compact}
-        speech={
-          synthesis.supported
-            ? {
-                gender,
-                // A sample is spoken, because voices differ from one device to the next.
-                onChange: (next) => {
-                  setVoicePreference(next);
-                  synthesis.speak('Hello, this is how I will sound.', next);
-                },
-              }
-            : undefined
-        }
         voice={
           serverVoice
             ? {

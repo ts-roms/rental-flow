@@ -10,6 +10,7 @@ import {
   Palette,
   Percent,
   ScrollText,
+  Volume2,
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -28,6 +29,12 @@ export const SECTIONS = {
     title: 'Appearance',
     icon: Palette,
     tone: 'bg-chart-violet/15 text-chart-violet',
+  },
+  voice: {
+    id: 'voice',
+    title: 'Voice',
+    icon: Volume2,
+    tone: 'bg-chart-blue/15 text-chart-blue',
   },
   profile: {
     id: 'business-profile',

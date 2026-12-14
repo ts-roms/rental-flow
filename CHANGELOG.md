@@ -6,7 +6,7 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ### Added - Choose a female or male voice for spoken answers (2026-12-14)
 
-- **Voice: Female | Male** under the assistant's question box, on the assistant page and the floating assistant, shown where the browser can read aloud. The choice is remembered in the browser, defaults to female, and plays a short sample when changed. Both assistants on a page, and other tabs, follow it.
+- **Voice: Female | Male** is a card in Settings (for everyone whose plan includes the assistant, not only those who manage the business), with a "Play a sample" button; changing it also plays one. The choice is remembered in the browser, defaults to female, and is used for the morning brief and for answers to spoken questions on the assistant page and the floating assistant. A browser that cannot read aloud is told so.
 - Browsers give no gender for a voice, so it is judged from the voice's name and only voices in the right language are used; with none of the chosen kind, the default voice is spoken higher or lower. The result depends on the voices installed on the device.
 
 ### Changed - Landing page shows voice commands (2026-12-14)
