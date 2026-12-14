@@ -19,7 +19,7 @@ const STATUS_TILES: Record<AssetOperationalStatus, string> = {
 };
 
 /** How many of five marks a condition fills, best first. */
-const CONDITION_LEVELS: Record<AssetCondition, number> = {
+export const CONDITION_LEVELS: Record<AssetCondition, number> = {
   NEW: 5,
   EXCELLENT: 5,
   GOOD: 4,
@@ -29,7 +29,7 @@ const CONDITION_LEVELS: Record<AssetCondition, number> = {
 };
 
 /** The condition's name beside a five-mark meter. The meter only repeats the name. */
-function Condition({ condition }: { condition: AssetCondition }) {
+export function Condition({ condition }: { condition: AssetCondition }) {
   const level = CONDITION_LEVELS[condition];
   const tone = level >= 4 ? 'bg-success' : level === 3 ? 'bg-warning' : 'bg-destructive';
   return (
