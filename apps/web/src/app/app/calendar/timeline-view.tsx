@@ -3,7 +3,7 @@
 import { BOOKING_STATUS_LABELS, type TimelineEntry, type TimelineRow } from '@rentflow/types';
 import { EmptyState, Field, Select } from '@rentflow/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, Layers, Plus, ScanBarcode, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { STATUS_LEGEND, TimezoneNote, bookingBarClasses } from '@/components/bookings/labels';
 import {
@@ -15,6 +15,7 @@ import {
 } from '@/components/bookings/time';
 import { ErrorState, RowsSkeleton } from '@/components/data-state';
 import { api } from '@/lib/api';
+import { useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/auth';
 import { useAllProductOptions } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
@@ -22,6 +23,14 @@ import { withQuery } from '@/lib/url-state';
 import type { CalendarState } from './calendar';
 
 const HOUR_MS = 60 * 60 * 1000;
+/** Where the timeline opens on a day other than today: the start of a working morning. */
+const OPEN_AT_HOUR = 7;
+
+const ROW_ICONS: Record<TimelineRow['kind'], { icon: LucideIcon; tone: string }> = {
+  ASSET: { icon: ScanBarcode, tone: 'bg-primary/10 text-primary' },
+  RESOURCE: { icon: CalendarClock, tone: 'bg-chart-blue/15 text-chart-blue' },
+  STOCK: { icon: Layers, tone: 'bg-success/15 text-success' },
+};
 const BLOCK_CLASSES = 'border-dashed border-foreground/50 bg-muted text-foreground';
 
 interface ViewProps {
@@ -79,10 +88,10 @@ function Bar({ item, timezone }: { item: Placed; timezone: string }) {
   const style = {
     left: `${item.left}%`,
     width: `${item.width}%`,
-    top: `${item.lane * 1.75 + 0.25}rem`,
+    top: `${item.lane * 2.25 + 0.375}rem`,
   };
   const classes =
-    'absolute z-10 h-6 min-w-1.5 truncate rounded border px-1.5 text-xs font-medium leading-[1.375rem]';
+    'absolute z-10 h-8 min-w-1.5 truncate rounded-md border border-l-[3px] px-2 text-xs leading-[1.875rem]';
   if (!entry.booking) {
     const text = `Blocked${entry.reason ? `: ${entry.reason}` : ''}`;
     return (
@@ -101,8 +110,9 @@ function Bar({ item, timezone }: { item: Placed; timezone: string }) {
       title={`${booking.reference} · ${booking.customerName}${quantity} · ${BOOKING_STATUS_LABELS[booking.status]} · ${times}`}
       className={`${classes} hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${bookingBarClasses(booking.status)}`}
     >
-      {booking.reference}
-      {quantity} · {booking.customerName}
+      <span className="font-semibold">{booking.customerName}</span>
+      {quantity}
+      <span className="opacity-75"> · {booking.reference}</span>
       <span className="sr-only">
         , {BOOKING_STATUS_LABELS[booking.status]}, {times}
       </span>
@@ -141,6 +151,21 @@ export function TimelineView({ state, timezone, go }: ViewProps) {
     state.date === today
       ? Math.ceil(Date.now() / HOUR_MS) * HOUR_MS
       : zonedInstant(state.date, 9 * 60, timezone).getTime();
+
+  const now = Date.now();
+  const nowPercent = now >= from && now < to ? ((now - from) / (to - from)) * 100 : null;
+  const scroller = useRef<HTMLDivElement>(null);
+  const ready = Boolean(timeline.data);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || !ready) return;
+    const unitColumn = box.querySelector<HTMLElement>('[data-unit-column]')?.offsetWidth ?? 0;
+    const hoursWidth = box.scrollWidth - unitColumn;
+    const openAt = nowPercent !== null ? Math.max(nowPercent / 100 - 1 / 24, 0) : OPEN_AT_HOUR / 24;
+    box.scrollLeft = openAt * hoursWidth;
+    // Only when the day or branch changes, not on every refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, state.date, state.branch]);
 
   const bookHref = (row: TimelineRow, start: number) =>
     withQuery('/app/bookings/new', {
@@ -204,7 +229,8 @@ export function TimelineView({ state, timezone, go }: ViewProps) {
         <>
           {/* Scrolls sideways inside its own box; the page itself never does. */}
           <div
-            className={`overflow-x-auto rounded-md border border-border ${
+            ref={scroller}
+            className={`overflow-x-auto rounded-xl border border-border ${
               timeline.isPlaceholderData ? 'opacity-60' : ''
             }`}
             aria-busy={timeline.isPlaceholderData}
@@ -212,21 +238,30 @@ export function TimelineView({ state, timezone, go }: ViewProps) {
             aria-label={`Timeline for ${formatLongDate(state.date)}`}
             tabIndex={0}
           >
-            <div className="min-w-[72rem]">
-              <div className="flex border-b border-border bg-muted text-xs font-medium text-muted-foreground">
-                <div className="sticky left-0 z-20 w-32 shrink-0 border-r border-border bg-muted px-2 py-1.5 uppercase tracking-wide sm:w-48">
+            <div className="min-w-[110rem]">
+              <div className="flex border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground">
+                <div
+                  data-unit-column
+                  className="sticky left-0 z-20 w-40 shrink-0 border-r border-border bg-muted px-3 py-2 uppercase tracking-wide sm:w-56"
+                >
                   Unit
                 </div>
-                <div className="flex min-w-0 flex-1" aria-hidden="true">
+                <div className="relative flex min-w-0 flex-1" aria-hidden="true">
                   {hours.map((hour) => (
                     <div
                       key={hour}
                       style={{ width: `${hourWidth}%` }}
-                      className="border-r border-border px-1 py-1.5 tabular-nums last:border-r-0"
+                      className="whitespace-nowrap border-r border-border px-1.5 py-2 tabular-nums last:border-r-0"
                     >
                       {hourLabel(from + hour * HOUR_MS, tz)}
                     </div>
                   ))}
+                  {nowPercent !== null && (
+                    <span
+                      className="absolute bottom-0 size-2 -translate-x-1/2 translate-y-1/2 rounded-full bg-destructive"
+                      style={{ left: `${nowPercent}%` }}
+                    />
+                  )}
                 </div>
               </div>
               {timeline.data.rows.map((row) => {
@@ -236,26 +271,43 @@ export function TimelineView({ state, timezone, go }: ViewProps) {
                     key={`${row.kind}-${row.id}`}
                     className="flex border-b border-border last:border-b-0"
                   >
-                    <div className="sticky left-0 z-20 flex w-32 shrink-0 flex-col gap-0.5 border-r border-border bg-card px-2 py-1.5 sm:w-48">
-                      <span className="truncate text-sm font-medium" title={row.label}>
-                        {row.label}
-                      </span>
-                      <span className="truncate text-xs text-muted-foreground" title={rowKind(row)}>
-                        {rowKind(row)}
+                    <div className="sticky left-0 z-20 flex w-40 shrink-0 items-center gap-2.5 border-r border-border bg-card px-3 py-2 sm:w-56">
+                      {(() => {
+                        const { icon: Icon, tone } = ROW_ICONS[row.kind];
+                        return (
+                          <span
+                            aria-hidden="true"
+                            className={`hidden size-8 shrink-0 items-center justify-center rounded-lg sm:inline-flex ${tone}`}
+                          >
+                            <Icon className="size-4" />
+                          </span>
+                        );
+                      })()}
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-sm font-medium" title={row.label}>
+                          {row.label}
+                        </span>
+                        <span
+                          className="truncate text-xs text-muted-foreground"
+                          title={rowKind(row)}
+                        >
+                          {rowKind(row)}
+                        </span>
                       </span>
                       {canCreate && (
                         <Link
                           href={bookHref(row, defaultStart)}
                           aria-label={`Book ${row.label}`}
-                          className="self-start rounded text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-primary/30 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
+                          <Plus aria-hidden="true" className="size-3" />
                           Book
                         </Link>
                       )}
                     </div>
                     <div
                       className="relative min-w-0 flex-1"
-                      style={{ minHeight: `${lanes * 1.75 + 0.5}rem` }}
+                      style={{ minHeight: `${lanes * 2.25 + 0.75}rem` }}
                     >
                       <div className="absolute inset-0 flex">
                         {hours.map((hour) => {
@@ -274,6 +326,13 @@ export function TimelineView({ state, timezone, go }: ViewProps) {
                           );
                         })}
                       </div>
+                      {nowPercent !== null && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 z-20 w-0.5 -translate-x-1/2 bg-destructive/70"
+                          style={{ left: `${nowPercent}%` }}
+                        />
+                      )}
                       {placed.map((item) => (
                         <Bar key={item.entry.allocationId} item={item} timezone={tz} />
                       ))}

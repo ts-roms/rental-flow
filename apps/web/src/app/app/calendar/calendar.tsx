@@ -1,7 +1,15 @@
 'use client';
 
 import { Button, Card, Checkbox, cn, EmptyState, Field, Select, Skeleton } from '@rentflow/ui';
-import { CalendarPlus, ChevronLeft, ChevronRight, Store } from 'lucide-react';
+import {
+  CalendarOff,
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  Rows3,
+  Store,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { DayActions, defaultStartOn } from '@/components/bookings/day-actions';
@@ -37,10 +45,10 @@ const RANGES = [
   { view: 'day', label: 'Day' },
 ] as const;
 /** The other ways to look at the branch, beside the switch. */
-const OTHER_VIEWS = [
-  { view: 'timeline', label: 'By unit' },
-  { view: 'blocks', label: 'Blocked time' },
-] as const;
+const OTHER_VIEWS: readonly { view: View; label: string; icon: LucideIcon }[] = [
+  { view: 'timeline', label: 'By unit', icon: Rows3 },
+  { view: 'blocks', label: 'Blocked time', icon: CalendarOff },
+];
 const VIEW_LABELS: Record<View, string> = {
   month: 'Month',
   week: 'Week',
@@ -199,7 +207,7 @@ function CalendarView() {
   });
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
       <Card className="order-last flex flex-col gap-6 rounded-2xl p-5 lg:sticky lg:top-20 lg:order-none">
         {can('bookings.create') && (
           <Button asChild className="w-full rounded-full">
@@ -348,12 +356,13 @@ function CalendarView() {
                 aria-selected={state.view === other.view}
                 onClick={() => go({ view: other.view })}
                 className={cn(
-                  'rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   state.view === other.view
                     ? 'border-primary/30 bg-primary/10 text-primary'
                     : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
+                <other.icon aria-hidden="true" className="size-4" />
                 {other.label}
               </button>
             ))}

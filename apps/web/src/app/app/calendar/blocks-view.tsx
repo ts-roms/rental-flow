@@ -13,14 +13,15 @@ import {
   TableRow,
 } from '@rentflow/ui';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarX, Plus } from 'lucide-react';
+import { CalendarClock, CalendarX, Plus, ScanBarcode } from 'lucide-react';
 import { useState } from 'react';
 import { BlockForm } from '@/components/bookings/block-form';
 import { defaultStartOn } from '@/components/bookings/day-actions';
 import { TimezoneNote, formatPeriod } from '@/components/bookings/labels';
 import { dateKeyOf } from '@/components/bookings/time';
 import { ConfirmAction } from '@/components/catalog/confirm-action';
-import { ListSection, RowActions } from '@/components/pricing/list-section';
+import { formatDuration } from '@/components/pricing/labels';
+import { ListSection, RowActions, RowTile } from '@/components/pricing/list-section';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { queryKeys } from '@/lib/query-keys';
@@ -81,37 +82,73 @@ export function BlocksView({ branch, timezone, canManage, addOn, onAddClosed }: 
                   <TableHead>What</TableHead>
                   <TableHead>From</TableHead>
                   <TableHead>Until</TableHead>
+                  <TableHead>Length</TableHead>
                   <TableHead>Reason</TableHead>
                   {canManage && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((block) => (
-                  <TableRow key={block.id}>
-                    <TableCell>
-                      <span className="font-medium">{block.target.label}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {block.target.kind === 'ASSET' ? 'Asset' : 'Resource'}
-                      </span>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {formatDateTime(block.startsAt, timezone)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {formatDateTime(block.endsAt, timezone)}
-                    </TableCell>
-                    <TableCell className="max-w-xs">{block.reason || '—'}</TableCell>
-                    {canManage && (
+                {items.map((block) => {
+                  const active = Date.parse(block.startsAt) <= Date.now();
+                  return (
+                    <TableRow key={block.id}>
                       <TableCell>
-                        <RowActions
-                          name={`the block on ${block.target.label}`}
-                          deleteLabel="Remove"
-                          onDelete={() => setRemoving(block)}
-                        />
+                        <span className="flex items-center gap-3">
+                          {block.target.kind === 'ASSET' ? (
+                            <RowTile tone="bg-primary/10 text-primary">
+                              <ScanBarcode />
+                            </RowTile>
+                          ) : (
+                            <RowTile tone="bg-chart-blue/15 text-chart-blue">
+                              <CalendarClock />
+                            </RowTile>
+                          )}
+                          <span>
+                            <span className="whitespace-nowrap font-medium">
+                              {block.target.label}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {block.target.kind === 'ASSET' ? 'Asset' : 'Resource'}
+                            </span>
+                          </span>
+                        </span>
                       </TableCell>
-                    )}
-                  </TableRow>
-                ))}
+                      <TableCell className="whitespace-nowrap">
+                        {formatDateTime(block.startsAt, timezone)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {formatDateTime(block.endsAt, timezone)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <span className="flex flex-col items-start gap-1">
+                          {/* Blocks that have ended are not listed, so each is now or later. */}
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${active ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground'}`}
+                          >
+                            {active ? 'Blocked now' : 'Upcoming'}
+                          </span>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {formatDuration(
+                              Math.round(
+                                (Date.parse(block.endsAt) - Date.parse(block.startsAt)) / 60000,
+                              ),
+                            )}
+                          </span>
+                        </span>
+                      </TableCell>
+                      <TableCell className="max-w-xs">{block.reason || '—'}</TableCell>
+                      {canManage && (
+                        <TableCell>
+                          <RowActions
+                            name={`the block on ${block.target.label}`}
+                            deleteLabel="Remove"
+                            onDelete={() => setRemoving(block)}
+                          />
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
             <TimezoneNote timezone={timezone} className="border-t border-border px-5 py-3" />
