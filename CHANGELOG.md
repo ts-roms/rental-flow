@@ -4,6 +4,11 @@ All notable changes to RentFlow are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added - Choose a female or male voice for spoken answers (2026-12-14)
+
+- **Voice: Female | Male** under the assistant's question box, on the assistant page and the floating assistant, shown where the browser can read aloud. The choice is remembered in the browser, defaults to female, and plays a short sample when changed. Both assistants on a page, and other tabs, follow it.
+- Browsers give no gender for a voice, so it is judged from the voice's name and only voices in the right language are used; with none of the chosen kind, the default voice is spoken higher or lower. The result depends on the voices installed on the device.
+
 ### Changed - Landing page shows voice commands (2026-12-14)
 
 - **New "Voice commands" section** between the assistant and "How it works", with a matching link in the header: asking by microphone, hearing the answer, and that voice follows the same permissions and only reads. It says voice comes with the plans that include the assistant, and that plans with recorded voice questions also understand Filipino and mixed English. No plan names or prices are written into the page; the pricing cards still read them from the plan records.

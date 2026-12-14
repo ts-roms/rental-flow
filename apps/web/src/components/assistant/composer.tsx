@@ -1,8 +1,10 @@
 'use client';
 
 import { AI_MESSAGE_MAX_LENGTH } from '@rentflow/types';
-import { Button, Spinner, cn } from '@rentflow/ui';
+import { Button, RadioGroup, Spinner, cn } from '@rentflow/ui';
+import type { VoiceGender } from '@rentflow/voice-react';
 import { Mic, MicOff, SendHorizontal } from 'lucide-react';
+import { VOICE_CHOICES } from '@/lib/voice-preference';
 import { useId, type FormEvent, type KeyboardEvent, type Ref } from 'react';
 
 /** The count is shown once the question is within this many characters of the limit. */
@@ -19,6 +21,12 @@ export interface ComposerVoice {
   onToggle: () => void;
 }
 
+/** The voice answers are read in, shown where the browser can read aloud. */
+export interface ComposerSpeech {
+  gender: VoiceGender;
+  onChange: (gender: VoiceGender) => void;
+}
+
 interface ComposerProps {
   value: string;
   onChange: (value: string) => void;
@@ -28,6 +36,7 @@ interface ComposerProps {
   /** The narrow form, for the floating panel. */
   compact?: boolean;
   voice?: ComposerVoice;
+  speech?: ComposerSpeech;
 }
 
 /** Where a question is written. Enter sends it; Shift and Enter starts a new line. */
@@ -39,6 +48,7 @@ export function Composer({
   inputRef,
   compact = false,
   voice,
+  speech,
 }: ComposerProps) {
   const inputId = useId();
   const hintId = useId();
@@ -118,6 +128,19 @@ export function Composer({
           </span>
         ) : (
           <span>Enter to ask, Shift and Enter for a new line.</span>
+        )}
+        {speech && (
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true">Voice</span>
+            <RadioGroup
+              legend="Voice for spoken answers"
+              layout="segmented"
+              options={VOICE_CHOICES}
+              value={speech.gender}
+              onChange={speech.onChange}
+              className="[&_label]:px-2 [&_label]:py-0.5 [&_label]:text-xs"
+            />
+          </span>
         )}
         {value.length >= COUNTER_FROM && (
           <span
